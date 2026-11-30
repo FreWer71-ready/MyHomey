@@ -97,7 +97,8 @@ export function Nav({ alarms = [], calendar = false }: { alarms?: string[]; cale
         <span className="hidden md:block">
           <LegendButton />
         </span>
-        <RefreshButton />
+        {/* Mobil: ingen Uppdatera-knapp i bottenmenyn, dra ned överst på sidan i stället (PullToRefresh). */}
+        <span className="hidden md:contents"><RefreshButton /></span>
         <span className="hidden md:block">
           <ModeButton />
           <FullscreenButton />

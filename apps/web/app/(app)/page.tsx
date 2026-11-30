@@ -556,7 +556,12 @@ export default async function HomePage() {
     <section aria-label="Snabbval" data-live="" data-tint="terrakotta" className={`surface fixed inset-x-3 bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] z-10 md:right-4 md:bottom-4 md:left-[5rem] flex min-w-0 flex-row items-center gap-2 !border-white/[0.14] p-2 !shadow-[0_-8px_24px_rgb(0_0_0/0.4),inset_0_1px_0_rgb(255_255_255/0.04)] lg:mt-5 lg:gap-4 lg:p-3 lg:px-5`}>
       <h2 className="hidden items-center gap-2.5 px-1 text-[1.125rem] font-semibold text-dim md:flex md:shrink-0"><Icon name="star" size={22} />Snabbval</h2>
       <div className="min-w-0 grow"><ActionTiles items={quickShown} layout="bar" /></div>
-      <Link href="/favoriter" className="btn min-h-12 shrink-0 text-[1rem] lg:min-h-14"><span className="max-lg:hidden">Alla kontroller</span><span className="lg:hidden">Alla</span><span aria-hidden="true">›</span></Link>
+      <Link href="/favoriter" aria-label="Alla kontroller" title="Alla kontroller" className="btn min-h-12 shrink-0 text-[1rem] lg:min-h-14 max-[599px]:!size-[60px] max-[599px]:!min-h-0 max-[599px]:flex-col max-[599px]:!gap-1 max-[599px]:!p-1">
+        {/* Mobil: ikonknapp med rutnät och "Alla" under; större skärm: text. Står alltid sist. */}
+        <Icon name="grid" size={26} className="hidden max-[599px]:block" />
+        <span aria-hidden="true" className="hidden text-[11px] font-semibold max-[599px]:block">Alla</span>
+        <span aria-hidden="true" className="max-lg:hidden">Alla kontroller</span><span aria-hidden="true" className="lg:hidden max-[599px]:hidden">Alla</span><span aria-hidden="true" className="max-[599px]:hidden">›</span>
+      </Link>
     </section>
   );
 

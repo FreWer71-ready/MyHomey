@@ -10,7 +10,7 @@ import { Icon } from './Icon';
  * Steg 1: sidan laddas om direkt med sparad data. Steg 2: färsk kalender och trafik hämtas från källorna (`/api/refresh`, upp mot 10 s)
  * medan ikonen snurrar, och sidan laddas om igen när den är klar.
  */
-export function RefreshButton() {
+export function useRefresh() {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [spin, setSpin] = useState(false);
@@ -35,13 +35,17 @@ export function RefreshButton() {
     } catch { /* sparad data visas redan */ }
     setFresh(false);
   };
+  return { refresh, spin, busy: pending || fresh };
+}
 
+export function RefreshButton() {
+  const { refresh, spin, busy } = useRefresh();
   return (
     <button
       type="button"
       onClick={refresh}
       aria-label="Uppdatera"
-      aria-busy={pending || fresh}
+      aria-busy={busy}
       className={`flex flex-1 flex-col items-center gap-1 rounded-[1.125rem] py-2.5 text-[0.75rem] font-bold text-dim md:w-full md:flex-none`}
     >
       <Icon name="refresh" size={24} className={spin ? 'animate-spin' : ''} />
