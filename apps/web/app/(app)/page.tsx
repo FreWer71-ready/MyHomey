@@ -637,7 +637,7 @@ export default async function HomePage() {
     <HomeShell temp={outTemp != null ? fmtTemp(outTemp) : null} alarms={issues} footer={snabbval}>
       <>
       {/* Läge Stor (cols2): två kolumner – NU och HEMMET till vänster, HÄRNÄST till höger; sidan får scrolla. */}
-      <div className="flex flex-col gap-4 md:grid md:grid-cols-2 md:items-start lg:h-[calc(100dvh-2rem-5.9rem)] lg:grid-cols-12 lg:grid-rows-[auto_auto_minmax(0,1fr)] lg:items-stretch lg:gap-5 cols2:lg:h-auto cols2:lg:grid-cols-2 cols2:lg:grid-rows-[auto_auto_auto_1fr] cols2:lg:items-start">
+      <div className="flex flex-col gap-4 md:grid md:grid-cols-2 md:items-start lg:min-h-[calc(100dvh-2rem-5.9rem)] lg:grid-cols-12 lg:grid-rows-[auto_auto_1fr] lg:items-stretch lg:gap-5 cols2:lg:h-auto cols2:lg:grid-cols-2 cols2:lg:grid-rows-[auto_auto_auto_1fr] cols2:lg:items-start">
         {/* NU: klocka, datum, namnsdag (accentfärg bara här). */}
         <header className="order-1 flex flex-wrap items-end gap-x-4 gap-y-1 md:col-span-2 lg:order-none lg:col-span-4 lg:col-start-1 lg:row-start-1 lg:flex-row lg:flex-wrap lg:items-end lg:gap-x-4 lg:gap-y-2 lg:self-start cols2:lg:col-span-1 cols2:lg:row-start-1 cols2:lg:flex-row cols2:lg:items-end">
           <h1 className="sr-only">Hemma</h1>
