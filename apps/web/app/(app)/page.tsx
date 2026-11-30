@@ -32,6 +32,8 @@ import { NowPlayingStrip, type PlayingItem, type TvView } from '@/components/Now
 import { JustLeftAsk, OnTrainButton } from '@/components/OnTrainButton';
 import { TripMargin } from '@/components/TripMargin';
 import { cookies } from 'next/headers';
+import { loadYearAgo } from '@/lib/year-ago-source';
+import { yearAgoText } from '@/lib/year-ago';
 import { FOCUS_COOKIE, parseFocus } from '@/lib/focus-trip';
 import { FocusTripCard } from '@/components/FocusTrip';
 import { NearDepartures, nearDepartures } from '@/components/NearDepartures';
@@ -162,6 +164,8 @@ export default async function HomePage() {
   const tvP = sw.lap('tv', loadTvStatuses().catch(() => []));
   const locateP = sw.lap('plats', loadLocate().catch(() => ({ members: [], items: [] })));
   const policeP = sw.lap('polis', loadPolice().catch(() => []));
+  // Vädret samma dag för ett år sedan (anekdot i Ute-kortet); väntar inte på något annat.
+  const yearAgoP = sw.lap('ifjol', loadYearAgo(PLACE).catch(() => null));
   const muniP = sw.lap('kommun', loadMunicipal().catch(() => []));
   const wxP = sw.lap('varningar', loadWeather().then((w) => loadWarnings(w)));
   const confirmedP = sw.lap('bekraftad', loadConfirmed().catch(() => null));
@@ -547,6 +551,7 @@ export default async function HomePage() {
   const picked: Action[] = [];
   for (const re of QUICK_PICK) { const f = quickList.find((a) => !a.toggle && re.test(a.name) && !picked.includes(a)); if (f) picked.push(f); }
   const quickShown = [...(picked.length >= 2 ? picked : quickList.filter((a) => !a.toggle).slice(0, 4)), ...quickList.filter((a) => a.toggle).slice(0, 1)];
+  const yearAgo = await yearAgoP;
   const snabbval = quickShown.length > 0 && (
     <section aria-label="Snabbval" data-live="" data-tint="terrakotta" className={`surface fixed inset-x-3 bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] z-10 md:right-4 md:bottom-4 md:left-[5rem] flex min-w-0 flex-row items-center gap-2 !border-white/[0.14] p-2 !shadow-[0_-8px_24px_rgb(0_0_0/0.4),inset_0_1px_0_rgb(255_255_255/0.04)] lg:mt-5 lg:gap-4 lg:p-3 lg:px-5`}>
       <h2 className="hidden items-center gap-2.5 px-1 text-[1.125rem] font-semibold text-dim md:flex md:shrink-0"><Icon name="star" size={22} />Snabbval</h2>
@@ -947,6 +952,8 @@ export default async function HomePage() {
             {weather && (
               <div className="border-t border-line pt-2"><HourStrip hours={weather.hours.slice(1, 13)} lat={PLACE.lat} lon={PLACE.lon} interactive={false} /></div>
             )}
+            {/* Samma dag för ett år sedan: en diskret rad, inte mer. */}
+            {yearAgo && <p className="truncate text-[0.875rem] text-dim">För ett år sedan: {yearAgoText(yearAgo)}</p>}
             {/* Halka står redan i varningsraden: visa inte tipset dubbelt. */}
             {hint && !(hint.icon === 'road' && alerts.some((x) => x.id.startsWith('halka'))) && (
               <p className="flex items-center gap-2 text-[0.9375rem] font-semibold" style={{ color: C.warn }}>
