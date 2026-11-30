@@ -966,7 +966,7 @@ export default async function HomePage() {
 
           {/* Elpris (prioritet 3): stort värde nu, dygnets timmar som staplar, billigaste fönstret i bärnsten. Fast pris ligger som rad i Hemmet. */}
           {price.now && !fixed && (
-            <Card title="Elpris nu" icon="bolt" href="/energi?vy=pris" label={`Elpris nu ${Math.round(price.now.ore)} öre per kilowattimme${priceLevelText ? `, ${priceLevelText}` : ''}. Visa energi.`} className="order-6 lg:order-none lg:shrink-0">
+            <Card title="Elpris nu" icon="bolt" tint="skiffer" href="/energi?vy=pris" label={`Elpris nu ${Math.round(price.now.ore)} öre per kilowattimme${priceLevelText ? `, ${priceLevelText}` : ''}. Visa energi.`} className="order-6 lg:order-none lg:shrink-0">
               <div className="flex items-end justify-between gap-4">
                 <span className="flex flex-col leading-none">
                   <span className="text-[3rem] font-bold tracking-tight tabular-nums" style={{ color: priceColor }}>{Math.round(price.now.ore)}</span>

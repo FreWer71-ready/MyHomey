@@ -330,3 +330,29 @@ a.next-action:hover, .surface a:hover .next-action { background: rgb(245 180 55 
 .row-warn.row-hit:hover { background: rgb(245 180 55 / 0.12); }
 .row-bad.row-hit:hover { background: rgb(248 81 73 / 0.17); }
 .btn.on { background: rgb(255 255 255 / 0.11); border-color: rgb(255 255 255 / 0.3); }
+
+/* Färgplattor på övriga sidor (HOME_COLORS=skymning, V1.10.0): korten på en sida växlar mellan sidans två plattor ur samma
+   palett som Hem, så att två kort bredvid/under varandra sällan får samma färg. Bara yttersta korten (inte kort i kort);
+   kort med egen data-tint behåller sin. Sidan anges av PageTint (data-sida på <html>); Hem har egna plattor per kort. */
+:root[data-farger="skymning"] {
+  --t-rose: #45303A; --l-rose: #6E4D5C;
+  --t-skiffer: #283447; --l-skiffer: #43546E;
+  --t-hav: #1E3A52; --l-hav: #335B7C;
+  --t-linne: #37332C; --l-linne: #5A5346;
+  --t-ljung: #4A3340; --l-ljung: #73505F;
+  --t-sten: #383A45; --l-sten: #5C5F6E;
+  --t-terrakotta: #5C3A2E; --l-terrakotta: #8C5A47;
+  --pa: var(--t-skiffer); --pal: var(--l-skiffer); --pb: var(--t-sten); --pbl: var(--l-sten);
+}
+:root[data-farger="skymning"][data-sida="favoriter"], :root[data-farger="skymning"][data-sida="rum"], :root[data-farger="skymning"][data-sida="lampor"],
+:root[data-farger="skymning"][data-sida="temperatur"], :root[data-farger="skymning"][data-sida="dorrar"] { --pa: var(--t-linne); --pal: var(--l-linne); --pb: var(--t-sten); --pbl: var(--l-sten); }
+:root[data-farger="skymning"][data-sida="energi"] { --pa: var(--t-skiffer); --pal: var(--l-skiffer); --pb: var(--t-linne); --pbl: var(--l-linne); }
+:root[data-farger="skymning"][data-sida="pendling"] { --pa: var(--t-sten); --pal: var(--l-sten); --pb: var(--t-ljung); --pbl: var(--l-ljung); }
+:root[data-farger="skymning"][data-sida="kalender"] { --pa: var(--t-rose); --pal: var(--l-rose); --pb: var(--t-skiffer); --pbl: var(--l-skiffer); }
+:root[data-farger="skymning"][data-sida="larm"] { --pa: var(--t-ljung); --pal: var(--l-ljung); --pb: var(--t-skiffer); --pbl: var(--l-skiffer); }
+:root[data-farger="skymning"][data-sida="vader"] { --pa: var(--t-hav); --pal: var(--l-hav); --pb: var(--t-skiffer); --pbl: var(--l-skiffer); }
+:root[data-farger="skymning"][data-sida="hitta"] { --pa: var(--t-skiffer); --pal: var(--l-skiffer); --pb: var(--t-hav); --pbl: var(--l-hav); }
+:root[data-farger="skymning"]:not([data-sida="hem"]) main :is(.glass, .surface, .bg-card):not([data-tint]):not(:is(.glass, .surface, .bg-card) *) {
+  background: var(--pa) !important; box-shadow: inset 0 0 0 1px var(--pal); }
+:root[data-farger="skymning"]:not([data-sida="hem"]) main :is(.glass, .surface, .bg-card):not([data-tint]):not(:is(.glass, .surface, .bg-card) *):nth-child(even) {
+  background: var(--pb) !important; box-shadow: inset 0 0 0 1px var(--pbl); }
