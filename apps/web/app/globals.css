@@ -356,3 +356,6 @@ a.next-action:hover, .surface a:hover .next-action { background: rgb(245 180 55 
   background: var(--pa) !important; box-shadow: inset 0 0 0 1px var(--pal); }
 :root[data-farger="skymning"]:not([data-sida="hem"]) main :is(.glass, .surface, .bg-card):not([data-tint]):not(:is(.glass, .surface, .bg-card) *):nth-child(even) {
   background: var(--pb) !important; box-shadow: inset 0 0 0 1px var(--pbl); }
+
+/* Pekskärm: webbläsarens egen "dra ned för att ladda om" stängs av, appens PullToRefresh gör samma sak utan att lämna sidan. */
+@media (pointer: coarse) { html, body { overscroll-behavior-y: none; } }

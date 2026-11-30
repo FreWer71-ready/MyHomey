@@ -432,6 +432,8 @@ const LINE = {
   logo: 'M3 11 12 4l9 7M5 10v10h14V10M10 20v-5h4v5',
   back: 'm15 6-6 6 6 6',
   refresh: 'M20 11a8 8 0 0 0-14.9-3.5M4 4v4h4M4 13a8 8 0 0 0 14.9 3.5M20 20v-4h-4',
+  grid: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
+  robot: 'M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18M5.5 9.5h13M12 13a2 2 0 1 0 0 4 2 2 0 1 0 0-4M9 6.5h6',
   expand: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5',
   shrink: 'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5',
   cloud: 'M7 18h10a4 4 0 0 0 .6-7.96A6 6 0 0 0 6 11a3.5 3.5 0 0 0 1 7z',
