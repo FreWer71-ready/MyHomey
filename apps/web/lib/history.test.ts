@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildSeries, fmtValue, type Row } from './history.ts';
+import { buildSeries, fmtUpdated, fmtValue, type Row } from './history.ts';
 import type { Device, Zone } from './home.ts';
 
 const zones: Zone[] = [{ id: 'v', name: 'Vardagsrum', parent_id: 'r' }, { id: 'h', name: 'Hall', parent_id: 'r' }];
@@ -60,4 +60,12 @@ test('summering per tidpunkt', async () => {
 test('inaktuella sensorer tas bort ur historiken', () => {
   const s = buildSeries('temp', [row('s1', '2026-11-11T10:00:00Z', 21), row('wx', '2026-11-11T10:00:00Z', 2)], devices, zones, undefined, new Set(['s1']));
   assert.deepEqual(s.map((x) => x.label), ['Ute']);
+});
+
+test('fmtUpdated: idag, igår och äldre i Stockholmstid', () => {
+  const now = Date.parse('2026-11-30T12:00:00+01:00');
+  assert.equal(fmtUpdated('2026-11-30T09:12:00Z', now), 'senast 10:12');
+  assert.equal(fmtUpdated('2026-11-29T20:58:00Z', now), 'senast igår 21:58');
+  assert.equal(fmtUpdated('2026-11-25T13:03:00Z', now), 'senast 25 nov 14:03');
+  assert.equal(fmtUpdated(null, now), null);
 });

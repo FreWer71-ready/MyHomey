@@ -51,6 +51,9 @@ Svara och skriv på svenska (kommentarer, UI-text, commit-meddelanden).
 - "Ringa mobilen" (`NTFY_TOPICS`) ligger i varningsraden på Hem, direkt under klockan. Lägg den inte i Snabbval: kortet klipper innehåll på stor skärm.
 - Hemkomst sköts av Hues egen automation "Komma hem" (geofence i Hue-appen). Dashboardens egen variant är borttagen (kod och tabellen `arrival_lights`).
 
+## Historik
+- Rutorna under grafen (Temperatur, Fukt, Ljus, Effekt …) visar när givaren senast rapporterade: "senast 10:12", "senast igår 21:58" eller "senast 25 nov 14:03" (`fmtUpdated` i `lib/history.ts`, ur `capability_state.last_updated`, V1.11.1).
+
 ## Väder
 - **För ett år sedan (V1.11.0):** Ute-kortet på Hem har en diskret rad längst ned, "För ett år sedan: regn, 3° / −1°, 4 mm nederbörd" (samma datum i fjol, 29 feb → 28 feb). Källa: Open-Meteos väderarkiv (`archive-api.open-meteo.com`, öppet, ingen nyckel, bara koordinaterna skickas), cachat ett dygn, tidsgräns 4 s; vid fel visas ingen rad (`lib/year-ago.ts` ren och testad, `lib/year-ago-source.ts`).
 
@@ -101,7 +104,7 @@ Svara och skriv på svenska (kommentarer, UI-text, commit-meddelanden).
 - `BirthdayOverlay` (i layouten) visar "Grattis / på födelsedagen" med namnet i gult under, med fyrverkerier, konfetti, blommor och champagne i cirka 5 s (avslutas med ett finalsalvo av fyrverkerier) vid varje full omladdning under dagen, inte vid sidbyte eller automatisk uppdatering. Tryck stänger direkt. Utan `BIRTHDAYS` visas inget.
 
 ## Version
-- **Semantisk version `V<stor>.<mindre>.<fix>`, utan PR-nummer** (nu V1.11.0). Ett enda ställe: `const version` i `next.config.ts` (visas via `lib/version.ts` ovanför huset i sidomenyn, i mobilen längst ned: "MyHomey V1.11.0").
+- **Semantisk version `V<stor>.<mindre>.<fix>`, utan PR-nummer** (nu V1.11.1). Ett enda ställe: `const version` i `next.config.ts` (visas via `lib/version.ts` ovanför huset i sidomenyn, i mobilen längst ned: "MyHomey V1.11.1").
 - **Claude höjer versionen i varje ändring, före commit** (samma PR som ändringen): **fix** (tredje siffran, +1) = buggar och små rättelser; **mindre** (andra siffran +1, fix nollas) = mindre omdisponering och justeringar i befintlig funktion; **stor** (första siffran +1, övriga nollas) = stora ändringar och nya funktioner med stor påverkan. Vid tveksamhet: välj den lägre nivån och säg vilken som valdes i svaret. Rena dokumentationsändringar (bara CLAUDE.md) höjer inte versionen. **Vid publicering anges den nya versionen (inte PR-numret) i commit- och PR-rubriken (`… (V1.3.0)`) och i svaret till användaren.**
 
 ## Prestanda

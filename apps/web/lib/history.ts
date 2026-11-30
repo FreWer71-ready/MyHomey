@@ -42,6 +42,8 @@ export type Series = {
   total: number | null;
   /** Värdet är Homeys uppskattning, inte uppmätt. */
   estimated?: boolean;
+  /** När givaren senast rapporterade ett nytt värde (capability_state.last_updated). */
+  updated?: string | null;
 };
 
 export const isMetric = (m: string | undefined): m is MetricKey => !!m && m in METRICS;
@@ -124,4 +126,17 @@ export function sumSeries(series: Series[], label: string, color: string): Serie
     max: values.length ? Math.max(...values) : null,
     total: values.reduce((a, b) => a + b, 0),
   };
+}
+
+/** "senast 10:12" idag, "senast igår 21:58", annars "senast 25 nov 14:03" (Stockholmstid). */
+export function fmtUpdated(iso: string | null | undefined, now = Date.now()): string | null {
+  const t = iso ? Date.parse(iso) : NaN;
+  if (!Number.isFinite(t)) return null;
+  const tz = { timeZone: 'Europe/Stockholm' } as const;
+  const day = (ms: number) => new Intl.DateTimeFormat('sv-SE', { ...tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(ms);
+  const hm = new Intl.DateTimeFormat('sv-SE', { ...tz, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(t);
+  if (day(t) === day(now)) return `senast ${hm}`;
+  if (day(t) === day(now - 86400_000)) return `senast igår ${hm}`;
+  const date = new Intl.DateTimeFormat('sv-SE', { ...tz, day: 'numeric', month: 'short' }).format(t).replace('.', '');
+  return `senast ${date} ${hm}`;
 }

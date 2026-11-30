@@ -73,11 +73,14 @@ export async function loadHistory(metric: MetricKey, period: PeriodKey): Promise
       ? (latest.data ?? []).filter((c) => Date.now() - Date.parse(c.last_updated) > TEMP_MAX_DAYS * 86400_000).map((c) => c.device_id)
       : [],
   );
+  // Senaste rapporten per givare (visas som "senast hh:mm" i rutorna under grafen).
+  const lastBy = new Map((latest.data ?? []).map((c) => [c.device_id as string, c.last_updated as string]));
   const measured = new Set((rows.data as Row[]).map((r) => r.device_id));
   const estRows = ((est.data ?? []) as Row[]).filter((r) => !measured.has(r.device_id));
   const estIds = new Set(estRows.map((r) => r.device_id));
   return buildSeries(metric, [...(rows.data as Row[]), ...estRows], devices.data as Device[], zones.data as Zone[], Math.floor(Date.now() / 1000), stale)
-    .map((x) => (estIds.has(x.id) ? { ...x, estimated: true } : x));
+    .map((x) => (estIds.has(x.id) ? { ...x, estimated: true } : x))
+    .map((x) => ({ ...x, updated: lastBy.get(x.id) ?? null }));
 }
 
 /** Ändring senaste timmen per enhet: nuvärde minus första värdet i perioden. Trenden får aldrig stoppa sidan. */

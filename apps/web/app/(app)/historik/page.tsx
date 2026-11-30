@@ -8,7 +8,7 @@ import { loadTrips, ticket } from '@/lib/trips-source';
 
 import { loadHistory, loadHistoryAvail, loadLightTimeline, loadPresenceTimeline, loadRoadHistory, loadWine, loadWineHistory, type RoadHistRow } from '@/lib/data';
 import {
-  METRICS, PERIODS, fmtValue, isMetric, isPeriod, sumSeries, type MetricKey, type PeriodKey,
+  METRICS, PERIODS, fmtUpdated, fmtValue, isMetric, isPeriod, sumSeries, type MetricKey, type PeriodKey,
 } from '@/lib/history';
 
 export const dynamic = 'force-dynamic';
@@ -245,6 +245,7 @@ export default async function HistoryPage({
                     ? `förbrukat ${PERIODS[period].label}`
                     : `min ${fmtValue(metric, s.min)} · max ${fmtValue(metric, s.max)}`}
                 </span>
+                {fmtUpdated(s.updated) && <span className="truncate text-[0.8125rem] text-mute">{fmtUpdated(s.updated)}</span>}
               </Link>
             );
           })}
