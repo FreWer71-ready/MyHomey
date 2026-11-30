@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { claimAt, claimable, claimText, compensation, delayOf, fromRow, outcome, stats, type Ann, type Trip } from './trips.ts';
+import { isCommute, claimAt, claimable, claimText, compensation, delayOf, fromRow, outcome, stats, type Ann, type Trip } from './trips.ts';
 
 const iso = (h: number, m: number) => `2026-11-20T${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:00+01:00`;
 const t = (o: Partial<Trip> = {}): Trip => ({ ident: '8421', dep: Date.parse(iso(7, 12)), arr: Date.parse(iso(8, 5)), from: 'Et', to: 'Cst', product: 'Mälartåg', km: 109,
@@ -107,4 +107,14 @@ test('outcome: slutstation utomlands uppskattas med förseningen vid sista svens
   ] as never[];
   assert.deepEqual(outcome(anns, 'Köpenhamn H (Danmark)', planned), { actualArr: planned + 3 * 60_000, canceled: false });
   assert.equal(outcome(anns, 'Lund C', planned), null);
+});
+
+test('stats: pendling (Eskilstuna–Stockholm) skiljs från totalen', () => {
+  const s = stats([t({ km: 109 }), t({ km: 109, from: 'Cst', to: 'Et' }), t({ km: 240, from: 'Eskilstuna C', to: 'Linköping C' }), t({ km: 109, canceled: true })]);
+  assert.equal(s.trips, 4);
+  assert.equal(s.mil, 45.8);
+  assert.equal(s.commuteTrips, 3);
+  assert.equal(s.commuteMil, 21.8);
+  assert.equal(isCommute({ from: 'Et', to: 'Cst' }), true);
+  assert.equal(isCommute({ from: 'Eskilstuna C', to: 'Linköping C' }), false);
 });

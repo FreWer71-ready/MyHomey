@@ -33,8 +33,11 @@ export function TrainHistory({ trips, range, ticket }: { trips: Trip[]; range: R
   const done = trips.filter((t) => claimable(t) && claimDone(t));
   const open = claims.filter((t) => t.claim === 'none').length;
   const tiles: [string, string, string?][] = [
-    ['Resor', String(s.trips)],
-    ['Resta mil', `${num(s.mil)} mil`],
+    // Totalt (alla tåg) och pendlingen Eskilstuna–Stockholm för sig.
+    ['Resor totalt', String(s.trips)],
+    ['Resta mil totalt', `${num(s.mil)} mil`],
+    ['Pendlingsresor', String(s.commuteTrips)],
+    ['Pendling, mil', `${num(s.commuteMil)} mil`],
     ['Medelförsening', s.known ? `${num(s.avg)} min` : '–'],
     ['Total försening', s.known ? dur(s.total) : '–'],
     ['I tid', String(s.onTime), TONE_COLOR.ok],

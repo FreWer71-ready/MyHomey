@@ -12,7 +12,7 @@ test('dagens resa: packas, gäller bara samma dag och kräver giltiga ben', () =
   assert.equal(f.day, '2026-11-25');
   assert.equal(f.arr, dep + 300 * 60_000);
   assert.equal(f.legs[1].toAt!.lat, 56.03123);
-  assert.equal('fromAt' in f.legs[0], false);
+  assert.deepEqual(f.legs[0].fromAt, { lat: 59.37, lon: 16.5 });
   const raw = JSON.stringify(f);
   assert.ok(parseFocus(raw, dep + 3600_000));
   assert.equal(parseFocus(raw, Date.parse('2026-11-26T08:00:00+01:00')), null);

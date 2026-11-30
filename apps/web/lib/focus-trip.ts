@@ -27,6 +27,8 @@ function leg(l: unknown): TransitLeg | null {
     kind: x.kind as TransitLeg['kind'], from: str(x.from) ?? '', to: str(x.to) ?? '', dep: x.dep, arr: x.arr,
     minutes: Math.round((x.arr - x.dep) / 60_000), label: str(x.label), num: str(x.num, 12), dir: str(x.dir), track: str(x.track, 8),
     ...(typeof x.meters === 'number' ? { meters: Math.round(x.meters) } : {}),
+    // Båda hållplatsernas läge: toAt för var man är under resan, fromAt för tågets sträcka i km (tåghistoriken).
+    ...(LL(x.fromAt) ? { fromAt: LL(x.fromAt) } : {}),
     ...(LL(x.toAt) ? { toAt: LL(x.toAt) } : {}),
   };
 }

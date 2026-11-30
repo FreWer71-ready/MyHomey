@@ -75,13 +75,22 @@ export const claimable = (t: Trip) => !t.canceled && (t.delayMin ?? 0) >= CLAIM_
 /** Avslutat ärende: utbetald eller avslagen ersättning. Döljs i listan (kan visas igen under "Avslutade"). */
 export const claimDone = (t: Trip) => t.claim === 'paid' || t.claim === 'rejected';
 
+/** Pendlingen: Eskilstuna C ↔ Stockholm C (Trafikverkets signaturer). */
+export const isCommute = (t: Pick<Trip, 'from' | 'to'>) => ['Et', 'Cst'].includes(t.from) && ['Et', 'Cst'].includes(t.to) && t.from !== t.to;
+
+/** Spåret är längre än fågelvägen: ungefär 20 % (Eskilstuna–Stockholm 89 km fågelväg, 109 km spår). */
+export const RAIL_FACTOR = 1.2;
+
 export function stats(trips: Trip[]) {
   const ran = trips.filter((t) => !t.canceled);
   const delays = ran.flatMap((t) => (t.delayMin == null ? [] : [t.delayMin]));
   const total = delays.reduce((a, b) => a + b, 0);
   const km = ran.reduce((a, t) => a + t.km, 0);
+  const commute = ran.filter(isCommute);
+  const commuteKm = commute.reduce((a, t) => a + t.km, 0);
   return {
     trips: trips.length, canceled: trips.length - ran.length, km, mil: km / 10,
+    commuteTrips: trips.filter(isCommute).length, commuteKm, commuteMil: commuteKm / 10,
     known: delays.length, avg: delays.length ? total / delays.length : 0, total,
     onTime: delays.filter((d) => d < DELAYED_MIN).length,
     late: delays.filter((d) => d >= DELAYED_MIN && d < CLAIM_MIN).length,
