@@ -2,6 +2,7 @@ import { Suspense } from 'react';
 import { Nav } from '@/components/Nav';
 import { LiveRefresh } from '@/components/LiveRefresh';
 import { SparadSida } from '@/components/SparadSida';
+import { PageTint } from '@/components/PageTint';
 import { APP_VERSION } from '@/lib/version';
 import { BirthdayOverlay } from '@/components/BirthdayOverlay';
 import { parseBirthdays } from '@/lib/birthday';
@@ -25,6 +26,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       <Suspense fallback={<Nav calendar={calendar} />}><AlarmNav calendar={calendar} /></Suspense>
       <LiveRefresh />
       <SparadSida />
+      <PageTint />
       <BirthdayOverlay entries={parseBirthdays(process.env.BIRTHDAYS)} />
       <main className="flex min-w-0 grow flex-col gap-3 p-3 pb-28 md:p-4">
         {children}
