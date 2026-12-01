@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { bestTrips, decodeEntities, doneLegs, fastest, fmtMeters, lineBadge, parseTrips, progress, stopName, walkMeters, withWalk, withWalkEnd } from './transit.ts';
+import { bestTrips, decodeEntities, doneLegs, earlierTrain, onPlan, fastest, fmtMeters, lineBadge, parseTrips, progress, stopName, walkMeters, withWalk, withWalkEnd } from './transit.ts';
 
 test('kollektiv: ResRobot-resa tolkas till ben', () => {
   const raw = JSON.parse(readFileSync(new URL('./transit.fixture.json', import.meta.url), 'utf8'));
@@ -95,4 +95,28 @@ test('kollektiv: avklarade sträckor utifrån positionen, tider bakåt om man ha
   // Snabbaste planen vinner.
   const slow = [{ ...legs[1], arr: m(8, 40) }];
   assert.equal(fastest([slow, legs, []]), legs);
+});
+
+test('onPlan: i tid, efter planen och utanför planen', () => {
+  const t0 = Date.UTC(2026, 11, 1, 14, 0);
+  const A = { lat: 59.30, lon: 18.00 }, B = { lat: 59.31, lon: 18.02 }, C = { lat: 59.40, lon: 18.20 };
+  const leg = (from: typeof A, to: typeof A, dep: number, arr: number) => ({ kind: 'train' as const, from: 'x', to: 'y', dep: t0 + dep * 60_000, arr: t0 + arr * 60_000, minutes: arr - dep, label: 'Tåg', num: '1', dir: null, track: null, fromAt: from, toAt: to });
+  const legs = [leg(A, B, 0, 10), leg(B, C, 15, 45)];
+  // Vid bytet B 3 min före avgång: i tid med 3 min marginal.
+  assert.deepEqual(onPlan(legs, { at: B, ts: t0 + 12 * 60_000 }, t0 + 12 * 60_000), { status: 'ok', minutes: 3, leg: 1, stop: true });
+  // Halvvägs B–C vid planerad tid: i tid. Samma punkt 8 min senare: efter planen.
+  const mid = { lat: (B.lat + C.lat) / 2, lon: (B.lon + C.lon) / 2 };
+  assert.equal(onPlan(legs, { at: mid, ts: t0 + 30 * 60_000 }, t0 + 30 * 60_000)?.status, 'ok');
+  assert.deepEqual(onPlan(legs, { at: mid, ts: t0 + 38 * 60_000 }, t0 + 38 * 60_000), { status: 'late', minutes: 8, leg: 1, stop: false });
+  // Hemma vid start, utanför planen eller gammal position: ingen bedömning.
+  assert.equal(onPlan(legs, { at: A, ts: t0 }, t0), null);
+  assert.equal(onPlan(legs, { at: { lat: 60, lon: 15 }, ts: t0 }, t0), null);
+  assert.equal(onPlan(legs, { at: mid, ts: t0 }, t0 + 11 * 60_000), null);
+  // Före planen: halvvägs 6 min tidigt, vid bytet 12 min före avgång.
+  assert.deepEqual(onPlan(legs, { at: mid, ts: t0 + 24 * 60_000 }, t0 + 24 * 60_000), { status: 'early', minutes: 6, leg: 1, stop: false });
+  assert.deepEqual(onPlan(legs, { at: B, ts: t0 + 3 * 60_000 }, t0 + 3 * 60_000), { status: 'early', minutes: 12, leg: 1, stop: true });
+  // Tidigare tåg som hinns: minst 2 min efter positionen och före planens tåg.
+  const tr = (ident: string, dep: number) => ({ ident, dep: t0 + dep * 60_000, est: null, canceled: false });
+  assert.equal(earlierTrain(legs[1], [tr('9', 4), tr('7', 8), tr('1', 15)], t0 + 3 * 60_000)?.ident, '7');
+  assert.equal(earlierTrain(legs[1], [tr('1', 15)], t0 + 3 * 60_000), null);
 });

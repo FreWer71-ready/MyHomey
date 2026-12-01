@@ -3,13 +3,14 @@ import { useEffect, useState } from 'react';
 import { TONE_COLOR } from '@/lib/commute';
 import { hhmm } from '@/lib/prices';
 import { nextLegIndex } from '@/lib/transit-view';
-import type { TransitLeg } from '@/lib/transit';
+import type { Track, TransitLeg } from '@/lib/transit';
+import { PlanTrack } from './PlanTrack';
 
 /**
  * Rubriken i en vald resa, ett steg i taget: "Gå om 11 min" tills man gått, sedan "Nästa: 30 → Liljeholmen om 3 min"
  * eller "Nu: Mälartåg 951 → Eskilstuna C · framme 16:56". Målet ("hemma 17:08") till höger. Tickar var 15:e sekund.
  */
-export function NextStep({ legs, serverNow, pos, goal }: { legs: TransitLeg[]; serverNow: number; pos?: { known: boolean; done: number; waiting: boolean }; goal: string }) {
+export function NextStep({ legs, serverNow, pos, goal, track, earlier }: { legs: TransitLeg[]; serverNow: number; pos?: { known: boolean; done: number; waiting: boolean }; goal: string; track?: Track | null; earlier?: string | null }) {
   const [now, setNow] = useState(serverNow);
   useEffect(() => {
     setNow(Date.now());
@@ -33,10 +34,14 @@ export function NextStep({ legs, serverNow, pos, goal }: { legs: TransitLeg[]; s
     else { main = 'Nu'; sub = `${what(l)} · framme ${hhmm(l.arr)}`; }
   }
   return (
+    <div className="flex flex-col gap-0.5">
     <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5" aria-live="polite">
       <span className="text-[1.75rem] font-extrabold leading-tight tabular-nums" style={tone ? { color: tone } : undefined} suppressHydrationWarning>{main}</span>
       {sub && <span className="min-w-0 truncate text-[1rem] font-semibold text-dim" suppressHydrationWarning>{sub}</span>}
       <span className="ml-auto shrink-0 text-[1rem] font-semibold">{goal}</span>
+    </div>
+    {/* Positionen ligger i planen: i tid eller efter. */}
+    <PlanTrack track={track} earlier={earlier} />
     </div>
   );
 }

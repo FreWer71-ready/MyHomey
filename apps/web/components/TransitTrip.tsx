@@ -2,7 +2,8 @@ import type { Train } from '@/lib/commute';
 import { TONE_COLOR } from '@/lib/commute';
 import { hhmm } from '@/lib/prices';
 import { fmtMeters, lineBadge, nextLegIndex } from '@/lib/transit-view';
-import type { Progress, TransitLeg, TransitTrip } from '@/lib/transit';
+import type { Progress, Track, TransitLeg, TransitTrip } from '@/lib/transit';
+import { PlanTrack } from './PlanTrack';
 import { LeaveIn } from './LeaveIn';
 
 const KIND: Record<TransitLeg['kind'], string> = { walk: 'Gå', train: 'Tåg', bus: 'Buss', metro: 'T-bana', tram: 'Spårv', other: 'Resa' };
@@ -45,7 +46,7 @@ export function DepartsFrom({ trip }: { trip: TransitTrip }) {
 }
 
 /** En kollektivresa: avresa, ankomst och benen (gång, buss, tåg, SL) med spår och tågens realtid. */
-export function TransitTripCard({ trip, trains, first, home = false, pos, action }: { trip: TransitTrip; trains: Train[]; first: boolean; home?: boolean; pos?: Progress; action?: React.ReactNode }) {
+export function TransitTripCard({ trip, trains, first, home = false, pos, action, track, earlier }: { trip: TransitTrip; trains: Train[]; first: boolean; home?: boolean; pos?: Progress; action?: React.ReactNode; track?: Track | null; earlier?: string | null }) {
   const { delay, canceled } = tripDelay(trip, trains);
   const total = Math.round((trip.arr - trip.dep) / 60_000);
   // Nedräkningen tickar i klienten (LeaveIn); serverns tid är startvärdet.
@@ -62,6 +63,7 @@ export function TransitTripCard({ trip, trains, first, home = false, pos, action
         </span>
         <span className="ml-auto text-[0.875rem] text-dim">{dur(total)}</span>
       </div>
+      {!pos?.waiting && <PlanTrack track={track} earlier={earlier} />}
       {canceled && <p className="text-[0.9375rem] font-bold" style={{ color: TONE_COLOR.bad }}>Ett tåg på resan är inställt – välj nästa resa.</p>}
       <DepartsFrom trip={trip} />
       <TransitLegs trip={trip} trains={trains} pos={pos} />

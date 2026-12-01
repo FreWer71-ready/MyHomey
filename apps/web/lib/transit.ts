@@ -135,6 +135,72 @@ export function progress(legs: TransitLeg[], here: Here | null, start: { lat: nu
 }
 
 /**
+ * Stämmer positionen med planen: `ok` (i tid, `minutes` = marginal vid en hållplats), `early` (`minutes` före planen, t.ex. framme
+ * vid bytet långt före avgång) eller `late` (`minutes` efter planen). `stop`: positionen är vid hållplatsen där sträckan `leg` börjar.
+ */
+export type Track = { status: 'ok' | 'early' | 'late'; minutes: number; leg: number; stop: boolean };
+
+/**
+ * Jämför var man är med var planen säger att man borde vara. Positionen måste vara färsk (högst 10 min) och ligga i planen:
+ * vid en hållplats där en senare sträcka börjar (väntar på den), eller längs en sträcka (mellan hållplatserna och nära raka linjen;
+ * banor och vägar svänger). Längs sträckan räknas tiden planen anger för den punkten (andel av sträckan)
+ * och jämförs med när positionen togs. Mer än 3 min efter = `late`. Vid start (hemma före första sträckan) eller utanför
+ * planen: null, ingen gissning.
+ */
+export function onPlan(legs: TransitLeg[], here: Here | null, now: number, near = 0.4): Track | null {
+  if (!here || now - here.ts > 10 * 60_000) return null;
+  let best: { leg: number; due: number; stop: boolean } | null = null;
+  const pick = (c: { leg: number; due: number; stop: boolean }) => {
+    if (!best || Math.abs(here.ts - c.due) < Math.abs(here.ts - best.due)) best = c;
+  };
+  legs.forEach((l, i) => {
+    if (!l.fromAt || !l.toAt) return;
+    const dF = dist(l.fromAt, here.at), dT = dist(here.at, l.toAt), len = dist(l.fromAt, l.toAt);
+    if (dF <= near) { if (i > 0) pick({ leg: i, due: l.dep, stop: true }); return; }
+    if (dT <= near) return; // vid slutet: räknas som start på nästa sträcka (eller framme)
+    // Plan approximation (km): punkten ska ligga mellan hållplatserna och högst max(1 km, 25 % av sträckan) från raka linjen.
+    const kx = 111.32 * Math.cos((l.fromAt.lat * Math.PI) / 180), ky = 110.57;
+    const vx = (l.toAt.lon - l.fromAt.lon) * kx, vy = (l.toAt.lat - l.fromAt.lat) * ky;
+    const px = (here.at.lon - l.fromAt.lon) * kx, py = (here.at.lat - l.fromAt.lat) * ky;
+    const t = (px * vx + py * vy) / (vx * vx + vy * vy || 1);
+    const side = Math.abs(px * vy - py * vx) / (Math.hypot(vx, vy) || 1);
+    if (t > 0 && t < 1 && side <= Math.max(1, len * 0.25)) pick({ leg: i, due: l.dep + t * (l.arr - l.dep), stop: false });
+  });
+  if (!best) return null;
+  const b: { leg: number; due: number; stop: boolean } = best;
+  const behind = Math.round((here.ts - b.due) / 60_000);
+  if (behind > 3) return { status: 'late', minutes: behind, leg: b.leg, stop: b.stop };
+  // Före planen: längs en sträcka mer än 3 min före, vid en hållplats mer än 8 min före avgång (då kan en tidigare anslutning gå).
+  if (-behind > (b.stop ? 8 : 3)) return { status: 'early', minutes: -behind, leg: b.leg, stop: b.stop };
+  return { status: 'ok', minutes: b.stop ? Math.max(0, -behind) : 0, leg: b.leg, stop: b.stop };
+}
+
+/**
+ * Tidigare tåg man hinner när man är tidigt vid stationen där planens tågsträcka börjar: första avgång i `trains` (samma
+ * riktning från samma station) som går minst 2 min efter `ts` och före planens tåg. Null om inget finns.
+ */
+export function earlierTrain<T extends { ident: string; dep: number; est: number | null; canceled: boolean }>(leg: TransitLeg, trains: T[], ts: number): T | null {
+  if (leg.kind !== 'train') return null;
+  return trains.filter((t) => !t.canceled && t.ident !== leg.num && (t.est ?? t.dep) >= ts + 2 * 60_000 && (t.est ?? t.dep) < leg.dep)
+    .sort((a, b) => (a.est ?? a.dep) - (b.est ?? b.dep))[0] ?? null;
+}
+
+type Dep = { ident: string; dep: number; est: number | null; canceled: boolean; track: string | null };
+/**
+ * "tåg 15:23, spår 16a" när man är tidigt vid stationen där planens tåg går (`track` early vid hållplats). Pendlingens avgångar:
+ * `out` från Eskilstuna C, `home` från Stockholm C. Null annars.
+ */
+export function earlierLabel(legs: TransitLeg[], track: Track | null, c: { out: Dep[]; home: Dep[] } | null, ts: number): string | null {
+  if (!track || track.status !== 'early' || !track.stop || !c) return null;
+  const leg = legs[track.leg];
+  const list = /stockholm c/i.test(leg.from) ? c.home : /eskilstuna c/i.test(leg.from) ? c.out : [];
+  const t = earlierTrain(leg, list, ts);
+  if (!t) return null;
+  const at = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Stockholm', hour: '2-digit', minute: '2-digit' }).format(t.est ?? t.dep);
+  return `tåg ${at}${t.track ? `, spår ${t.track}` : ''}`;
+}
+
+/**
  * Avklarade delsträckor i en plan utifrån var man sågs senast: allt till och med den sista sträckan som slutar
  * inom `near` km från positionen. Hann man före planen flyttas sträckans tider bakåt (framme senast när man sågs).
  * Returnerar de avklarade benen (tom lista om positionen inte ligger vid någon hållplats i planen).
