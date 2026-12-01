@@ -1,5 +1,5 @@
 // Födelsedagar: BIRTHDAYS="Ulrika=11-23,Fredrik=03-14" (förnamn=MM-DD, kommaseparerade). Upprepas varje år.
-export type Birthday = { name: string; month: number; day: number };
+export type Birthday = { name: string; month: number; day: number; /** Födelseår (valfritt): ger åldern i grattisrutan. */ year?: number };
 
 const DAYS = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 const leap = (y: number) => (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
@@ -25,4 +25,16 @@ export function birthdaysToday(list: Birthday[], now: Date = new Date(), tz = 'E
 /** Namnen som en rad: "Ulrika", "Ulrika & Fredrik", "Ulrika, Fredrik & Molly". */
 export function joinNames(names: string[]): string {
   return names.length > 1 ? `${names.slice(0, -1).join(', ')} & ${names[names.length - 1]}` : (names[0] ?? '');
+}
+
+/** Ålder som fylls i år (null utan födelseår eller orimligt år). */
+export function ageThisYear(b: Birthday, now: Date = new Date(), tz = 'Europe/Stockholm'): number | null {
+  const y = Number(new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric' }).format(now));
+  const age = b.year ? y - b.year : NaN;
+  return Number.isFinite(age) && age > 0 && age < 130 ? age : null;
+}
+
+/** Inställningarnas födelsedagar ({ name, date: "MM-DD", year? }) som Birthday; ogiltiga hoppas över. */
+export function fromSettings(list: { name: string; date: string; year?: number }[]): Birthday[] {
+  return list.flatMap((b) => parseBirthdays(`${b.name}=${b.date}`).map((x) => (b.year ? { ...x, year: b.year } : x)));
 }
