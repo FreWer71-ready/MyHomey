@@ -1,7 +1,7 @@
 import 'server-only';
 import { zoned } from './calendar.ts';
 import type { CalEvent, Calendar } from './calendar-view.ts';
-import { mergeSchoolDays, parseBreaks, parseManualDays, parseSkolschema, parseSkolschemaConfig, projectWeeks, schoolDays, type SchoolDay } from './skolschema.ts';
+import { breakDays, mergeSchoolDays, parseBreaks, parseManualDays, parseSkolschema, parseSkolschemaConfig, projectWeeks, schoolDays, type SchoolDay } from './skolschema.ts';
 
 // Barnens skolscheman (SKOLSCHEMA, se skolschema.ts) som kalendrar: en händelse per skoldag, "Skola" från första start till
 // sista slut med antal lektioner. Klasssidan hämtas högst en gång per två timmar (sajten uppdaterar högst var andra dag) och
@@ -33,13 +33,19 @@ async function loadDays(url: string): Promise<SchoolDay[] | null> {
   }
 }
 
-const toCalendar = (days: SchoolDay[]): Calendar => ({
-  generated: Date.now(),
-  days: days.map((d) => ({
-    date: d.date, allDay: [],
+/** Skoldagarna som en rad "Skola" per dag, och lovdagarna (vardagar i SKOLSCHEMA_LEDIGT utan skola) som heldag "Lov" (id lov@datum). */
+const toCalendar = (days: SchoolDay[], lov: string[] = []): Calendar => {
+  const have = new Set(days.map((d) => d.date));
+  const school = days.map((d) => ({
+    date: d.date, allDay: [] as CalEvent[],
     timed: [{ id: `skola@${d.date}`, title: 'Skola', location: `${d.slots} lektioner`, start: at(d.date, d.start), end: at(d.date, d.end), allDay: false, firstDay: d.date, lastDay: d.date } satisfies CalEvent],
-  })),
-});
+  }));
+  const off = lov.filter((d) => !have.has(d)).map((d) => ({
+    date: d, timed: [] as CalEvent[],
+    allDay: [{ id: `lov@${d}`, title: 'Lov', location: null, allDay: true, start: at(d, '00:00'), end: at(d, '23:59'), firstDay: d, lastDay: d } satisfies CalEvent],
+  }));
+  return { generated: Date.now(), days: [...school, ...off].sort((a, b) => a.date.localeCompare(b.date)) };
+};
 
 /**
  * Alla barn: de som har en skolschema.se-adress (SKOLSCHEMA) och de som bara har manuella dagar (SKOLSCHEMA_MANUELLT), i den
@@ -55,7 +61,8 @@ export async function loadSchoolCalendars(): Promise<{ name: string; cal: Calend
     const own = manual.filter((d) => d.name === name);
     const days = mergeSchoolDays(src ? await loadDays(src.url) : null, own);
     // Kommande veckor: skolans senaste vecka kopieras framåt (veckorna är återkommande), utom röda dagar och lov (SKOLSCHEMA_LEDIGT).
-    const all = days ? [...days, ...projectWeeks(days, projectedWeeks(), parseBreaks(process.env.SKOLSCHEMA_LEDIGT))].sort((a, b) => a.date.localeCompare(b.date)) : null;
-    return { name, cal: all ? toCalendar(all) : null };
+    const breaks = parseBreaks(process.env.SKOLSCHEMA_LEDIGT);
+    const all = days ? [...days, ...projectWeeks(days, projectedWeeks(), breaks)].sort((a, b) => a.date.localeCompare(b.date)) : null;
+    return { name, cal: all ? toCalendar(all, breakDays(breaks)) : null };
   }));
 }
