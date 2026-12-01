@@ -116,6 +116,18 @@ export function parseBreaks(raw: string | undefined): { from: string; to: string
   return out;
 }
 
+/** Vardagar (mån–fre) inom lov och ledigheter (`breaks`), sorterade och utan dubbletter; högst 400 dagar per intervall. */
+export function breakDays(breaks: { from: string; to: string }[]): string[] {
+  const out = new Set<string>();
+  for (const b of breaks) {
+    for (let d = b.from, n = 0; d <= b.to && n < 400; d = addDays(d, 1), n++) {
+      const wd = new Date(`${d}T12:00:00Z`).getUTCDay();
+      if (wd !== 0 && wd !== 6) out.add(d);
+    }
+  }
+  return [...out].sort();
+}
+
 const mondayOf = (date: string) => addDays(date, -((new Date(`${date}T12:00:00Z`).getUTCDay() + 6) % 7));
 
 /**

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { CalDay, CalEvent, Calendar } from './calendar-view.ts';
-import { isoWeekMonday, mergeSchoolDays, parseManualDays, parseSkolschema, parseBreaks, parseSkolschemaConfig, projectWeeks, schoolDays, withSchoolDays } from './skolschema.ts';
+import { breakDays, isoWeekMonday, mergeSchoolDays, parseManualDays, parseSkolschema, parseBreaks, parseSkolschemaConfig, projectWeeks, schoolDays, withSchoolDays } from './skolschema.ts';
 
 const lesson = (day: number, start: string, end: string, type: string, room = '4') => ({ dayOfWeekNumber: day, startStr: `${start}:00`, endStr: `${end}:00`, type, name: '', room });
 // Så som skolschema.se bäddar in veckan: RSC-data i self.__next_f.push, och "Vecka 48, 2026" i rubriken med taggar emellan.
@@ -96,4 +96,9 @@ test('skolschema: senaste veckan kopieras framåt, utom röda dagar, lov och dag
   assert.deepEqual(jul.map((d) => d.date), ['2026-12-28']); // 28 dec saknas inte; 31 dec (nyårsafton) och 1 jan är lediga
   assert.deepEqual(projectWeeks([], 4, []), []);
   assert.deepEqual(projectWeeks(wk, 0, []), []);
+});
+
+test('skolschema: lovdagar är bara vardagar', () => {
+  assert.deepEqual(breakDays([{ from: '2027-02-19', to: '2027-02-23' }, { from: '2027-02-22', to: '2027-02-22' }]), ['2027-02-19', '2027-02-22', '2027-02-23']);
+  assert.deepEqual(breakDays([]), []);
 });
