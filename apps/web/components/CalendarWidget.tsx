@@ -84,7 +84,7 @@ export function CalendarWidget({ src = '/api/calendar', title = 'Kalender', id =
       ) : !cal ? (
         <p className="animate-pulse text-[1rem] text-dim">Hämtar kalendern …</p>
       ) : (
-        <div className="scroll-x -mr-2 flex min-h-0 flex-col gap-4 overflow-y-auto pr-2">
+        <div className="scroll-x -mr-2 flex min-h-0 flex-col gap-3 overflow-y-auto pr-2">
           {days.length === 0 && <p className="text-[1rem] text-dim">Inget inplanerat de närmaste {ahead} dagarna</p>}
           {days.map((d, i) => {
             const timed = d.timed.filter((e) => e.end! > now || d.date !== cal.days[0].date);
@@ -93,10 +93,10 @@ export function CalendarWidget({ src = '/api/calendar', title = 'Kalender', id =
             return (
               <Fragment key={d.date}>
                 {prev && prev.week !== info.week && <WeekLine week={info.week} />}
-                <Day info={info} count={timed.length + d.allDay.length}>
+                <Day info={info}>
                   {d.allDay.map((e) => <AllDay key={e.id} e={e} />)}
                   {timed.slice(0, perDay).map((e) => <Row key={e.id} e={e} now={now} />)}
-                  {timed.length > perDay && <p className="pl-[4.75rem] text-[0.875rem] font-semibold text-dim">+{timed.length - perDay} till</p>}
+                  {timed.length > perDay && <p className="pl-[7.25rem] text-[0.875rem] font-semibold text-dim">+{timed.length - perDay} till</p>}
                 </Day>
               </Fragment>
             );
@@ -119,7 +119,7 @@ export function CalendarWidget({ src = '/api/calendar', title = 'Kalender', id =
             return (
               <Fragment key={d.date}>
                 {prev && prev.week !== info.week && <WeekLine week={info.week} />}
-                <Day info={info} count={d.timed.length + d.allDay.length}>
+                <Day info={info}>
                   {d.allDay.map((e) => <AllDay key={e.id} e={e} />)}
                   {d.timed.map((e) => <Row key={e.id} e={e} now={now} />)}
                 </Day>
@@ -136,9 +136,9 @@ export function CalendarWidget({ src = '/api/calendar', title = 'Kalender', id =
 /** Kalenderns färg som kant till vänster (bara när flera kalendrar slagits ihop). */
 const bar = (e: CalEvent) => (e.src !== undefined ? { boxShadow: `inset 3px 0 0 ${CAL_COLORS[e.src % CAL_COLORS.length]}` } : undefined);
 
-function Day({ info, count, children }: { info: DayInfo; count: number; children: React.ReactNode }) {
+function Day({ info, children }: { info: DayInfo; children: React.ReactNode }) {
   return (
-    <section className={`flex flex-col gap-1.5 ${info.free ? '-mx-2.5 rounded-[0.875rem] px-2.5 py-2' : ''}`} style={info.free ? { background: FREE_BG } : undefined}>
+    <section className={`flex flex-col gap-1 ${info.free ? '-mx-2.5 rounded-[0.875rem] px-2.5 py-2' : ''}`} style={info.free ? { background: FREE_BG } : undefined}>
       <h3 className="flex items-baseline gap-2">
         <span className="text-[0.9375rem] font-bold" style={info.free ? { color: FREE_FG } : undefined}>{info.main}</span>
         <span className="text-[0.9375rem] text-dim">{info.sub}</span>
@@ -147,7 +147,6 @@ function Day({ info, count, children }: { info: DayInfo; count: number; children
             {info.holiday ?? 'Helg'}
           </span>
         )}
-        <span className="ml-auto text-[0.875rem] text-dim tabular-nums">{count}</span>
       </h3>
       {children}
     </section>
@@ -164,8 +163,8 @@ function WeekLine({ week }: { week: number }) {
 
 function AllDay({ e }: { e: CalEvent }) {
   return (
-    <p className="flex min-w-0 items-center gap-3 rounded-[0.75rem] py-1 pr-3 pl-3" style={bar(e)}>
-      <span className="w-[3.25rem] shrink-0 text-[0.875rem] font-bold text-dim">Heldag</span>
+    <p className="flex min-w-0 items-center gap-2.5 rounded-[0.75rem] py-1 pr-3 pl-3" style={bar(e)}>
+      <span className="w-[5.75rem] shrink-0 text-[0.875rem] font-bold text-dim">Heldag</span>
       <span className="truncate text-[1rem]">{shortTitle(e.title)}</span>
     </p>
   );
@@ -180,15 +179,15 @@ function Row({ e, now }: { e: CalEvent; now: number }) {
   const edge = bar(e)?.boxShadow;
   const style = live ? { boxShadow: edge ? `${edge}, inset 0 0 0 1.5px rgb(230 237 243 / 0.5)` : undefined } : bar(e);
   return (
-    <div className={`flex min-w-0 gap-3 rounded-[0.75rem] py-1.5 pr-3 pl-3 ${live ? 'sel' : ''} ${past ? 'text-dim' : ''}`}
+    <div className={`flex min-w-0 items-baseline gap-2.5 rounded-[0.75rem] py-1 pr-3 pl-3 ${live ? 'sel' : ''} ${past ? 'text-dim' : ''}`}
       style={style}>
-      <span className="flex w-[3.25rem] shrink-0 flex-col leading-tight tabular-nums">
-        <span className="text-[1.0625rem] font-bold">{hm(e.start!)}</span>
-        <span className="text-[0.875rem] text-dim">{hm(e.end!)}</span>
+      {/* Start och slut på samma rad ("08:00–09:00"), titel och plats bredvid: en rad per händelse. */}
+      <span className="w-[5.75rem] shrink-0 whitespace-nowrap tabular-nums">
+        <span className="text-[1rem] font-bold">{hm(e.start!)}</span><span className="text-[0.875rem] text-dim">–{hm(e.end!)}</span>
       </span>
-      <span className="flex min-w-0 grow flex-col leading-tight">
-        <span className={`line-clamp-2 text-[1.0625rem] break-words ${own ? 'font-bold' : 'font-semibold'}`}>{shortTitle(e.title)}</span>
-        {loc && <span className="truncate text-[0.875rem] text-dim">{loc}</span>}
+      <span className="min-w-0 grow truncate leading-snug">
+        <span className={`text-[1rem] ${own ? 'font-bold' : 'font-semibold'}`}>{shortTitle(e.title)}</span>
+        {loc && <span className="text-[0.875rem] text-dim"> · {loc}</span>}
       </span>
       {live && <span className="shrink-0 self-center text-[0.875rem] font-bold">Pågår</span>}
     </div>
