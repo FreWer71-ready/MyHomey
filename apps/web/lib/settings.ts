@@ -1,7 +1,7 @@
 // Inställningar per hushåll (sidan Inställningar, tabellen `settings`). Ren logik, klientsäker.
 // Det som inte är satt här faller tillbaka på Vercel-variablerna, som förut.
 
-export const COLOR_SCHEMES = { skymning: 'Nordisk natt (färgplattor)', neutral: 'Neutral (grå kort)' } as const;
+export const COLOR_SCHEMES = { skymning: 'Nordisk natt (färgplattor)', lugn: 'Skymning, lugn (en grundfärg)', neutral: 'Neutral (grå kort)' } as const;
 export type ColorScheme = keyof typeof COLOR_SCHEMES;
 
 export type Settings = {
