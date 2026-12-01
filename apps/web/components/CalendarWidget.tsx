@@ -138,7 +138,8 @@ const bar = (e: CalEvent) => (e.src !== undefined ? { boxShadow: `inset 3px 0 0 
 
 function Day({ info, children }: { info: DayInfo; children: React.ReactNode }) {
   return (
-    <section className={`flex flex-col gap-1 ${info.free ? '-mx-2.5 rounded-[0.875rem] px-2.5 py-2' : ''}`} style={info.free ? { background: FREE_BG } : undefined}>
+    // Vardagar: diskret hårfin linje mot dagen före (inte överst); helg och röda dagar behåller sin tydliga platta.
+    <section className={`flex flex-col gap-1 ${info.free ? '-mx-2.5 rounded-[0.875rem] px-2.5 py-2' : 'border-white/[0.07] [&:not(:first-child)]:border-t [&:not(:first-child)]:pt-2.5'}`} style={info.free ? { background: FREE_BG } : undefined}>
       <h3 className="flex items-baseline gap-2">
         <span className="text-[0.9375rem] font-bold" style={info.free ? { color: FREE_FG } : undefined}>{info.main}</span>
         <span className="text-[0.9375rem] text-dim">{info.sub}</span>
