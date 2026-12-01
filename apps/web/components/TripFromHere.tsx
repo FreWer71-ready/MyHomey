@@ -179,7 +179,7 @@ export function TripFromHere({ defaultTo, workLabel, transit, car }: { defaultTo
       {res?.here && <p className="rounded-2xl bg-glass-2 p-3 font-bold">Du är redan {res.to === 'home' ? 'hemma' : 'framme'}.</p>}
       {res && !res.here && <TripResult res={res} name={name} />}
       {/* Varje resa kan väljas som dagens resa: den ersätter pendlingsförslagen på Hem och Pendling resten av dagen. */}
-      {res?.trips && <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">{res.trips.map((t, i) => (
+      {res?.trips && <div className="grid grid-cols-1 gap-3">{res.trips.map((t, i) => (
         <TransitTripCard key={t.dep} trip={t} trains={res.trains ?? []} first={i === 0} home={res.to === 'home'}
           action={<FocusTripButton legs={t.legs} to={cap(name(res.to, res.place))} home={res.to === 'home'} />} />
       ))}</div>}

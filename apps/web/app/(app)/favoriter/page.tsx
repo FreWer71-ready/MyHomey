@@ -2,12 +2,14 @@ import Link from 'next/link';
 import { BASE_PATH } from '@/lib/paths';
 import { Icon } from '@/components/Icon';
 import { ActionTiles, type Action } from '@/components/ActionTiles';
-import { SceneButtons } from '@/components/SceneButtons';
 import { LightControl } from '@/components/LightControl';
 import { houseActions } from '@/lib/house-actions';
 import { fmtLux, luxLabel } from '@/lib/lux';
 import { TvRemote } from '@/components/TvRemote';
 import { SpotifyCard } from '@/components/SpotifyCard';
+import { RoomCard } from '@/components/RoomCard';
+import { loadSettings } from '@/lib/settings-source';
+import { DEFAULT_ROOM_BUTTONS, ROOM_SCENES, type RoomButton } from '@/lib/settings';
 import { TrendArrow } from '@/components/TrendArrow';
 import { loadFlows, loadHome, loadHueScenes, loadNowPlaying, loadTv } from '@/lib/data';
 import { fmtTemp } from '@/lib/scale';
@@ -23,7 +25,7 @@ const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompar
 
 export default async function FavoritesPage({ searchParams }: { searchParams: Promise<{ hue?: string }> }) {
   const { hue: hueResult } = await searchParams;
-  const [h, flows, hue, tv, np] = await Promise.all([loadHome(), loadFlows(), loadHueScenes(), loadTv(), loadNowPlaying()]);
+  const [h, flows, hue, tv, np, st] = await Promise.all([loadHome(), loadFlows(), loadHueScenes(), loadTv(), loadNowPlaying(), loadSettings()]);
   const hueMode = process.env.CONTROL === 'hue';
 
   // Hue-hushåll: alla scener (synkade som moods) räknas som favoriter. Homey: de markerade favoriterna.
@@ -112,14 +114,14 @@ export default async function FavoritesPage({ searchParams }: { searchParams: Pr
       )}
 
       {/* Spotify: visas när appen är inställd (anslut-knapp tills hushållet loggat in). */}
-      <SpotifyCard />
+      {st.spotify !== false && <SpotifyCard />}
 
       {cards.length + orphans.length > 0 ? (
         <section aria-label="Rum" className="grid items-start gap-4 md:grid-cols-2 lg:gap-6 xl:grid-cols-3">
           {cards.map(({ room: r, favs, more, tv: rtv }) => (
-            <section key={r.id} aria-labelledby={`rum-${r.id}`} className="flex flex-col gap-3 rounded-[1.25rem] bg-card p-4 lg:p-5">
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                <span className="flex size-10 shrink-0 items-center justify-center rounded-[0.75rem] bg-white/[0.06]"><Icon name={r.icon} size={22} /></span>
+            <section key={r.id} aria-labelledby={`rum-${r.id}`} className="flex flex-col gap-2 rounded-[1.25rem] bg-card p-3 lg:p-4">
+              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-[0.625rem] bg-white/[0.06]"><Icon name={r.icon} size={20} /></span>
                 <h2 id={`rum-${r.id}`} className="min-w-[7rem] grow truncate text-[1.1875rem] font-bold">{r.name}</h2>
                 {r.lux != null && <span className="shrink-0 text-[0.9375rem] font-semibold text-dim tabular-nums" title={`Ljusnivå: ${luxLabel(r.lux)}`}>{fmtLux(r.lux)} lux</span>}
                 {r.temp != null && <span className="shrink-0 text-[1.125rem] font-semibold tabular-nums">{fmtTemp(r.temp)}<TrendArrow trend={r.tempTrend} /></span>}
@@ -129,38 +131,34 @@ export default async function FavoritesPage({ searchParams }: { searchParams: Pr
                   </span>
                 )}
               </div>
-              {r.lights.length > 0 && <SceneButtons zoneId={r.id} room={r.name} size="card" />}
-              {/* Hue: hela rummet på/av och ljusstyrka, släck mjukt. */}
-              {hueMode && r.lights.length > 0 && <RoomDimmer zone={r.id} room={r.name} on={r.lightsOn > 0} level={Math.round(r.lights.filter((l) => l.on && l.dim != null).reduce((a, l, _, all) => a + l.dim! / all.length, 0)) || 100} />}
-              {/* Minimerat som standard: fakta och Ljust/Mys/Släck. Favoriter, scener, TV och lampor under Detaljer. */}
-              {(favs.length > 0 || more.length > 0 || r.lights.length > 0 || rtv || (hueMode && r.sensors.length > 0)) && (
-                <details className="group border-t border-line pt-1">
-                  <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between text-[1rem] font-semibold text-dim [&::-webkit-details-marker]:hidden">
-                    Detaljer
-                    <span aria-hidden="true" className="text-[1.25rem] transition-transform group-open:rotate-90">›</span>
-                  </summary>
-                  <div className="flex flex-col gap-3 pt-2">
-                    {favs.length + more.length > 0 && <ActionTiles items={[...favs, ...more]} layout="compact" />}
-                    {rtv && <TvRemote r={rtv} title={(() => { const p = rtv.cast ? np.find((x) => x.id === rtv.cast!.id) : undefined; return p ? [p.title, p.subtitle].filter(Boolean).join(' · ') : null; })()} />}
-                    {r.lights.length > 0 && (
-                      <ul className="flex flex-col gap-3">
-                        {r.lights.map((l) => (
-                          <li key={l.id} className="flex flex-col gap-2">
-                            <ul><LightControl light={l} /></ul>
-                            {hueMode && <LightExtras id={l.id} name={l.name} effects={l.effects} effectOn={l.effectOn} />}
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                    {/* Hue-sensorer: rörelse, temperatur, ljus och av/på. */}
-                    {hueMode && r.sensors.length > 0 && (
-                      <div className="flex flex-col gap-1 border-t border-line pt-2">
-                        {r.sensors.map((x) => <SensorRow key={x.id} s={x} />)}
-                      </div>
-                    )}
+              {/* Tre valbara knappar (ikoner) och pilen till detaljerna på samma rad; detaljerna fälls ut vid tryck. */}
+              <RoomCard zoneId={r.id} room={r.name} buttons={st.roomButtons?.[r.id] ?? (r.lights.length > 0 ? DEFAULT_ROOM_BUTTONS : [])}
+                options={[
+                  ...(r.lights.length > 0 ? (Object.keys(ROOM_SCENES) as (keyof typeof ROOM_SCENES)[]).map((scene): RoomButton => ({ kind: 'scene', scene })) : []),
+                  ...[...favs, ...more].map((a): RoomButton => ({ kind: a.kind === 'hue' ? 'hue' : 'mood', id: a.id, name: a.name, ...(a.dynamic ? { dynamic: true } : {}) })),
+                  ...flows.map((f): RoomButton => ({ kind: 'flow', id: f.id, name: f.name, ...(f.advanced ? { advanced: true } : {}) })),
+                ]}>
+                {/* Hue: hela rummet på/av och ljusstyrka, släck mjukt. */}
+                {hueMode && r.lights.length > 0 && <RoomDimmer zone={r.id} room={r.name} on={r.lightsOn > 0} level={Math.round(r.lights.filter((l) => l.on && l.dim != null).reduce((a, l, _, all) => a + l.dim! / all.length, 0)) || 100} />}
+                {favs.length + more.length > 0 && <ActionTiles items={[...favs, ...more]} layout="compact" />}
+                {rtv && <TvRemote r={rtv} title={(() => { const p = rtv.cast ? np.find((x) => x.id === rtv.cast!.id) : undefined; return p ? [p.title, p.subtitle].filter(Boolean).join(' · ') : null; })()} />}
+                {r.lights.length > 0 && (
+                  <ul className="flex flex-col gap-3">
+                    {r.lights.map((l) => (
+                      <li key={l.id} className="flex flex-col gap-2">
+                        <ul><LightControl light={l} /></ul>
+                        {hueMode && <LightExtras id={l.id} name={l.name} effects={l.effects} effectOn={l.effectOn} />}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {/* Hue-sensorer: rörelse, temperatur, ljus och av/på. */}
+                {hueMode && r.sensors.length > 0 && (
+                  <div className="flex flex-col gap-1 border-t border-line pt-2">
+                    {r.sensors.map((x) => <SensorRow key={x.id} s={x} />)}
                   </div>
-                </details>
-              )}
+                )}
+              </RoomCard>
             </section>
           ))}
           {orphans.map((r) => (
