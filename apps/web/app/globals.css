@@ -391,3 +391,12 @@ a.next-action:hover, .surface a:hover .next-action { background: rgb(216 161 58 
 
 /* Pendling på Hem: vald avgång döljer väg och "Sitter du på …?" (HomeTrains sätter data-pendling-val). */
 html[data-pendling-val] .dolj-vid-val { display: none; }
+
+/* Resplanen: ikonen för aktuell ("Nu") eller nästa sträcka rör sig lite så att man ser var man är. Fordon glider 2 px fram och
+   tillbaka, gång gungar; nästa sträcka (inte pågående) går lugnare. Ingen rörelse vid "minska rörelse". */
+@keyframes leg-move { 0%, 100% { transform: translateX(-1.5px); } 50% { transform: translateX(1.5px); } }
+@keyframes leg-walk { 0%, 100% { transform: translateY(0) rotate(-4deg); } 50% { transform: translateY(-1.5px) rotate(4deg); } }
+.leg-move { animation: leg-move 1.6s ease-in-out infinite; }
+.leg-walk { animation: leg-walk 0.9s ease-in-out infinite; }
+.leg-slow { animation-duration: 3.2s; }
+@media (prefers-reduced-motion: reduce) { .leg-move, .leg-walk { animation: none; } }
