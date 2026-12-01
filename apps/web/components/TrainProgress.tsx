@@ -94,3 +94,35 @@ export function TrainProgress({ ident }: { ident: string }) {
     </>
   );
 }
+
+/** Tågets stationer direkt i kortet (utan driftplatser): ordinarie tid, beräknad eller verklig tid och avvikelse. Uppdateras varje minut. */
+export function TrainStops({ ident }: { ident: string }) {
+  const [p, setP] = useState<TrainPath | null>(null);
+  useEffect(() => {
+    let alive = true;
+    const load = () => fetch(`${BASE_PATH}/api/train/${ident}`).then((r) => (r.ok ? r.json() : null)).then((d) => alive && d?.stops && setP(d)).catch(() => {});
+    load();
+    const t = setInterval(load, 60_000);
+    return () => { alive = false; clearInterval(t); };
+  }, [ident]);
+  const stops = p?.stops.filter((s) => s.station) ?? [];
+  if (stops.length < 2) return null;
+  return (
+    <ol aria-label={`Tåg ${ident}: stationer`} className="flex flex-col rounded-xl bg-black/20 px-3 py-1.5">
+      {stops.map((s) => {
+        const here = s.sig === p?.last?.sig;
+        return (
+          <li key={s.sig} className={`flex items-center gap-3 py-1 text-[0.9375rem] ${s.passed && !here ? 'text-dim' : ''}`}>
+            <span className={`size-2.5 shrink-0 rounded-full ${here ? 'bg-ok ring-4 ring-ok/30' : s.passed ? 'bg-dim' : 'border-2 border-dim'}`} />
+            <span className={`min-w-0 grow truncate font-semibold ${s.canceled ? 'line-through' : ''}`}>{s.name}</span>
+            <span className="w-11 shrink-0 text-right text-dim tabular-nums">{hm(s.planned)}</span>
+            <span className="min-w-[5.5rem] shrink-0 whitespace-nowrap text-right tabular-nums">
+              {s.passed && s.actual != null ? `✓ ${hm(s.actual)}` : s.est != null ? hm(s.est) : ''}
+              {s.delay != null && Math.abs(s.delay) >= 1 && <span className={`ml-1 text-[0.8125rem] ${s.delay >= 3 ? 'text-warn' : 'text-dim'}`}>{delayText(s.delay)}</span>}
+            </span>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}

@@ -1,7 +1,8 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { TONE_COLOR, countdownTone, departsAt, focusTrain, trainStatus, trainTone, type Train } from '@/lib/commute';
-import { TrainProgress, TrainRoute } from '@/components/TrainProgress';
+import { TrainProgress, TrainRoute, TrainStops } from '@/components/TrainProgress';
+import { TripFromHere } from '@/components/TripFromHere';
 import { OnTrainButton, SkipButton } from './OnTrainButton';
 import { TrainJourney } from '@/components/TrainJourney';
 import { hhmm } from '@/lib/prices';
@@ -65,7 +66,7 @@ const PICK_KEY = 'pendling-fokus';
 type Pick = { ident: string; dep: number };
 
 /** Avgången man valt (sparas i webbläsaren, gäller tills tåget gått, högst 6 h, eller man släpper den). */
-function usePick(): [Pick | null, (p: Pick | null) => void] {
+export function usePick(): [Pick | null, (p: Pick | null) => void] {
   const [pick, setPick] = useState<Pick | null>(null);
   useEffect(() => {
     try {
@@ -155,6 +156,68 @@ export function HomeTrains({ trains, serverNow, journey, plan }: { trains: Train
           ? <Row key={t.id} t={t} now={now} label="Bekräfta" strong hint="Förslag" onPick={choose} />
           : <Row key={t.id} t={t} now={now} label="Välj" onPick={choose} />)}
       </ul>
+    </div>
+  );
+}
+
+/** Den valda avgången på Pendling-sidan med all info: tider, spår, tåg, ankomst, var tåget är, alla stationer och resplanen. */
+function PickedTrain({ t, now, journey, onRelease }: { t: Train; now: number; journey?: 'out' | 'home'; onRelease: () => void }) {
+  const kvar = departsAt(t) - now;
+  const tone = countdownTone(kvar);
+  const s = trainStatus(t);
+  const facts: [string, string][] = [
+    ['Till', t.dest],
+    ...(t.track ? [['Spår', t.track] as [string, string]] : []),
+    ['Tåg', [t.product, t.ident].filter(Boolean).join(' ')],
+    ...(t.arr && !t.canceled ? [[arrLabel(t) === 'framme' ? 'Framme' : `Ankomst ${arrLabel(t)}`, hhmm(t.arr + t.delay * 60_000)] as [string, string]] : []),
+    ...(t.homeAt ? [['Hemma', hhmm(t.homeAt)] as [string, string]] : []),
+    ...(t.delay >= 3 ? [['Ordinarie', hhmm(t.dep)] as [string, string]] : []),
+  ];
+  return (
+    <section aria-label="Vald avgång" className="flex flex-col gap-3 rounded-[1.5rem] glass p-4 ring-2 ring-sun/60">
+      <h2 className="flex items-center justify-between gap-3 text-[1.125rem] font-bold">
+        Vald avgång
+        <button type="button" onClick={onRelease} className="btn-row btn-row-quiet">Släpp valet</button>
+      </h2>
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        <span className={`text-[2.75rem] font-extrabold leading-none tabular-nums ${t.canceled ? 'line-through opacity-70' : ''}`}>{hhmm(departsAt(t))}</span>
+        {!t.canceled && <span className="text-[1.375rem] font-bold tabular-nums" style={{ color: tone === 'ok' ? 'var(--color-fg)' : TONE_COLOR[tone] }} suppressHydrationWarning>{untilText(departsAt(t), now)}</span>}
+        <span className={`ml-auto shrink-0 rounded-full px-2.5 py-0.5 text-[0.9375rem] font-extrabold ${s.cls}`}>{s.text}</span>
+      </div>
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-3">
+        {facts.map(([k, v]) => (
+          <div key={k} className="min-w-0"><dt className="text-[0.875rem] text-dim">{k}</dt><dd className="truncate text-[1.0625rem] font-bold tabular-nums">{v}</dd></div>
+        ))}
+      </dl>
+      {t.notes.length > 0 && <p className="text-[0.9375rem] font-semibold text-warn">{t.notes.join(' · ')}</p>}
+      <TrainProgress ident={t.ident} />
+      <TrainStops ident={t.ident} />
+      {(() => {
+        const buttons = <>{kvar <= 10 * 60_000 && !t.canceled && <OnTrainButton ident={t.ident} dep={t.dep} arr={t.arr} />}<SkipButton ident={t.ident} dep={t.dep} time={hhmm(departsAt(t))} compact /></>;
+        return journey && !t.canceled ? <TrainJourney ident={t.ident} toWork={journey === 'out'} before={buttons} /> : <div className="flex flex-wrap gap-2">{buttons}</div>;
+      })()}
+    </section>
+  );
+}
+
+/**
+ * Överst på Pendling: resan i fokus (Dagens resa, annars avgången som valts på Hem, `pendling-fokus`) längst upp till vänster
+ * med all info, och Sök resa bredvid, hopfälld så länge en resa är i fokus. Utan fokus: bara Sök resa.
+ */
+export function PendlingTop({ trains, journeys, serverNow, focusTrip, planner }: {
+  trains: Train[]; journeys: Record<string, 'out' | 'home'>; serverNow: number; focusTrip?: React.ReactNode;
+  planner: { defaultTo: 'home' | 'work'; workLabel: string; transit: boolean; car: boolean } | null;
+}) {
+  const now = useNow(serverNow);
+  const [pick, setPick] = usePick();
+  const picked = !focusTrip && pick ? trains.find((t) => t.ident === pick.ident && t.dep === pick.dep && departsAt(t) >= now - 30_000) ?? null : null;
+  const left = focusTrip ?? (picked ? <PickedTrain t={picked} now={now} journey={journeys[picked.id]} onRelease={() => setPick(null)} /> : null);
+  const search = planner ? <TripFromHere {...planner} collapsed={!!left} /> : null;
+  if (!left && !search) return null;
+  return (
+    <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
+      {left && <div className="flex min-w-0 flex-col gap-4">{left}</div>}
+      {search && <div className="min-w-0">{search}</div>}
     </div>
   );
 }

@@ -411,7 +411,7 @@ async function loadCommuteFresh(): Promise<Commute | null> {
   if (process.env.COMMUTE === 'off') return null;
   const roadOnly = (c: Commute): Commute => (process.env.COMMUTE === 'road' ? { ...c, out: [], home: [], trains: false } : c);
   if (DEMO) {
-    const at = (min: number) => new Date(Date.now() + min * 60_000).toISOString();
+    const at = (min: number) => new Date(Math.floor(Date.now() / 60_000) * 60_000 + min * 60_000).toISOString();
     return withHomeAt(roadOnly(parseCommute({
       out: [
         { AdvertisedTrainIdent: '954', AdvertisedTimeAtLocation: at(12), EstimatedTimeAtLocation: at(19), LocationSignature: 'Et', ToLocation: [{ LocationName: 'U' }], TrackAtLocation: '1', Deviation: [{ Description: 'Försenad' }] },
