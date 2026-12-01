@@ -1,7 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { FOCUS_MIN, TONE_COLOR, countdown, countdownTone, departsAt, focusTrain, trainStatus, trainTone, type Train } from '@/lib/commute';
-import { MinutesTo } from '@/components/MinutesTo';
+import { TONE_COLOR, countdownTone, departsAt, focusTrain, trainStatus, trainTone, type Train } from '@/lib/commute';
 import { TrainProgress, TrainRoute } from '@/components/TrainProgress';
 import { OnTrainButton, SkipButton } from './OnTrainButton';
 import { TrainJourney } from '@/components/TrainJourney';
@@ -12,61 +11,52 @@ import { tint } from '@/lib/scale';
 /** "framme 16:56" när tåget slutar vid målet, annars var ankomsten gäller ("Eskilstuna 17:00" för ett Örebro-tåg). */
 const arrLabel = (t: Train) => (!t.arrAt || t.arrAt === t.dest ? 'framme' : t.arrAt.replace(/ C$/, ''));
 
-// Nästa tåg inom 45 minuter lyfts fram med stor avgångstid och nedräkning. Fokus och nedräkning
-// räknas här i webbläsaren, eftersom sidan bara hämtas om med några minuters mellanrum.
+// Hem: man väljer eller bekräftar en avgång; den valda visas i fokus (lugnt, "om N min", ingen sekundnedräkning)
+// med avgången före och efter dämpade. Nedräkningen räknas här i webbläsaren.
 
 const MUTE = '#8B98A5';
 
-/** Klockan just nu: varje sekund när ett tåg är i fokus, annars var 30:e sekund. Startar på serverns tid. */
-function useNow(serverNow: number, list: Train[]) {
+/** Klockan just nu, var 15:e sekund (minutvisning räcker). Startar på serverns tid. */
+function useNow(serverNow: number) {
   const [now, setNow] = useState(serverNow);
-  const tat = focusTrain(list, now) != null;
   useEffect(() => {
     setNow(Date.now());
-    const id = setInterval(() => setNow(Date.now()), tat ? 1000 : 30_000);
+    const id = setInterval(() => setNow(Date.now()), 15_000);
     return () => clearInterval(id);
-  }, [tat]);
+  }, []);
   return now;
 }
 
-/** Det framlyfta tåget: avgångstid till vänster, stor nedräkning till höger och en stapel som krymper mot avgång. */
-function Focus({ t, now, large, journey, plan }: { t: Train; now: number; large?: boolean; journey?: 'out' | 'home'; plan?: React.ReactNode }) {
+/** "om 12 min" / "nu" / "imorgon". */
+function untilText(at: number, now: number) {
+  if (dayOf(at) !== dayOf(now)) return 'imorgon';
+  const min = Math.round((at - now) / 60_000);
+  return min <= 0 ? 'nu' : min < 60 ? `om ${min} min` : `om ${Math.floor(min / 60)} h ${min % 60} min`;
+}
+
+/** Den valda avgången: tid, "om N min" i lugn storlek, var tåget är, sträckan och resplanen. */
+function Focus({ t, now, journey, plan }: { t: Train; now: number; journey?: 'out' | 'home'; plan?: React.ReactNode }) {
   const kvar = departsAt(t) - now;
-  const farg = countdownTone(kvar) === 'ok' ? 'var(--color-fg)' : TONE_COLOR[countdownTone(kvar)];
-  const andel = Math.max(0, Math.min(1, kvar / (FOCUS_MIN * 60_000)));
+  const tone = countdownTone(kvar);
   const s = trainStatus(t);
   const ton = trainTone(t);
+  const route = <><TrainRoute ident={t.ident} />{kvar <= 10 * 60_000 && <OnTrainButton ident={t.ident} dep={t.dep} arr={t.arr} />}<SkipButton ident={t.ident} dep={t.dep} time={hhmm(departsAt(t))} compact /></>;
   return (
-    <div className="flex flex-col gap-1.5 rounded-2xl px-3 py-2" style={{ background: tint(TONE_COLOR[ton], 0.32) }} aria-live="polite">
-      {/* Får tid och nedräkning inte plats bredvid varandra hamnar nedräkningen på egen rad, till höger. */}
-      <div className="flex flex-wrap items-end gap-x-3 gap-y-1">
-        <span className="flex min-w-[9rem] flex-1 flex-col leading-tight">
-          <span className={`${large ? 'text-[2.5rem]' : 'text-[2.125rem]'} font-extrabold leading-none tabular-nums`}>{hhmm(departsAt(t))}</span>
-          <span className="truncate text-[0.9375rem] font-semibold text-dim">
-            {[t.track && `spår ${t.track}`, t.dest, large && t.arr ? `${arrLabel(t)} ${hhmm(t.arr)}${t.homeAt ? ` · hemma ${hhmm(t.homeAt)}` : ''}` : null, t.delay >= 3 ? `ord. ${hhmm(t.dep)}` : null].filter(Boolean).join(' · ')}
-            <span className="font-bold" style={{ color: ton === 'ok' ? MUTE : TONE_COLOR[ton] }}> · {s.text}</span>
-          </span>
-        </span>
-        <span className="ml-auto flex shrink-0 flex-col items-end leading-none">
-          <span className="text-[0.875rem] font-bold text-dim">Avgår om</span>
-          <span className={`${large ? 'text-[3.25rem]' : 'text-[2.75rem]'} font-extrabold leading-none tabular-nums`} style={{ color: farg }} suppressHydrationWarning>
-            {countdown(kvar)}
-          </span>
-        </span>
+    <div className="flex flex-col gap-1.5 rounded-2xl px-3 py-2.5" style={{ background: tint(TONE_COLOR[ton], 0.32) }}>
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+        <span className="text-[2rem] font-extrabold leading-none tabular-nums">{hhmm(departsAt(t))}</span>
+        <span className="text-[1.125rem] font-bold tabular-nums" style={{ color: tone === 'ok' ? 'var(--color-fg)' : TONE_COLOR[tone] }} suppressHydrationWarning>{untilText(departsAt(t), now)}</span>
+        <span className="ml-auto text-[0.9375rem] font-bold" style={{ color: ton === 'ok' ? MUTE : TONE_COLOR[ton] }}>{s.text}</span>
       </div>
+      <span className="truncate text-[0.9375rem] font-semibold text-dim">
+        {[t.track && `spår ${t.track}`, t.dest, t.arr ? `${arrLabel(t)} ${hhmm(t.arr)}${t.homeAt ? ` · hemma ${hhmm(t.homeAt)}` : ''}` : null, t.delay >= 3 ? `ord. ${hhmm(t.dep)}` : null].filter(Boolean).join(' · ')}
+      </span>
       {/* Var tåget är nu (stationer och driftplatser), tryck för hela sträckan. */}
       <TrainProgress ident={t.ident} />
-      {/* Hela sträckan (alla mellanliggande punkter) och resan dörr till dörr. */}
-      {/* Strax före och vid avgång: bekräfta att man är på tåget (tågläget på alla skärmar). */}
-      {(() => {
-        const route = <><TrainRoute ident={t.ident} />{kvar <= 10 * 60_000 && <OnTrainButton ident={t.ident} dep={t.dep} arr={t.arr} />}<SkipButton ident={t.ident} dep={t.dep} time={hhmm(departsAt(t))} compact /></>;
-        // Resplanen för just det här tåget (från servern) visas här, en gång; annars "Dörr till dörr" som hämtas vid tryck.
-        if (plan) return <><div className="flex flex-wrap gap-2">{route}</div>{plan}</>;
-        return journey ? <TrainJourney ident={t.ident} toWork={journey === 'out'} before={route} /> : <div className="flex flex-wrap gap-2">{route}</div>;
-      })()}
-      <div className="h-1.5 overflow-hidden rounded-full bg-glass-2" role="presentation">
-        <div className="h-full rounded-full transition-[width] duration-1000 ease-linear" style={{ width: `${andel * 100}%`, background: farg }} suppressHydrationWarning />
-      </div>
+      {/* Resplanen för just det här tåget (från servern) visas här; annars "Dörr till dörr" som hämtas vid tryck. */}
+      {plan ? <><div className="flex flex-wrap gap-2">{route}</div>{plan}</>
+        : journey ? <TrainJourney ident={t.ident} toWork={journey === 'out'} before={route} />
+        : <div className="flex flex-wrap gap-2">{route}</div>}
     </div>
   );
 }
@@ -74,7 +64,7 @@ function Focus({ t, now, large, journey, plan }: { t: Train; now: number; large?
 const PICK_KEY = 'pendling-fokus';
 type Pick = { ident: string; dep: number };
 
-/** Tåget man valt att ha i fokus (sparas i webbläsaren, gäller tills tåget gått eller man släpper det). */
+/** Avgången man valt (sparas i webbläsaren, gäller tills tåget gått, högst 6 h, eller man släpper den). */
 function usePick(): [Pick | null, (p: Pick | null) => void] {
   const [pick, setPick] = useState<Pick | null>(null);
   useEffect(() => {
@@ -90,106 +80,100 @@ function usePick(): [Pick | null, (p: Pick | null) => void] {
   return [pick, set];
 }
 
-/** "Välj": gör tåget till det som visas, övriga döljs (kan tas fram igen). */
-function PickButton({ t, onPick, className = '' }: { t: Train; onPick: (p: Pick) => void; className?: string }) {
+/** En lugn avgångsrad: tid, "om N min · spår", status och en knapp (Välj, Bekräfta eller Byt). */
+function Row({ t, now, label, strong, hint, onPick, dim }: { t: Train; now: number; label: string; strong?: boolean; hint?: string; onPick: (p: Pick) => void; dim?: boolean }) {
+  const tone = trainTone(t);
   return (
-    <button type="button" onClick={(e) => { e.preventDefault(); e.stopPropagation(); onPick({ ident: t.ident, dep: t.dep }); }}
-      aria-label={`Visa bara tåget ${hhmm(departsAt(t))}`} className={`btn-row btn-row-quiet shrink-0 ${className}`}>
-      Välj
-    </button>
+    <li className={`flex min-w-0 items-center gap-2 ${dim ? 'opacity-75' : ''}`}>
+      <TrainRoute ident={t.ident} className="flex min-w-0 grow flex-col leading-tight">
+        <span className="flex items-baseline gap-2">
+          <span className={`text-[1.125rem] font-bold tabular-nums ${t.canceled ? 'line-through opacity-60' : ''}`}>{hhmm(t.canceled ? t.dep : departsAt(t))}</span>
+          <span className="whitespace-nowrap text-[0.9375rem] font-semibold" suppressHydrationWarning>{t.canceled ? '' : untilText(departsAt(t), now)}</span>
+          <span className="ml-auto shrink-0 text-[0.875rem] font-semibold" style={{ color: tone === 'ok' ? MUTE : TONE_COLOR[tone] }}>{trainStatus(t).text}</span>
+        </span>
+        <span className="truncate text-[0.875rem] text-dim">
+          {[hint, t.track && `spår ${t.track}`, t.dest].filter(Boolean).join(' · ')}
+        </span>
+      </TrainRoute>
+      {!t.canceled && (
+        <button type="button" onClick={(e) => { e.preventDefault(); e.stopPropagation(); onPick({ ident: t.ident, dep: t.dep }); }}
+          aria-label={`${label} tåget ${hhmm(departsAt(t))}`} className={`btn-row shrink-0 ${strong ? 'btn-row-light' : 'btn-row-quiet'}`}>
+          {label}
+        </button>
+      )}
+    </li>
   );
 }
 
 /**
- * Pendlingskortet på Hem: fokuståget stort och två följande på en rad, annars fyra avgångar i 2×2.
- * `plan` är resplanen (gå om …, benen med nästa sträcka markerad) för tåget `plan.ident`: den visas en gång, i fokuserutan för det
- * tåget (annars ovanför listan). Väljer man ett tåg ("Välj") visas bara det; övriga döljs bakom "Visa övriga tåg".
+ * Pendlingskortet på Hem. Utan val: ett lugnt förslag (tåget som resplanen gäller, annars nästa) att bekräfta och
+ * några alternativ att välja, utan nedräkning. Med val: den valda avgången i fokus med resplanen (`plan`, om den gäller
+ * just det tåget) och avgången före och efter dämpade, med "Byt". Valet sparas i webbläsaren (`pendling-fokus`).
  */
 export function HomeTrains({ trains, serverNow, journey, plan }: { trains: Train[]; serverNow: number; journey?: 'out' | 'home'; plan?: { ident: string; node: React.ReactNode } }) {
-  const now = useNow(serverNow, trains);
+  const now = useNow(serverNow);
   const [pick, setPick] = usePick();
-  const [others, setOthers] = useState(false);
-  const picked = pick ? trains.find((t) => t.ident === pick.ident && t.dep === pick.dep && departsAt(t) >= now - 30_000) ?? null : null;
-  const fokus = picked ?? focusTrain(trains, now);
-  const kommande = trains.filter((t) => t !== fokus && departsAt(t) >= now - 30_000);
-  const planHere = plan && fokus && plan.ident === fokus.ident ? plan.node : null;
-  // Planen för ett annat tåg än det som visas: ovanför listan, men inte när man valt ett tåg (då hör den till de dolda tågen).
-  const planTop = plan && !planHere && !picked ? <div className="border-b border-line pb-3">{plan.node}</div> : null;
-  const choose = (p: Pick | null) => { setPick(p); setOthers(false); };
-  if (fokus) {
-    const efter = picked ? kommande : kommande.filter((t) => departsAt(t) > departsAt(fokus)).slice(0, 2);
+  const [all, setAll] = useState(false);
+  const kommande = trains.filter((t) => departsAt(t) >= now - 30_000);
+  const picked = pick ? kommande.find((t) => t.ident === pick.ident && t.dep === pick.dep) ?? null : null;
+  const choose = (p: Pick | null) => { setPick(p); setAll(false); };
+  if (kommande.length === 0) return null;
+
+  if (picked) {
+    const i = kommande.indexOf(picked);
+    const near = all ? kommande.filter((t) => t !== picked) : [kommande[i - 1], kommande[i + 1]].filter((t): t is Train => !!t);
+    const planHere = plan && plan.ident === picked.ident ? plan.node : undefined;
     return (
       <div className="flex flex-col gap-2">
-        {planTop}
-        <Focus t={fokus} now={now} journey={planHere ? undefined : journey} plan={planHere} />
-        {picked && (
-          <div className="flex flex-wrap items-center gap-2">
-            <button type="button" aria-expanded={others} onClick={() => setOthers((o) => !o)} className="btn-row btn-row-light">
-              {others ? 'Dölj övriga tåg' : `Visa övriga tåg (${kommande.length})`}
-            </button>
-            <button type="button" onClick={() => choose(null)} className="btn-row btn-row-quiet">Släpp valet</button>
-          </div>
-        )}
-        {efter.length > 0 && (!picked || others) && (
-          <ul className="grid grid-cols-1 gap-x-5 gap-y-1 lg:grid-cols-2">
-            {efter.map((t) => (
-              <li key={t.id} className="flex min-w-0 items-center gap-2">
-                <TrainRoute ident={t.ident} className="flex min-w-0 grow items-baseline gap-2 text-[1rem] leading-tight">
-                <span className={`font-bold tabular-nums ${t.canceled ? 'line-through opacity-60' : ''}`}>{hhmm(t.canceled ? t.dep : departsAt(t))}</span>
-                <span className="truncate text-dim">{t.canceled ? '' : <MinutesTo at={departsAt(t)} className="tabular-nums" />}{t.track ? ` · spår ${t.track}` : ''}</span>
-                <span className="ml-auto shrink-0 text-[0.875rem] font-semibold" style={{ color: trainTone(t) === 'ok' ? MUTE : TONE_COLOR[trainTone(t)] }}>{trainStatus(t).text}</span>
-                </TrainRoute>
-                {!t.canceled && <PickButton t={t} onPick={choose} />}
-              </li>
-            ))}
+        <Focus t={picked} now={now} journey={planHere ? undefined : journey} plan={planHere} />
+        {near.length > 0 && (
+          <ul className="flex flex-col gap-1">
+            {near.map((t) => <Row key={t.id} t={t} now={now} label="Byt" onPick={choose} dim
+              hint={all ? undefined : departsAt(t) < departsAt(picked) ? 'Före' : 'Efter'} />)}
           </ul>
         )}
+        <div className="flex flex-wrap items-center gap-2">
+          {kommande.length > near.length + 1 && (
+            <button type="button" aria-expanded={all} onClick={() => setAll((o) => !o)} className="btn-row btn-row-quiet">
+              {all ? 'Visa färre' : `Alla avgångar (${kommande.length})`}
+            </button>
+          )}
+          <button type="button" onClick={() => choose(null)} className="btn-row btn-row-quiet">Släpp valet</button>
+        </div>
       </div>
     );
   }
+
+  // Förslaget: tåget som resplanen gäller, annars första som inte är inställt.
+  const forslag = kommande.find((t) => plan && t.ident === plan.ident && !t.canceled) ?? kommande.find((t) => !t.canceled);
+  const list = kommande.slice(0, 4);
   return (
-    <div className="flex flex-col gap-2">
-      {planTop}
-      <ul className="grid grid-cols-1 gap-x-5 gap-y-2.5 lg:grid-cols-2">
-        {kommande.slice(0, 4).map((t) => {
-          const tone = trainTone(t);
-          return (
-            <li key={t.id} className="flex min-w-0 items-center gap-2">
-              <TrainRoute ident={t.ident} className="flex min-w-0 grow flex-col leading-tight">
-              <span className="flex items-baseline gap-2">
-                <span className={`text-[1.75rem] font-bold tabular-nums ${t.canceled ? 'line-through opacity-60' : ''}`}>{hhmm(t.canceled ? t.dep : departsAt(t))}</span>
-                <span className="ml-auto shrink-0 text-[0.9375rem] font-semibold" style={{ color: tone === 'ok' ? MUTE : TONE_COLOR[tone] }}>{trainStatus(t).text}</span>
-              </span>
-              <span className="truncate text-[0.9375rem] text-dim">
-                {!t.canceled && (dayOf(t.dep) !== dayOf(now) ? <span className="font-semibold text-fg">imorgon</span> : <MinutesTo at={departsAt(t)} className="font-semibold text-fg tabular-nums" />)}
-                {t.canceled ? '' : ' · '}{t.track ? `spår ${t.track}` : t.dest}
-              </span>
-              </TrainRoute>
-              {!t.canceled && <PickButton t={t} onPick={choose} />}
-            </li>
-          );
-        })}
+    <div className="flex flex-col gap-1.5">
+      <p className="text-[0.9375rem] font-semibold text-dim">Välj avgång så visas resplanen för den.</p>
+      <ul className="flex flex-col gap-1">
+        {list.map((t) => t === forslag
+          ? <Row key={t.id} t={t} now={now} label="Bekräfta" strong hint="Förslag" onPick={choose} />
+          : <Row key={t.id} t={t} now={now} label="Välj" onPick={choose} />)}
       </ul>
     </div>
   );
 }
 
-/** Avgångslistan på Pendling-sidan: tåget inom 45 minuter som stort fokus, övriga som vanliga rader. */
+/** Avgångslistan på Pendling-sidan: alla avgångar som likvärdiga rader med mer info; nästa tåg bara diskret markerat. */
 export function PageTrainList({ trains, serverNow, journey }: { trains: Train[]; serverNow: number; journey?: 'out' | 'home' }) {
-  const now = useNow(serverNow, trains);
+  const now = useNow(serverNow);
   const fokus = focusTrain(trains, now);
   return (
     <ol className="flex flex-col gap-1.5">
       {trains.map((t) => {
-        if (t === fokus) return <li key={t.id}><Focus t={t} now={now} large journey={journey} /></li>;
         const s = trainStatus(t);
         return (
-          <li key={t.id} className="flex flex-col gap-2 rounded-2xl px-3 py-2" style={{ background: tint(TONE_COLOR[trainTone(t)], 0.4) }}>
+          <li key={t.id} className={`flex flex-col gap-2 rounded-2xl px-3 py-2 ${t === fokus ? 'sel' : ''}`} style={{ background: tint(TONE_COLOR[trainTone(t)], 0.4) }}>
             {/* Tryck på raden: hela sträckan med alla mellanliggande punkter. */}
             <TrainRoute ident={t.ident} className="flex items-center gap-3">
-            <span className="flex w-[4rem] shrink-0 flex-col leading-tight">
+            <span className="flex min-w-[4rem] shrink-0 flex-col leading-tight">
               <span className={`text-xl font-extrabold tabular-nums ${t.canceled || t.delay >= 3 ? 'line-through decoration-2 opacity-70' : ''}`}>{hhmm(t.dep)}</span>
-              {dayOf(t.dep) !== dayOf(now) && <span className="text-[0.875rem] font-semibold text-dim">imorgon</span>}
+              {!t.canceled && <span className="whitespace-nowrap text-[0.875rem] font-semibold text-dim" suppressHydrationWarning>{untilText(departsAt(t), now)}</span>}
               {!t.canceled && t.delay >= 3 && t.est && <span className="text-lg font-extrabold tabular-nums">{hhmm(t.est)}</span>}
             </span>
             <span className="flex min-w-0 grow flex-col leading-tight">
