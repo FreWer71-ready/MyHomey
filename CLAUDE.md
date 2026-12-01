@@ -52,6 +52,11 @@ Svara och skriv på svenska (kommentarer, UI-text, commit-meddelanden).
 - "Ringa mobilen" (`NTFY_TOPICS`) ligger i varningsraden på Hem, direkt under klockan. Lägg den inte i Snabbval: kortet klipper innehåll på stor skärm.
 - Hemkomst sköts av Hues egen automation "Komma hem" (geofence i Hue-appen). Dashboardens egen variant är borttagen (kod och tabellen `arrival_lights`).
 
+## Inställningar (V1.13.0)
+- Sidan **Inställningar** (`/installningar`; kugghjul i sidomenyn på dator, knapp på Styrning i mobilen) gäller hela hushållet och sparas i tabellen `settings` (en rad per hushåll, `data` jsonb, RLS per hushåll; `lib/settings.ts` ren och testad, `loadSettings` i `lib/settings-source.ts`, server action `saveSettings`). Saknas en inställning gäller Vercel-variabeln eller standardvalet som förut; saknas tabellen visas allt som förut.
+- Val: snabbval på Hem i vald ordning (högst 8, ur samma lista som Hem, `buildQuickList` i `lib/quick.ts`; tomt = automatiskt urval), namnsdag, elpris (kort eller rad), fast elpris i öre (går före `FIXED_PRICE_ORE`, 0 = ingen jämförelse), "för ett år sedan", Läs upp rapport, Ringa mobilen, namn i hälsningen (tomt = ingen), vilka personer som visas i närvaron (förnamn), färgschema (går före `HOME_COLORS`; `neutral` = inga plattor).
+- Nästa steg (ej byggt): station för avgångar och adresser till hem/jobb; pendlingen har Eskilstuna C/Stockholm C inbyggt i `trafik`-funktionen och tåghistoriken.
+
 ## Historik
 - Rutorna under grafen (Temperatur, Fukt, Ljus, Effekt …) visar när givaren senast rapporterade: "senast 10:12", "senast igår 21:58" eller "senast 25 nov 14:03" (`fmtUpdated` i `lib/history.ts`, ur `capability_state.last_updated`, V1.11.1).
 
@@ -105,7 +110,7 @@ Svara och skriv på svenska (kommentarer, UI-text, commit-meddelanden).
 - `BirthdayOverlay` (i layouten) visar "Grattis / på födelsedagen" med namnet i gult under, med fyrverkerier, konfetti, blommor och champagne i cirka 5 s (avslutas med ett finalsalvo av fyrverkerier) vid varje full omladdning under dagen, inte vid sidbyte eller automatisk uppdatering. Tryck stänger direkt. Utan `BIRTHDAYS` visas inget.
 
 ## Version
-- **Semantisk version `V<stor>.<mindre>.<fix>`, utan PR-nummer** (nu V1.12.0). Ett enda ställe: `const version` i `next.config.ts` (visas via `lib/version.ts` ovanför huset i sidomenyn, i mobilen längst ned: "MyHomey V1.12.0").
+- **Semantisk version `V<stor>.<mindre>.<fix>`, utan PR-nummer** (nu V1.13.0). Ett enda ställe: `const version` i `next.config.ts` (visas via `lib/version.ts` ovanför huset i sidomenyn, i mobilen längst ned: "MyHomey V1.13.0").
 - **Claude höjer versionen i varje ändring, före commit** (samma PR som ändringen): **fix** (tredje siffran, +1) = buggar och små rättelser; **mindre** (andra siffran +1, fix nollas) = mindre omdisponering och justeringar i befintlig funktion; **stor** (första siffran +1, övriga nollas) = stora ändringar och nya funktioner med stor påverkan. Vid tveksamhet: välj den lägre nivån och säg vilken som valdes i svaret. Rena dokumentationsändringar (bara CLAUDE.md) höjer inte versionen. **Vid publicering anges den nya versionen (inte PR-numret) i commit- och PR-rubriken (`… (V1.3.0)`) och i svaret till användaren.**
 
 ## Prestanda

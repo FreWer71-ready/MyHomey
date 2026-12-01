@@ -97,6 +97,10 @@ export function Nav({ alarms = [], calendar = false }: { alarms?: string[]; cale
         <span className="hidden md:block">
           <LegendButton />
         </span>
+        {/* Inställningar (på mobilen nås de från Styrning). */}
+        <Link href="/installningar" aria-label="Inställningar" title="Inställningar" className="hidden flex-col items-center gap-1 rounded-[1.125rem] py-2.5 text-dim md:flex">
+          <Icon name="gear" size={24} />
+        </Link>
         {/* Mobil: ingen Uppdatera-knapp i bottenmenyn, dra ned överst på sidan i stället (PullToRefresh). */}
         <span className="hidden md:contents"><RefreshButton /></span>
         <span className="hidden md:block">

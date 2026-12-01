@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { BASE_PATH } from '@/lib/paths';
 import { Icon } from '@/components/Icon';
 import { ActionTiles, type Action } from '@/components/ActionTiles';
@@ -75,11 +76,15 @@ export default async function FavoritesPage({ searchParams }: { searchParams: Pr
         <h1 className="flex items-center gap-3 text-[2rem] leading-tight font-bold tracking-tight">
           <Icon name="star" size={32} /> Styrning
         </h1>
-        {!hueMode && allMoods.length > 0 && (
-          <button type="button" popoverTarget="alla-moods" className="pill">
-            Alla moods ({allMoods.length}) ›
-          </button>
-        )}
+        <span className="flex flex-wrap gap-2">
+          {!hueMode && allMoods.length > 0 && (
+            <button type="button" popoverTarget="alla-moods" className="pill">
+              Alla moods ({allMoods.length}) ›
+            </button>
+          )}
+          {/* Inställningar (snabbval, Hem, närvaro, färger); på dator även i sidomenyn. */}
+          <Link href="/installningar" className="pill min-h-11"><Icon name="gear" size={18} />Inställningar</Link>
+        </span>
       </header>
 
       {hueResult === 'ok' && <p role="status" className="rounded-[0.875rem] bg-card px-4 py-2 text-[1rem] font-semibold text-ok">Hue är anslutet.</p>}

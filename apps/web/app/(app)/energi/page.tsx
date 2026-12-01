@@ -1,3 +1,4 @@
+import { loadSettings } from '@/lib/settings-source';
 import Link from 'next/link';
 import { HistoryChart } from '@/components/HistoryChart';
 import { Icon, type IconName } from '@/components/Icon';
@@ -32,7 +33,8 @@ export default async function EnergyPage({ searchParams }: { searchParams: Promi
   const q = await searchParams;
   const period: PeriodKey = USE_PERIODS.includes(q.p as PeriodKey) ? (q.p as PeriodKey) : '24h';
   // Fast elpris (FIXED_PRICE_ORE): pris-vyn jämför rörligt mot det i stället för mot dygnets snitt.
-  const fixed = fixedPriceOre();
+  const st = await loadSettings();
+  const fixed = st.fixedPriceOre !== undefined ? (st.fixedPriceOre || null) : fixedPriceOre();
   const [prices, h, history] = await Promise.all([loadPrices(), loadHome(), fixed ? loadPriceHistory(360).catch(() => []) : Promise.resolve([])]);
   // Förbrukning visas bara när hemmet har något som mäter eller uppskattar effekt (t.ex. inte i Hue-hushåll).
   const hasUse = h.powerMeters + h.powerEstimated > 0;

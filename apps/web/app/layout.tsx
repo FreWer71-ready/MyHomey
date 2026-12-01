@@ -1,3 +1,4 @@
+import { loadSettings } from '@/lib/settings-source';
 import type { Metadata, Viewport } from 'next';
 import { Backdrop } from '@/components/Backdrop';
 import { PLACE, loadWeather } from '@/lib/data';
@@ -29,10 +30,13 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const scale = Number(process.env.UI_SCALE) || 1;
   const big = scale > 1 ? scale : 1.4;
   const def = scale > 1 ? 'stor' : 'standard';
+  // Färgschema: Inställningar går före HOME_COLORS (neutral = inga plattor).
+  const colors = (await loadSettings()).colors;
+  const farger = colors ? (colors === 'neutral' ? undefined : colors) : process.env.HOME_COLORS || undefined;
   const weather = await loadWeather();
   const sky = skyState(weather?.current);
   return (
-    <html lang="sv" data-farger={process.env.HOME_COLORS || undefined} data-mode={def} data-cols={def === 'stor' ? '2' : '3'} data-big={big} style={{ '--ui-scale': def === 'stor' ? big : 1 } as React.CSSProperties} suppressHydrationWarning>
+    <html lang="sv" data-farger={farger} data-mode={def} data-cols={def === 'stor' ? '2' : '3'} data-big={big} style={{ '--ui-scale': def === 'stor' ? big : 1 } as React.CSSProperties} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: modeScript(big, def) }} />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
