@@ -24,3 +24,12 @@ test('inställningar: födelsedagar och mobiler valideras', () => {
   assert.deepEqual(s.phones, [{ name: 'Molly', topic: 'myhomey-a1b2c3d4e5f6a7b8' }]);
   assert.deepEqual(s.pingPeople, ['Molly']);
 });
+
+test('inställningar: rumsknappar (högst tre, giltiga) och Spotify', () => {
+  const s = parseSettings({
+    roomButtons: { 'zon-1': [{ kind: 'scene', scene: 'mys' }, { kind: 'mood', id: 'm1', name: 'Kväll' }, { kind: 'scene', scene: 'disco' }, { kind: 'flow', id: 'f1', name: 'Film', advanced: true }, { kind: 'scene', scene: 'slack' }] },
+    spotify: false,
+  });
+  assert.deepEqual(s.roomButtons?.['zon-1'], [{ kind: 'scene', scene: 'mys' }, { kind: 'mood', id: 'm1', name: 'Kväll' }, { kind: 'flow', id: 'f1', name: 'Film', advanced: true }]);
+  assert.equal(s.spotify, false);
+});

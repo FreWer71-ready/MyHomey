@@ -30,9 +30,35 @@ export type Settings = {
   pingPeople?: string[];
   /** Mobiler tillagda här (förnamn + hemlig ntfy-kanal), utöver NTFY_TOPICS i Vercel. */
   phones?: { name: string; topic: string }[];
+  /** Knapparna på rumskorten på Styrning (zon-id → högst tre). Saknas = Ljust, Mys, Släck. */
+  roomButtons?: Record<string, RoomButton[]>;
+  /** Spotify-kortet på Styrning. */
+  spotify?: boolean;
 };
 
 export const TOPIC_RE = /^[\w-]{12,64}$/;
+
+/** Rumsscener (samma som Ljust/Mys/Släck och hela huset-knapparna). */
+export const ROOM_SCENES = { ljust: 'Ljust', mys: 'Mys', slack: 'Släck', stad: 'Städ', varmt: 'Varmt ljus' } as const;
+/** En knapp på rumskortet: en rumsscen, eller ett mood, flöde eller Hue-scen. */
+export type RoomButton =
+  | { kind: 'scene'; scene: keyof typeof ROOM_SCENES }
+  | { kind: 'mood' | 'flow' | 'hue'; id: string; name: string; advanced?: boolean; dynamic?: boolean };
+export const ROOM_BUTTONS = 3;
+export const DEFAULT_ROOM_BUTTONS: RoomButton[] = [{ kind: 'scene', scene: 'ljust' }, { kind: 'scene', scene: 'mys' }, { kind: 'scene', scene: 'slack' }];
+export const roomButtonKey = (b: RoomButton) => (b.kind === 'scene' ? `scene:${b.scene}` : `${b.kind}:${b.id}`);
+export const roomButtonName = (b: RoomButton) => (b.kind === 'scene' ? ROOM_SCENES[b.scene] : b.name);
+
+function roomButton(v: unknown): RoomButton | null {
+  const o = v as Record<string, unknown>;
+  if (!o || typeof o !== 'object') return null;
+  if (o.kind === 'scene') return typeof o.scene === 'string' && o.scene in ROOM_SCENES ? { kind: 'scene', scene: o.scene as keyof typeof ROOM_SCENES } : null;
+  if ((o.kind === 'mood' || o.kind === 'flow' || o.kind === 'hue') && typeof o.id === 'string' && /^[\w-]{1,64}$/.test(o.id)) {
+    const name = str(o.name, 40);
+    return name ? { kind: o.kind, id: o.id, name, ...(o.advanced === true ? { advanced: true } : {}), ...(o.dynamic === true ? { dynamic: true } : {}) } : null;
+  }
+  return null;
+}
 
 export const MAX_QUICK = 8;
 const str = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : undefined);
@@ -68,6 +94,11 @@ export function parseSettings(raw: unknown): Settings {
       const name = str(o?.name, 30), topic = typeof o?.topic === 'string' && TOPIC_RE.test(o.topic) ? o.topic : null;
       return name && topic ? [{ name, topic }] : [];
     }).slice(0, 10) : undefined,
+    roomButtons: x.roomButtons && typeof x.roomButtons === 'object' && !Array.isArray(x.roomButtons)
+      ? Object.fromEntries(Object.entries(x.roomButtons as Record<string, unknown>).slice(0, 60).flatMap(([zone, list]) =>
+        (/^[\w-]{1,64}$/.test(zone) && Array.isArray(list) ? [[zone, list.map(roomButton).filter((b): b is RoomButton => !!b).slice(0, ROOM_BUTTONS)]] : [])))
+      : undefined,
+    spotify: bool(x.spotify),
   };
   return Object.fromEntries(Object.entries(s).filter(([, v]) => v !== undefined)) as Settings;
 }

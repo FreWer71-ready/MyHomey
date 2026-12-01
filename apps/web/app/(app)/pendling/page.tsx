@@ -213,7 +213,10 @@ export default async function CommutePage() {
       </h1>
       {focus && <FocusTripCard focus={focus} trains={rtTrains} pos={progress(focus.legs, here, null, nowMs)} />}
       {!ridden && (transitSearchable() || etaConfigured()) && (
-        <TripFromHere defaultTo={dir === 'out' ? 'work' : 'home'} workLabel={tg?.label ?? process.env.DEFAULT_DESTINATION_LABEL ?? 'Jobbet'} transit={transitSearchable()} car={etaConfigured()} />
+        // En kolumn bred på stor skärm (som korten under), så att sökningen inte tar hela bredden.
+        <div className="lg:grid lg:grid-cols-2 lg:gap-4"><div className="min-w-0">
+          <TripFromHere defaultTo={dir === 'out' ? 'work' : 'home'} workLabel={tg?.label ?? process.env.DEFAULT_DESTINATION_LABEL ?? 'Jobbet'} transit={transitSearchable()} car={etaConfigured()} />
+        </div></div>
       )}
       {ridden && (
         <section aria-label="Tåget du är på" className="flex flex-col gap-3">

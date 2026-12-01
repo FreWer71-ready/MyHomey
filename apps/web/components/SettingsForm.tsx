@@ -1,11 +1,26 @@
 'use client';
-import { useState, useTransition } from 'react';
+import { useEffect, useState, useTransition } from 'react';
+import { BASE_PATH } from '@/lib/paths';
 import { saveSettings } from '@/app/actions/settings';
 import { COLOR_SCHEMES, MAX_QUICK, type ColorScheme, type Settings } from '@/lib/settings';
 import { Icon } from './Icon';
 import { iconFor } from './ActionTiles';
 
 type Defaults = { greetName: string; colors: ColorScheme; fixedPriceOre: number };
+
+/** Spotify-inloggning för hushållet: läget hämtas från /api/spotify, inloggningen sker hos Spotify. */
+function SpotifyConnect() {
+  const [st, setSt] = useState<{ configured?: boolean; connected?: boolean } | null>(null);
+  useEffect(() => { fetch(`${BASE_PATH}/api/spotify`, { cache: 'no-store' }).then((r) => r.json()).then(setSt).catch(() => setSt({})); }, []);
+  if (!st) return <p className="animate-pulse text-[0.875rem] text-dim">Kollar Spotify …</p>;
+  if (st.configured === false) return <p className="text-[0.875rem] text-dim">Spotify-appen är inte inställd.</p>;
+  return (
+    <div className="flex min-h-12 flex-wrap items-center justify-between gap-2">
+      <span className={`font-semibold ${st.connected ? 'text-ok' : 'text-dim'}`}>{st.connected ? 'Ansluten ✓' : 'Inte ansluten'}</span>
+      <a href={`${BASE_PATH}/api/spotify/login`} className="pill min-h-11">{st.connected ? 'Byt Spotify-konto' : 'Anslut Spotify'}</a>
+    </div>
+  );
+}
 
 /** En rad med strömbrytare (44 px hög). */
 function Switch({ label, detail, on, set }: { label: string; detail?: string; on: boolean; set: (v: boolean) => void }) {
@@ -206,6 +221,11 @@ export function SettingsForm({ initial, quick, people, defaults, envBirthdays, e
           </div>
         </div>
       )}
+
+      <Section title="Spotify">
+        <Switch label="Spotify-spelaren" detail="Kortet på Styrning" on={s.spotify !== false} set={(v) => set('spotify', v)} />
+        <SpotifyConnect />
+      </Section>
 
       <Section title="Färgschema">
         <div className="flex flex-col gap-1.5" role="radiogroup" aria-label="Färgschema">
