@@ -13,3 +13,14 @@ test('inställningar: bara giltiga fält, snabbval i vald ordning, närvaro på 
   assert.equal(showPerson('Wilmer', ['molly']), false);
   assert.equal(showPerson('Wilmer', undefined), true);
 });
+
+test('inställningar: födelsedagar och mobiler valideras', () => {
+  const s = parseSettings({
+    birthdays: [{ name: 'Ulrika', date: '11-23', year: 1975 }, { name: 'X', date: '2024-11-23' }, { name: 'Molly', date: '04-02', year: 3 }],
+    phones: [{ name: 'Molly', topic: 'myhomey-a1b2c3d4e5f6a7b8' }, { name: 'Kort', topic: 'abc' }],
+    pingPeople: ['Molly'],
+  });
+  assert.deepEqual(s.birthdays, [{ name: 'Ulrika', date: '11-23', year: 1975 }, { name: 'Molly', date: '04-02' }]);
+  assert.deepEqual(s.phones, [{ name: 'Molly', topic: 'myhomey-a1b2c3d4e5f6a7b8' }]);
+  assert.deepEqual(s.pingPeople, ['Molly']);
+});

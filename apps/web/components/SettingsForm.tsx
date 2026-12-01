@@ -21,14 +21,17 @@ function Switch({ label, detail, on, set }: { label: string; detail?: string; on
 }
 
 const Section = ({ title, children }: { title: string; children: React.ReactNode }) => (
-  <section className="flex flex-col gap-2 rounded-[1.25rem] bg-card p-4 lg:p-5">
+  <section className="flex min-w-0 flex-col gap-2 rounded-[1.25rem] bg-card p-4 lg:p-5">
     <h2 className="text-[1.125rem] font-bold">{title}</h2>
     {children}
   </section>
 );
 
 /** Formuläret på Inställningar. Allt sparas på en gång med Spara. */
-export function SettingsForm({ initial, quick, people, defaults }: { initial: Settings; quick: string[]; people: string[]; defaults: Defaults }) {
+export function SettingsForm({ initial, quick, people, defaults, envBirthdays, envPhones, ntfyServer }: {
+  initial: Settings; quick: string[]; people: string[]; defaults: Defaults;
+  envBirthdays: { name: string; date: string }[]; envPhones: string[]; ntfyServer: string;
+}) {
   const [s, setS] = useState<Settings>(initial);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, start] = useTransition();
@@ -40,6 +43,34 @@ export function SettingsForm({ initial, quick, people, defaults }: { initial: Se
   const move = (i: number, d: -1 | 1) => { const q = [...chosen]; const j = i + d; if (j < 0 || j >= q.length) return; [q[i], q[j]] = [q[j], q[i]]; set('quick', q); };
   const shownPeople = s.people ?? people;
   const togglePerson = (n: string) => set('people', shownPeople.includes(n) ? shownPeople.filter((x) => x !== n) : [...shownPeople, n]);
+
+  // Födelsedagar: utgår från Vercel (BIRTHDAYS) tills listan ändrats här.
+  const bdays = s.birthdays ?? envBirthdays;
+  const [bName, setBName] = useState('');
+  const [bDate, setBDate] = useState('');
+  const [withAge, setWithAge] = useState(true);
+  const addBirthday = () => {
+    const m = bDate.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (!bName.trim() || !m) return;
+    const year = withAge ? Number(m[1]) : undefined;
+    set('birthdays', [...bdays, { name: bName.trim(), date: `${m[2]}-${m[3]}`, ...(year ? { year } : {}) }]);
+    setBName(''); setBDate('');
+  };
+  // Ringa mobilen: mobiler i Vercel (bara namn) och tillagda här (namn + kanal).
+  const phones = s.phones ?? [];
+  const allPhones = [...envPhones, ...phones.map((p) => p.name)];
+  const pingOn = s.pingPeople ?? allPhones;
+  const togglePing = (n: string) => set('pingPeople', pingOn.includes(n) ? pingOn.filter((x) => x !== n) : [...pingOn, n]);
+  const [pName, setPName] = useState('');
+  const [help, setHelp] = useState<{ name: string; topic?: string } | null>(null);
+  const addPhone = () => {
+    if (!pName.trim()) return;
+    const topic = `myhomey-${Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => b.toString(16).padStart(2, '0')).join('')}`;
+    const p = { name: pName.trim(), topic };
+    set('phones', [...phones, p]);
+    if (s.pingPeople) set('pingPeople', [...pingOn, p.name]);
+    setPName(''); setHelp(p);
+  };
 
   const save = () => start(async () => {
     const r = await saveSettings(s);
@@ -65,7 +96,7 @@ export function SettingsForm({ initial, quick, people, defaults }: { initial: Se
         )}
         <div className="flex flex-wrap gap-1.5 pt-1">
           {quick.filter((n) => !chosen.includes(n)).map((n) => (
-            <button key={n} type="button" onClick={() => toggleQuick(n)} disabled={chosen.length >= MAX_QUICK} className="pill min-h-11 disabled:opacity-40">+ {n}</button>
+            <button key={n} type="button" onClick={() => toggleQuick(n)} disabled={chosen.length >= MAX_QUICK} className="pill min-h-11 max-w-full !whitespace-normal text-left disabled:opacity-40">+ {n}</button>
           ))}
         </div>
         {chosen.length > 0 && <button type="button" onClick={() => set('quick', [])} className="self-start text-[0.875rem] text-dim underline">Återställ till automatiskt</button>}
@@ -96,6 +127,84 @@ export function SettingsForm({ initial, quick, people, defaults }: { initial: Se
             ))}
           </div>
         </Section>
+      )}
+
+      <Section title="Fira födelsedagar">
+        <p className="text-[0.875rem] text-dim">Grattisrutan visas när sidan laddas på dagen. Med födelseår står även åldern.</p>
+        {bdays.length > 0 && (
+          <ul className="flex flex-col gap-1.5">
+            {bdays.map((b, i) => (
+              <li key={`${b.name}-${i}`} className="flex min-h-12 items-center gap-2 rounded-xl bg-white/[0.05] px-3">
+                <span className="min-w-0 grow truncate font-semibold">{b.name}</span>
+                <span className="text-dim tabular-nums">{Number(b.date.slice(3))}/{Number(b.date.slice(0, 2))}{'year' in b && b.year ? ` ${b.year}` : ''}</span>
+                <button type="button" aria-label={`Ta bort ${b.name}`} onClick={() => set('birthdays', bdays.filter((_, j) => j !== i))} className="btn !min-h-11 !w-11 !p-0">✕</button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 sm:grid-cols-[minmax(0,1fr)_auto_auto_auto]">
+          <input type="text" value={bName} onChange={(e) => setBName(e.target.value)} placeholder="Namn" maxLength={30} aria-label="Namn"
+            className="col-span-2 min-h-11 rounded-xl border border-line bg-black/20 px-3 text-[1rem] sm:col-span-1" />
+          <input type="date" value={bDate} onChange={(e) => setBDate(e.target.value)} aria-label="Födelsedatum" className="min-h-11 rounded-xl border border-line bg-black/20 px-3 text-[1rem]" />
+          <button type="button" onClick={addBirthday} disabled={!bName.trim() || !bDate} className="pill min-h-11 disabled:opacity-40">Lägg till</button>
+        </div>
+        <label className="flex min-h-11 items-center gap-2 text-[0.9375rem]">
+          <input type="checkbox" checked={withAge} onChange={(e) => setWithAge(e.target.checked)} className="size-5 accent-[var(--color-sun)]" />
+          Visa åldern (födelseåret sparas)
+        </label>
+      </Section>
+
+      <Section title="Ringa mobilen">
+        <p className="text-[0.875rem] text-dim">Vilka som får en Ringa-knapp på Hem. Mobilen larmar via appen ntfy.</p>
+        {allPhones.length > 0 && (
+          <ul className="flex flex-col gap-1.5">
+            {allPhones.map((n) => {
+              const own = phones.find((p) => p.name === n);
+              return (
+                <li key={n} className="flex min-h-12 items-center gap-2 rounded-xl bg-white/[0.05] px-3">
+                  <button type="button" aria-pressed={pingOn.includes(n)} onClick={() => togglePing(n)} className={`pill min-h-11 ${pingOn.includes(n) ? 'on' : ''}`}>{pingOn.includes(n) ? '✓ ' : ''}{n}</button>
+                  <span className="grow" />
+                  <button type="button" onClick={() => setHelp({ name: n, topic: own?.topic })} className="btn !min-h-11 px-3 text-[0.9375rem]">Så kopplar du</button>
+                  {own && <button type="button" aria-label={`Ta bort ${n}`} onClick={() => { set('phones', phones.filter((p) => p !== own)); if (s.pingPeople) set('pingPeople', pingOn.filter((x) => x !== n)); }} className="btn !min-h-11 !w-11 !p-0">✕</button>}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        <div className="flex gap-2">
+          <input type="text" value={pName} onChange={(e) => setPName(e.target.value)} placeholder="Förnamn" maxLength={30} aria-label="Förnamn för ny mobil"
+            className="min-h-11 min-w-0 grow rounded-xl border border-line bg-black/20 px-3 text-[1rem]" />
+          <button type="button" onClick={addPhone} disabled={!pName.trim()} className="pill min-h-11 disabled:opacity-40">Lägg till mobil</button>
+        </div>
+      </Section>
+
+      {help && (
+        <div role="dialog" aria-modal="true" aria-label={`Koppla ${help.name}s mobil`} className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-3 sm:items-center" onClick={() => setHelp(null)}>
+          <div className="max-h-[85dvh] w-full max-w-lg overflow-y-auto rounded-[1.25rem] bg-card p-5 text-[0.9375rem]" onClick={(e) => e.stopPropagation()}>
+            <div className="mb-3 flex items-center justify-between gap-3">
+              <h2 className="text-[1.25rem] font-bold">Koppla {help.name}s mobil</h2>
+              <button type="button" onClick={() => setHelp(null)} className="pill min-h-11">Stäng</button>
+            </div>
+            <p className="mb-3">Mobilen behöver appen <b>ntfy</b> och prenumerera på en hemlig kanal.{help.topic ? ' Kanalen nedan gäller bara den här mobilen; dela den inte.' : ' Kanalen för den här mobilen finns i Vercel (NTFY_TOPICS); den visas inte här.'}</p>
+            {help.topic && (
+              <p className="mb-3 rounded-xl bg-black/30 p-3"><span className="text-dim">Server:</span> {ntfyServer}<br /><span className="text-dim">Kanal:</span> <b className="break-all">{help.topic}</b></p>
+            )}
+            <h3 className="mt-2 font-bold">Android</h3>
+            <ol className="mb-3 list-decimal pl-5">
+              <li>Installera <b>ntfy</b> från Google Play.</li>
+              <li>Tryck <b>+</b> och prenumerera på kanalen ovan (server {ntfyServer.replace(/^https:\/\//, '')}).</li>
+              <li>I appens inställningar: slå på <b>Keep alerting for highest priority</b> (larmar tills du stänger).</li>
+              <li>Tillåt notiser och stäng av batterioptimering för ntfy.</li>
+            </ol>
+            <h3 className="font-bold">iPhone</h3>
+            <ol className="mb-3 list-decimal pl-5">
+              <li>Installera <b>ntfy</b> från App Store.</li>
+              <li>Tryck <b>+</b> och prenumerera på samma kanal.</li>
+              <li>Tillåt notiser med ljud, och lägg ntfy som undantag i <b>Fokus</b>/Stör ej.</li>
+            </ol>
+            <p className="text-[0.875rem] text-dim">iPhone larmar en gång med ljud men inte om och om igen, och inte i ljudlöst läge. Ligger mobilen på ljudlöst: använd Hitta (Find My) för att spela ljud. Tryck Spara efter att du lagt till en mobil.</p>
+          </div>
+        </div>
       )}
 
       <Section title="Färgschema">

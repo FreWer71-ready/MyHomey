@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { birthdaysToday, joinNames, parseBirthdays } from './birthday.ts';
+import { ageThisYear, birthdaysToday, fromSettings, joinNames, parseBirthdays } from './birthday.ts';
 
 const names = (l: ReturnType<typeof birthdaysToday>) => l.map((b) => b.name);
 
@@ -46,4 +46,12 @@ test('joinNames: ett, två och tre namn', () => {
   assert.equal(joinNames(['Ulrika', 'Fredrik']), 'Ulrika & Fredrik');
   assert.equal(joinNames(['Ulrika', 'Fredrik', 'Molly']), 'Ulrika, Fredrik & Molly');
   assert.equal(joinNames([]), '');
+});
+
+test('födelsedagar: ålder i år och från inställningarna', () => {
+  const now = new Date('2026-11-23T10:00:00+01:00');
+  const [b] = fromSettings([{ name: 'Ulrika', date: '11-23', year: 1976 }]);
+  assert.equal(ageThisYear(b, now), 50);
+  assert.equal(ageThisYear({ name: 'X', month: 1, day: 1 }, now), null);
+  assert.equal(fromSettings([{ name: 'Fel', date: '13-40' }]).length, 0);
 });

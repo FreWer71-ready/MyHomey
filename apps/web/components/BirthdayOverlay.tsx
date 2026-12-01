@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { birthdaysToday, joinNames, type Birthday } from '@/lib/birthday';
+import { ageThisYear, birthdaysToday, joinNames, type Birthday } from '@/lib/birthday';
 
 const COLORS = ['#F5B544', '#E0577A', '#34C27A', '#4DA3FF', '#B07CFF', '#FF8A3D'];
 const FLOWERS = ['🌷', '🌸', '💐', '🌹', '🌼', '🌺', '🌷'];
@@ -34,12 +34,17 @@ const FADE_MS = 600;
 export function BirthdayOverlay({ entries }: { entries: Birthday[] }) {
   const [list] = useState(entries); // första värdet: en uppdatering av sidan ska inte visa overlayen igen
   const [who, setWho] = useState<string | null>(null);
+  const [age, setAge] = useState<string | null>(null);
   const [leaving, setLeaving] = useState(false);
 
   useEffect(() => {
-    const names = birthdaysToday(list).map((b) => b.name);
+    const today = birthdaysToday(list);
+    const names = today.map((b) => b.name);
     if (!names.length) return;
     setWho(joinNames(names));
+    // Med födelseår: "fyller 50 år" (en person) eller "Ulrika 50 · Fredrik 52" (flera).
+    const ages = today.map((b) => ({ n: b.name, a: ageThisYear(b) })).filter((x) => x.a != null);
+    setAge(!ages.length ? null : today.length === 1 ? `fyller ${ages[0].a} år` : ages.map((x) => `${x.n} ${x.a}`).join(' · '));
     const fade = setTimeout(() => setLeaving(true), SHOW_MS);
     const done = setTimeout(() => setWho(null), SHOW_MS + FADE_MS);
     return () => { clearTimeout(fade); clearTimeout(done); };
@@ -71,6 +76,7 @@ export function BirthdayOverlay({ entries }: { entries: Birthday[] }) {
         <p className="grattis-pop mt-3 text-[4rem] leading-none font-extrabold" style={{ animationDelay: '0.5s' }}>Grattis</p>
         <p className="grattis-pop text-[2rem] leading-tight font-semibold" style={{ animationDelay: '0.7s' }}>på födelsedagen</p>
         <p className="grattis-pop text-[2.75rem] leading-tight font-bold break-words text-sun" style={{ animationDelay: '0.9s' }}>{who}!</p>
+        {age && <p className="grattis-pop mt-2 text-[1.5rem] font-semibold text-white/85" style={{ animationDelay: '1.1s' }}>{age}</p>}
         <div aria-hidden="true" className="mt-5 flex gap-1 text-[2.5rem] leading-none">
           {FLOWERS.map((f, i) => (
             <span key={i} className="grattis-pop" style={{ animationDelay: `${0.8 + i * 0.12}s` }}>

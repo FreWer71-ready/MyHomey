@@ -55,6 +55,8 @@ Svara och skriv på svenska (kommentarer, UI-text, commit-meddelanden).
 ## Inställningar (V1.13.0)
 - Sidan **Inställningar** (`/installningar`; kugghjul i sidomenyn på dator, knapp på Styrning i mobilen) gäller hela hushållet och sparas i tabellen `settings` (en rad per hushåll, `data` jsonb, RLS per hushåll; `lib/settings.ts` ren och testad, `loadSettings` i `lib/settings-source.ts`, server action `saveSettings`). Saknas en inställning gäller Vercel-variabeln eller standardvalet som förut; saknas tabellen visas allt som förut.
 - Val: snabbval på Hem i vald ordning (högst 8, ur samma lista som Hem, `buildQuickList` i `lib/quick.ts`; tomt = automatiskt urval), namnsdag, elpris (kort eller rad), fast elpris i öre (går före `FIXED_PRICE_ORE`, 0 = ingen jämförelse), "för ett år sedan", Läs upp rapport, Ringa mobilen, namn i hälsningen (tomt = ingen), vilka personer som visas i närvaron (förnamn), färgschema (går före `HOME_COLORS`; `neutral` = inga plattor).
+- **Födelsedagar (V1.14.0):** listan på Inställningar (namn, datum, valfritt födelseår för åldern: "fyller 50 år") går före `BIRTHDAYS`; tills den sparats visas Vercels lista som utgångsläge (`fromSettings`, `ageThisYear` i `lib/birthday.ts`).
+- **Ringa mobilen (V1.14.0):** välj vilka som har en knapp (`pingPeople`) och lägg till mobiler direkt (`phones`: förnamn + slumpad hemlig ntfy-kanal `myhomey-…`), utöver `NTFY_TOPICS`; "Så kopplar du" visar steg för Android (ntfy, Keep alerting) och iPhone (ntfy, Fokus-undantag; larmar inte upprepat eller i ljudlöst läge, använd Hitta). Kanaler i Vercel visas aldrig.
 - Nästa steg (ej byggt): station för avgångar och adresser till hem/jobb; pendlingen har Eskilstuna C/Stockholm C inbyggt i `trafik`-funktionen och tåghistoriken.
 
 ## Historik
@@ -110,7 +112,7 @@ Svara och skriv på svenska (kommentarer, UI-text, commit-meddelanden).
 - `BirthdayOverlay` (i layouten) visar "Grattis / på födelsedagen" med namnet i gult under, med fyrverkerier, konfetti, blommor och champagne i cirka 5 s (avslutas med ett finalsalvo av fyrverkerier) vid varje full omladdning under dagen, inte vid sidbyte eller automatisk uppdatering. Tryck stänger direkt. Utan `BIRTHDAYS` visas inget.
 
 ## Version
-- **Semantisk version `V<stor>.<mindre>.<fix>`, utan PR-nummer** (nu V1.13.0). Ett enda ställe: `const version` i `next.config.ts` (visas via `lib/version.ts` ovanför huset i sidomenyn, i mobilen längst ned: "MyHomey V1.13.0").
+- **Semantisk version `V<stor>.<mindre>.<fix>`, utan PR-nummer** (nu V1.14.0). Ett enda ställe: `const version` i `next.config.ts` (visas via `lib/version.ts` ovanför huset i sidomenyn, i mobilen längst ned: "MyHomey V1.14.0").
 - **Claude höjer versionen i varje ändring, före commit** (samma PR som ändringen): **fix** (tredje siffran, +1) = buggar och små rättelser; **mindre** (andra siffran +1, fix nollas) = mindre omdisponering och justeringar i befintlig funktion; **stor** (första siffran +1, övriga nollas) = stora ändringar och nya funktioner med stor påverkan. Vid tveksamhet: välj den lägre nivån och säg vilken som valdes i svaret. Rena dokumentationsändringar (bara CLAUDE.md) höjer inte versionen. **Vid publicering anges den nya versionen (inte PR-numret) i commit- och PR-rubriken (`… (V1.3.0)`) och i svaret till användaren.**
 
 ## Prestanda

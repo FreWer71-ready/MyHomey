@@ -24,7 +24,15 @@ export type Settings = {
   briefing?: boolean;
   /** Knapparna Ringa mobilen. */
   ping?: boolean;
+  /** Födelsedagar att fira (går före BIRTHDAYS): förnamn, "MM-DD" och valfritt födelseår. */
+  birthdays?: { name: string; date: string; year?: number }[];
+  /** Vilka som har en Ringa-knapp (förnamn; saknas = alla med mobil kopplad). */
+  pingPeople?: string[];
+  /** Mobiler tillagda här (förnamn + hemlig ntfy-kanal), utöver NTFY_TOPICS i Vercel. */
+  phones?: { name: string; topic: string }[];
 };
+
+export const TOPIC_RE = /^[\w-]{12,64}$/;
 
 export const MAX_QUICK = 8;
 const str = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : undefined);
@@ -48,6 +56,18 @@ export function parseSettings(raw: unknown): Settings {
     yearAgo: bool(x.yearAgo),
     briefing: bool(x.briefing),
     ping: bool(x.ping),
+    birthdays: Array.isArray(x.birthdays) ? x.birthdays.flatMap((b) => {
+      const o = b as Record<string, unknown>;
+      const name = str(o?.name, 30), date = typeof o?.date === 'string' && /^\d{2}-\d{2}$/.test(o.date) ? o.date : null;
+      const year = typeof o?.year === 'number' && Number.isInteger(o.year) && o.year > 1900 && o.year < 2200 ? o.year : undefined;
+      return name && date ? [{ name, date, ...(year ? { year } : {}) }] : [];
+    }).slice(0, 40) : undefined,
+    pingPeople: names(x.pingPeople, 20),
+    phones: Array.isArray(x.phones) ? x.phones.flatMap((p) => {
+      const o = p as Record<string, unknown>;
+      const name = str(o?.name, 30), topic = typeof o?.topic === 'string' && TOPIC_RE.test(o.topic) ? o.topic : null;
+      return name && topic ? [{ name, topic }] : [];
+    }).slice(0, 10) : undefined,
   };
   return Object.fromEntries(Object.entries(s).filter(([, v]) => v !== undefined)) as Settings;
 }
