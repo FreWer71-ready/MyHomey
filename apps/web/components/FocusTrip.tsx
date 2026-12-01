@@ -1,6 +1,6 @@
 import type { Train } from '@/lib/commute';
 import type { FocusTrip } from '@/lib/focus-trip';
-import type { Progress } from '@/lib/transit';
+import type { Progress, Track } from '@/lib/transit';
 import { TransitTripCard } from './TransitTrip';
 import { ClearFocusButton } from './FocusTripButton';
 import { TrainProgress, TrainRoute } from './TrainProgress';
@@ -8,7 +8,7 @@ import { LegOnTrain } from './OnTrainButton';
 import { savedLegs } from '@/lib/trips-source';
 
 /** Dagens resa (vald i Sök resa): ersätter pendlingsförslagen. Avklarade sträckor enligt positionen, "Släpp resan" återställer. */
-export async function FocusTripCard({ focus, trains, pos, className = '' }: { focus: FocusTrip; trains: Train[]; pos?: Progress; className?: string }) {
+export async function FocusTripCard({ focus, trains, pos, track, earlier, className = '' }: { focus: FocusTrip; trains: Train[]; pos?: Progress; track?: Track | null; earlier?: string | null; className?: string }) {
   // Tågen i resan (Trafikverkets tågnummer): var det pågående tåget är och "Sträckan" för varje tåg.
   const now = Date.now();
   const rail = focus.legs.filter((l) => l.kind === 'train' && !!l.num && /^\d{1,6}$/.test(l.num));
@@ -34,7 +34,7 @@ export async function FocusTripCard({ focus, trains, pos, className = '' }: { fo
         <h2 className="min-w-0 truncate text-[1.125rem] font-bold">Dagens resa · {focus.home ? 'hem' : focus.to}</h2>
         <ClearFocusButton />
       </div>
-      <TransitTripCard trip={{ dep: focus.dep, arr: focus.arr, legs: focus.legs, startAt: null, endAt: null }} trains={trains} first home={focus.home} pos={pos} action={action || undefined} />
+      <TransitTripCard trip={{ dep: focus.dep, arr: focus.arr, legs: focus.legs, startAt: null, endAt: null }} trains={trains} first home={focus.home} pos={pos} track={track} earlier={earlier} action={action || undefined} />
     </section>
   );
 }

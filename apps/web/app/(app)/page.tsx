@@ -18,7 +18,7 @@ import { TransitLegs, tripDelay } from '@/components/TransitTrip';
 import { LeaveIn } from '@/components/LeaveIn';
 import { Briefing } from '@/components/Briefing';
 import { Suspense } from 'react';
-import { progress } from '@/lib/transit';
+import { earlierLabel, onPlan, progress } from '@/lib/transit';
 import type { TransitLeg } from '@/lib/transit';
 import { HourStrip } from '@/components/HourStrip';
 import { PingPhoneButton } from '@/components/PingPhoneButton';
@@ -338,6 +338,7 @@ export default async function HomePage() {
   // Dagens resa (vald i Sök resa): ersätter pendlingskortet resten av dagen.
   const focus = parseFocus((await cookies()).get(FOCUS_COOKIE)?.value, now);
   const focusPos = focus ? progress(focus.legs, here, null, now) : undefined;
+  const focusTrack = focus && !focusPos?.waiting ? onPlan(focus.legs, here, now) : null;
   let replanned = false;
   if (tg && o2) {
     const atGoal = !!o2.pos && km(o2.pos, tg.at) <= 1;
@@ -412,12 +413,14 @@ export default async function HomePage() {
   // Säkert på tåget (bekräftat eller tågets GPS, inte gissat): fokus på måltiden och resplanen, inget brus.
   const sure = !!ridden && (!!confirmed || (!!onTrain && !guessed));
   // Resplanen för nästa tåg (gå om …, benen med nästa sträcka markerad) visas en gång, i fokuserutan för det tåget (HomeTrains).
+  // Positionen jämförd med planen: i tid, före (tidigare tåg?) eller efter.
+  const planTrack = nextTransit && !transitPos?.waiting ? onPlan(nextTransit.legs, here, now) : null;
   const tripPlan = !ridden && nextTransit && tg && commute ? {
     ident: nextTransit.legs.find((l) => l.kind === 'train' && l.num)?.num ?? '',
     node: (
       <div className="flex flex-col gap-2">
         {/* Ett steg i taget: "Gå om N min" tills man gått, sedan nästa sträcka; målet till höger. */}
-        <NextStep legs={nextTransit.legs} serverNow={now} pos={transitPos ?? undefined}
+        <NextStep legs={nextTransit.legs} serverNow={now} pos={transitPos ?? undefined} track={planTrack} earlier={earlierLabel(nextTransit.legs, planTrack, commute, here?.ts ?? now)}
           goal={`${transitHome ? 'hemma' : 'framme'} ${transitLate?.delay ? `ca ${hhmm(nextTransit.arr + transitLate.delay * 60_000)}` : hhmm(nextTransit.arr)}`} />
         {transitLate?.canceled && <p className="font-semibold" style={{ color: C.bad }}>Inställt tåg</p>}
         {(transitPos?.waiting || replanned) && (
@@ -771,7 +774,7 @@ export default async function HomePage() {
           )}
           {focus && (
             <Card tint="sten" className="order-3 lg:order-none lg:shrink-0">
-              <FocusTripCard focus={focus} trains={commute ? [...commute.out, ...commute.home, ...commute.all] : []} pos={focusPos} />
+              <FocusTripCard focus={focus} trains={commute ? [...commute.out, ...commute.home, ...commute.all] : []} pos={focusPos} track={focusTrack} earlier={focus ? earlierLabel(focus.legs, focusTrack, commute, here?.ts ?? now) : null} />
             </Card>
           )}
           {!focus && commute?.trains && !weekend && atWork && (

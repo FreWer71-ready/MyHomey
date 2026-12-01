@@ -10,7 +10,7 @@ import { allPositions, earliestAt, freshestPosition, inferTrain, pickRun, positi
 import { detectTrain, loadConfirmed, positionHistory } from '@/lib/onboard-source';
 import { TransitTripCard } from '@/components/TransitTrip';
 import { OngoingTrip } from '@/components/OngoingTrip';
-import { progress } from '@/lib/transit';
+import { earlierLabel, onPlan, progress } from '@/lib/transit';
 import type { TransitLeg } from '@/lib/transit';
 import { RoadImpact } from '@/components/RoadImpact';
 import { km } from '@/lib/trip';
@@ -213,7 +213,7 @@ export default async function CommutePage() {
       {/* Resan i fokus (Dagens resa eller avgången vald på Hem) överst till vänster, Sök resa bredvid och hopfälld. */}
       <PendlingTop trains={ridden ? [] : pool} serverNow={nowMs}
         journeys={perTrain ? Object.fromEntries([...(c?.out ?? []).map((t) => [t.id, 'out' as const]), ...(c?.home ?? []).map((t) => [t.id, 'home' as const])]) : {}}
-        focusTrip={focus ? <FocusTripCard focus={focus} trains={rtTrains} pos={progress(focus.legs, here, null, nowMs)} /> : undefined}
+        focusTrip={focus ? <FocusTripCard focus={focus} trains={rtTrains} pos={progress(focus.legs, here, null, nowMs)} track={onPlan(focus.legs, here, nowMs)} earlier={earlierLabel(focus.legs, onPlan(focus.legs, here, nowMs), c, here?.ts ?? nowMs)} /> : undefined}
         planner={!ridden && (transitSearchable() || etaConfigured()) ? { defaultTo: dir === 'out' ? 'work' : 'home', workLabel: tg?.label ?? process.env.DEFAULT_DESTINATION_LABEL ?? 'Jobbet', transit: transitSearchable(), car: etaConfigured() } : null} />
       {ridden && (
         <section aria-label="Tåget du är på" className="flex flex-col gap-3">
@@ -266,7 +266,7 @@ export default async function CommutePage() {
         <section aria-label={goingHome ? 'Resa hem' : `Resa till ${tg.label.toLowerCase()}`} className="flex flex-col gap-2">
           <h2 className="text-[1.125rem] font-bold">{goingHome ? 'Resa hem' : `Resa till ${tg.label.toLowerCase()}`}{o.away ? ' · härifrån' : ''}</h2>
           <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-            {transit.map((t, i) => <TransitTripCard key={t.dep} trip={t} trains={rtTrains} first={i === 0} home={goingHome} pos={progress(t.legs, here, goingHome ? (o.away ? o.pos : tg.at) : o.from, nowMs)} />)}
+            {transit.map((t, i) => <TransitTripCard key={t.dep} trip={t} trains={rtTrains} first={i === 0} home={goingHome} pos={progress(t.legs, here, goingHome ? (o.away ? o.pos : tg.at) : o.from, nowMs)} track={onPlan(t.legs, here, nowMs)} earlier={earlierLabel(t.legs, onPlan(t.legs, here, nowMs), c, here?.ts ?? nowMs)} />)}
           </div>
         </section>
       )}
