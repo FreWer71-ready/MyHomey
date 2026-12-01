@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { TONE_COLOR, countdownTone, departsAt, focusTrain, trainStatus, trainTone, type Train } from '@/lib/commute';
 import { TrainProgress, TrainRoute, TrainStops } from '@/components/TrainProgress';
 import { TripFromHere } from '@/components/TripFromHere';
+import { savePick } from '@/app/actions/pick';
 import { OnTrainButton, SkipButton } from './OnTrainButton';
 import { TrainJourney } from '@/components/TrainJourney';
 import { hhmm } from '@/lib/prices';
@@ -78,21 +79,19 @@ function Focus({ t, now, journey, plan }: { t: Train; now: number; journey?: 'ou
   );
 }
 
-const PICK_KEY = 'pendling-fokus';
 type Pick = { ident: string; dep: number };
 
-/** Avgången man valt (sparas i webbläsaren, gäller tills tåget gått, högst 6 h, eller man släpper den). */
-export function usePick(): [Pick | null, (p: Pick | null) => void] {
-  const [pick, setPick] = useState<Pick | null>(null);
-  useEffect(() => {
-    try {
-      const v = JSON.parse(localStorage.getItem(PICK_KEY) ?? 'null') as Pick | null;
-      if (v && typeof v.ident === 'string' && typeof v.dep === 'number' && Date.now() - v.dep < 6 * 3600_000) setPick(v);
-    } catch { /* inget sparat val */ }
-  }, []);
+/**
+ * Avgången hushållet valt (tabellen commute_pick, samma på alla enheter). Startar på serverns värde (`initial`) och följer det
+ * när sidan hämtas om; ett nytt val visas direkt och sparas i bakgrunden (`savePick`).
+ */
+export function usePick(initial: Pick | null = null): [Pick | null, (p: Pick | null) => void] {
+  const [pick, setPick] = useState<Pick | null>(initial);
+  const key = initial ? `${initial.ident}@${initial.dep}` : '';
+  useEffect(() => { setPick(initial); }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
   const set = (p: Pick | null) => {
     setPick(p);
-    try { if (p) localStorage.setItem(PICK_KEY, JSON.stringify(p)); else localStorage.removeItem(PICK_KEY); } catch { /* sparas inte */ }
+    savePick(p).catch(() => { /* valet gäller ändå på den här enheten tills sidan hämtas om */ });
   };
   return [pick, set];
 }
@@ -125,11 +124,11 @@ function Row({ t, now, label, strong, hint, onPick, dim }: { t: Train; now: numb
 /**
  * Pendlingskortet på Hem. Utan val: ett lugnt förslag (tåget som resplanen gäller, annars nästa) att bekräfta och
  * några alternativ att välja, utan nedräkning. Med val: den valda avgången i fokus med resplanen (`plan`, om den gäller
- * just det tåget) och avgången före och efter dämpade, med "Byt". Valet sparas i webbläsaren (`pendling-fokus`).
+ * just det tåget) och avgången före och efter dämpade, med "Byt". Valet sparas för hushållet (`commute_pick`).
  */
-export function HomeTrains({ trains, serverNow, journey, plan }: { trains: Train[]; serverNow: number; journey?: 'out' | 'home'; plan?: { ident: string; node: React.ReactNode } }) {
+export function HomeTrains({ trains, serverNow, journey, plan, initialPick = null }: { trains: Train[]; serverNow: number; journey?: 'out' | 'home'; plan?: { ident: string; node: React.ReactNode }; initialPick?: Pick | null }) {
   const now = useNow(serverNow);
-  const [pick, setPick] = usePick();
+  const [pick, setPick] = usePick(initialPick);
   const [all, setAll] = useState(false);
   const kommande = trains.filter((t) => departsAt(t) >= now - 30_000);
   const picked = pick ? kommande.find((t) => t.ident === pick.ident && t.dep === pick.dep) ?? null : null;
@@ -224,15 +223,15 @@ function PickedTrain({ t, now, journey, onRelease }: { t: Train; now: number; jo
 }
 
 /**
- * Överst på Pendling: resan i fokus (Dagens resa, annars avgången som valts på Hem, `pendling-fokus`) längst upp till vänster
+ * Överst på Pendling: resan i fokus (Dagens resa, annars avgången som valts på Hem, `commute_pick`) längst upp till vänster
  * med all info, och Sök resa bredvid, hopfälld så länge en resa är i fokus. Utan fokus: bara Sök resa.
  */
-export function PendlingTop({ trains, journeys, serverNow, focusTrip, planner }: {
-  trains: Train[]; journeys: Record<string, 'out' | 'home'>; serverNow: number; focusTrip?: React.ReactNode;
+export function PendlingTop({ trains, journeys, serverNow, focusTrip, planner, initialPick = null }: {
+  trains: Train[]; journeys: Record<string, 'out' | 'home'>; serverNow: number; focusTrip?: React.ReactNode; initialPick?: Pick | null;
   planner: { defaultTo: 'home' | 'work'; workLabel: string; transit: boolean; car: boolean } | null;
 }) {
   const now = useNow(serverNow);
-  const [pick, setPick] = usePick();
+  const [pick, setPick] = usePick(initialPick);
   const picked = !focusTrip && pick ? trains.find((t) => t.ident === pick.ident && t.dep === pick.dep && departsAt(t) >= now - 30_000) ?? null : null;
   const left = focusTrip ?? (picked ? <PickedTrain t={picked} now={now} journey={journeys[picked.id]} onRelease={() => setPick(null)} /> : null);
   const search = planner ? <TripFromHere {...planner} collapsed={!!left} /> : null;
