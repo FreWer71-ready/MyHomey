@@ -60,7 +60,7 @@ export function LightControl({ light }: { light: Light }) {
 
   const canColor = light.can.temp || light.can.color;
   // Lampans färg (eller varmt gult) syns bara i ikonen och reglaget; kortet är mörkt som resten av appen.
-  const lamp = light.can.color && light.hue != null && light.sat != null && light.sat > 0.3 ? hsl(light.hue, light.sat) : '#F5B544';
+  const lamp = light.can.color && light.hue != null && light.sat != null && light.sat > 0.3 ? hsl(light.hue, light.sat) : '#D8A13A';
 
   return (
     <li className="flex flex-col gap-3 rounded-[1.25rem] bg-card p-4">

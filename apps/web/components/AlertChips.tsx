@@ -12,8 +12,8 @@ const NAME = { yellow: 'Gul varning', orange: 'Orange varning', red: 'Röd varni
 /** Bara en varning dominerar: röd = kräver åtgärd, gul/orange = agera snart (bärnsten). Övriga är dämpad information. */
 const DOMINANT = {
   red: 'border-[#F85149]/70 bg-[#F85149]/15 shadow-[inset_3px_0_0_#F85149]',
-  orange: 'border-sun/60 bg-sun/10 shadow-[inset_3px_0_0_#F5B437]',
-  yellow: 'border-sun/60 bg-sun/10 shadow-[inset_3px_0_0_#F5B437]',
+  orange: 'border-sun/60 bg-sun/10 shadow-[inset_3px_0_0_#E8B347]',
+  yellow: 'border-sun/60 bg-sun/10 shadow-[inset_3px_0_0_#E8B347]',
 } as const;
 
 /** Rad för varningar: en kompakt horisontell platta; `actions` (Läs upp, Ringa mobilen) ligger till höger. */

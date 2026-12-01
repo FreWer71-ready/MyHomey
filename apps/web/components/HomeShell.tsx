@@ -36,7 +36,7 @@ export function HomeShell({ temp, alarms, footer, children }: { temp: string | n
           className="fixed inset-0 z-40 flex flex-col items-center justify-center gap-4 bg-[#0B0F14]"
         >
           <span className="flex flex-col items-center gap-3 opacity-30" style={{ transform: `translate(${x * 4}px, ${y * 4}px)` }}>
-            <Clock show="time" className="text-[10rem] leading-none font-bold tracking-tight text-[#F5B544] tabular-nums" />
+            <Clock show="time" className="text-[10rem] leading-none font-bold tracking-tight text-[#D8A13A] tabular-nums" />
             {temp && <span className="text-[3.5rem] font-semibold text-[#F0D9B5] tabular-nums">Ute {temp}</span>}
             {alarms > 0 && <span className="rounded-full bg-[#F85149] px-5 py-1 text-[1.5rem] font-semibold text-white">{alarms} {alarms === 1 ? 'varning' : 'varningar'}</span>}
           </span>

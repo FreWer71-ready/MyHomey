@@ -37,8 +37,10 @@ html[data-mode="stor"] { font-size: max(100%, min(calc(100% * var(--ui-scale, 1)
 
   /* Accent och status: starka färger för små ytor, "soft" som ton på kort. */
   --color-ink: #12162B; /* text på solgula ytor */
-  --color-sun: #F5B437;
-  --color-sun-soft: rgb(255 194 26 / 0.22);
+  /* Nedtonat skymningsguld (V1.17.0): behagligt på en skärm som alltid är på. --color-sun-hi bara för det viktiga nu. */
+  --color-sun: #D8A13A;
+  --color-sun-hi: #E8B347;
+  --color-sun-soft: rgb(216 161 58 / 0.22);
   --color-violet: #C4B5FD;
   --color-violet-soft: rgb(139 92 246 / 0.26);
   /* Knappar för moods: tätare och skarpare än ytorna. */
@@ -318,16 +320,16 @@ a.surface-primary:hover { background: color-mix(in srgb, white 4%, rgb(34 40 50 
 :where(a, button, [tabindex]):focus-visible { outline: 2px solid var(--color-sun); outline-offset: 2px; }
 a.surface:focus-visible, .row-hit:focus-visible { outline-offset: -2px; }
 /* Status: nästa viktiga handling (gul = agera snart). Hover lyfter den bara marginellt. */
-.next-action { border: 1px solid rgb(245 180 55 / 0.65); border-left: 4px solid var(--color-sun); background: rgb(245 180 55 / 0.09);
-  box-shadow: 0 8px 24px rgb(0 0 0 / 0.25), 0 0 18px rgb(245 180 55 / 0.06); transition: background-color 160ms ease-out, border-color 160ms ease-out; }
-a.next-action:hover, .surface a:hover .next-action { background: rgb(245 180 55 / 0.13); border-color: rgb(245 180 55 / 0.8); }
+.next-action { border: 1px solid rgb(216 161 58 / 0.65); border-left: 4px solid var(--color-sun-hi); background: rgb(216 161 58 / 0.09);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.25), 0 0 18px rgb(216 161 58 / 0.06); transition: background-color 160ms ease-out, border-color 160ms ease-out; }
+a.next-action:hover, .surface a:hover .next-action { background: rgb(216 161 58 / 0.13); border-color: rgb(216 161 58 / 0.8); }
 /* Avvikelse i Hemmet: raden får egen yta och färgad vänsterkant, normalt förblir platt. */
-.row-warn { background: rgb(245 180 55 / 0.08); box-shadow: inset 3px 0 0 var(--color-sun); }
+.row-warn { background: rgb(216 161 58 / 0.08); box-shadow: inset 3px 0 0 var(--color-sun); }
 .row-bad { background: rgb(248 81 73 / 0.12); box-shadow: inset 3px 0 0 var(--color-danger); }
 @keyframes alert-in { from { opacity: 0; transform: translateY(-4px); } }
 .alert-in { animation: alert-in 220ms ease-out both; }
 @media (prefers-reduced-motion: reduce) { .alert-in { animation: none; } a.surface, .row-hit, .btn, .next-action { transition: none; } }
-.row-warn.row-hit:hover { background: rgb(245 180 55 / 0.12); }
+.row-warn.row-hit:hover { background: rgb(216 161 58 / 0.12); }
 .row-bad.row-hit:hover { background: rgb(248 81 73 / 0.17); }
 .btn.on { background: rgb(255 255 255 / 0.11); border-color: rgb(255 255 255 / 0.3); }
 
@@ -359,3 +361,30 @@ a.next-action:hover, .surface a:hover .next-action { background: rgb(245 180 55 
 
 /* Pekskärm: webbläsarens egen "dra ned för att ladda om" stängs av, appens PullToRefresh gör samma sak utan att lämna sidan. */
 @media (pointer: coarse) { html, body { overscroll-behavior-y: none; } }
+
+/* Färgschema "Skymning, lugn" (V1.17.0, Inställningar → Färgschema): en grundfärg för nästan alla kort, innehållet bär färgen.
+   Bas #17191D / meny #1C2025 / kort #29323B / sekundär yta #30373E / aktiv #39434C, kant #46515A, varmvit text.
+   Statusfärger ljusare än paletten så att liten text klarar 4,5:1. Varm skymning (#4A4039) bara för Snabbval (kväll/mys). */
+:root[data-farger="lugn"] {
+  --color-ground: #17191D;
+  --color-fg: #E2E0DA;
+  --color-dim: #9CA4A8;
+  --color-mute: #8A949A;
+  --color-card: #29323B;
+  --color-card-hi: #30373E;
+  --color-glass: #29323B;
+  --color-glass-2: #30373E;
+  --color-glass-hi: #39434C;
+  --color-line: #46515A;
+  --color-line-hi: #56626C;
+  --color-ok: #8FB29C;
+  --color-danger: #D9877B;
+  --color-danger-strong: #D9877B;
+  --color-info: #8BA6B3;
+  .surface[data-tint] { background: var(--color-card) !important; border-color: var(--color-line) !important; }
+  .surface[data-tint="terrakotta"] { background: #4A4039 !important; border-color: #5E5248 !important; }
+  nav[aria-label="Huvudmeny"] { background: #1C2025; }
+  /* Jämn nattsvart canvas: bakgrundsbilden och himmelstonen döljs. */
+  .backdrop-veil { background: #17191D !important; opacity: 1 !important; }
+  .sel, .pill.on { background: #39434C; }
+}
