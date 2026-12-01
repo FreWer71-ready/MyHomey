@@ -4,7 +4,9 @@ import { Clock } from '@/components/Clock';
 import { Icon, type IconName } from '@/components/Icon';
 import { CalendarWidget } from '@/components/CalendarWidget';
 import { ActionTiles, type Action } from '@/components/ActionTiles';
-import { houseActions } from '@/lib/house-actions';
+import { buildQuickList } from '@/lib/quick';
+import { loadSettings } from '@/lib/settings-source';
+import { pickQuick, showPerson } from '@/lib/settings';
 import { fmtLux, luxLabel } from '@/lib/lux';
 import { boxFor, isWeekend, km, placeLabel, stockholm, nearHome, nextTrip, upcoming, type Trip, onRoute } from '@/lib/trip';
 import { guessPlace } from '@/lib/place-guess';
@@ -165,7 +167,8 @@ export default async function HomePage() {
   const locateP = sw.lap('plats', loadLocate().catch(() => ({ members: [], items: [] })));
   const policeP = sw.lap('polis', loadPolice().catch(() => []));
   // Vädret samma dag för ett år sedan (anekdot i Ute-kortet); väntar inte på något annat.
-  const yearAgoP = sw.lap('ifjol', loadYearAgo(PLACE).catch(() => null));
+  const settingsP = sw.lap('installningar', loadSettings());
+  const yearAgoP = sw.lap('ifjol', settingsP.then((st) => (st.yearAgo === false ? null : loadYearAgo(PLACE))).catch(() => null));
   const muniP = sw.lap('kommun', loadMunicipal().catch(() => []));
   const wxP = sw.lap('varningar', loadWeather().then((w) => loadWarnings(w)));
   const confirmedP = sw.lap('bekraftad', loadConfirmed().catch(() => null));
@@ -178,40 +181,10 @@ export default async function HomePage() {
     sw.lap('floden', loadFlows().catch(() => [])), sw.lap('variabler', loadVariables().catch(() => ({} as Record<string, unknown>))),
   ]);
   sw.mark('data1');
-  // Av/på-flöden visar läget från en Homey-variabel: QUICK_TOGGLES="Flöde=Variabel;…" (standard Auto On/Off=Auto På).
-  const toggles = new Map((process.env.QUICK_TOGGLES ?? 'Auto On/Off=Auto På').split(';').flatMap((e) => {
-    const [f, v] = e.split('=').map((x) => x.trim());
-    return f && v ? [[f.toLowerCase(), v] as const] : [];
-  }));
-  const toggleOf = (name: string) => {
-    const v = toggles.get(name.toLowerCase());
-    return v && v in vars ? { toggle: true, active: vars[v] === true || vars[v] === 'Ja' } : {};
-  };
   const pingable = await pingableP;
-  const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name, 'sv');
-  const quick: Action[] = [
-    ...flows.map((f) => ({ id: f.id, name: f.name.trim(), kind: 'flow' as const, advanced: f.advanced, ...toggleOf(f.name.trim()) })),
-    ...h.favoriteMoods.map((m) => ({ id: m.id, name: m.name.trim(), kind: 'mood' as const })),
-  ].sort(byName);
-  // Förval först (QUICK_SCENES), t.ex. "Släck alla lampor=*:slack;Mys vardagsrum=Vardagsrum:mys".
-  // Rum anges med namn, * = alla rum. Scen: ljust, mys eller slack.
-  quick.unshift(...(process.env.QUICK_SCENES ?? '').split(';').flatMap((entry, i): Action[] => {
-    const m = entry.match(/^\s*([^=]+?)\s*=\s*([^:]+?)\s*:\s*(ljust|mys|slack)\s*$/);
-    if (!m) return [];
-    const zones = m[2] === '*' ? h.rooms.map((r) => r.id) : h.rooms.filter((r) => r.name.toLowerCase() === m[2].toLowerCase()).map((r) => r.id);
-    return zones.length ? [{ id: `preset-${i}`, name: m[1], kind: 'room', zones, scene: m[3] }] : [];
-  }));
-  // Hue-hushåll (Ulrika): Snabbval ligger under Till jobbet och fylls med hela huset (Ljust, Mys, Släck), förvalen,
-  // favoriterna och hemmets scener. Dubbletter på namn tas bort, hela-huset-knapparna först.
-  const hueMode = process.env.CONTROL === 'hue';
-  const quickAll: Action[] = hueMode ? (() => {
-    const seen = new Set<string>();
-    return [...houseActions(h.rooms, ['varmt', 'mys', 'slack', 'stad']), ...quick, ...h.homeMoods.map((m) => ({ id: m.id, name: m.name.trim(), kind: 'mood' as const }))]
-      .filter((a) => { const k = a.name.trim().toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; });
-  })() : quick;
-  // QUICK_HIDE="Ljust;Namn": namn som inte ska visas i Snabbval (t.ex. en Hue-scen som dubblerar en hela-huset-knapp).
-  const hide = new Set((process.env.QUICK_HIDE ?? '').split(';').map((x) => x.trim().toLowerCase()).filter(Boolean));
-  const quickList = quickAll.filter((a) => !hide.has(a.name.trim().toLowerCase()));
+  // Inställningar (sidan Inställningar); det som inte är satt följer Vercel-variablerna.
+  const st = await settingsP;
+  const quickList = buildQuickList(h, flows, vars);
   // TV: ADB-agentens status (vad som spelas i apparna) går före Homeys cast-data.
   const tvRows = await tvP;
   const tvRaw = tvRows.find((r) => r.device_id !== 'the-frame') ?? null;
@@ -259,7 +232,7 @@ export default async function HomePage() {
   }
   if (speaker) playing.push({ key: 'music', kind: 'music', label: speaker.device, title: speaker.title, subtitle: speaker.subtitle ?? null });
   const now = Date.now();
-  const names = joinNames(nameDay);
+  const names = st.nameDays === false ? null : joinNames(nameDay);
 
   // ---- Nu: väder ----
   const tvs = commute?.station ?? null;
@@ -483,7 +456,7 @@ export default async function HomePage() {
   const price = summarize(prices, now);
   const hours = hourly(prices);
   const cheap = price.cheapest3h;
-  const fixed = fixedPriceOre();
+  const fixed = st.fixedPriceOre !== undefined ? (st.fixedPriceOre || null) : fixedPriceOre();
   const priceColor = price.level?.key === 'peak' ? C.bad : price.level?.key === 'high' ? C.warn : price.level?.key === 'cheap' ? C.ok : undefined;
   // Effekt: totalen de senaste 12 timmarna och förbrukning/kostnad sedan midnatt.
   const powerLine = powerHist.length ? sumSeries(powerHist, 'Effekt', C.mute).points.filter(([t]) => t * 1000 > now - 6 * 3600_000) : [];
@@ -538,7 +511,7 @@ export default async function HomePage() {
     ...h.people.map((p) => { const m = locate.members.find((x) => x.first.toLowerCase() === first(p.name)); return m ? { ...p, present: m.home, src: 'L360' } : { ...p, src: 'SP' }; }),
     ...locate.members.filter((m) => !h.people.some((p) => first(p.name) === m.first.toLowerCase()))
       .map((m) => ({ id: m.id, name: m.first, present: m.home, since: null as string | null, src: 'L360' })),
-  ].sort((x, y) => Number(y.present) - Number(x.present));
+  ].filter((p) => showPerson(p.name, st.people)).sort((x, y) => Number(y.present) - Number(x.present));
   // Borta i över 48 h (ingen ny position eller närvaroändring): grå och sist, ihop på en rad.
   const STALE_MS = 48 * 3600_000;
   const lastSeen = (p: (typeof people)[number]) => { const m = where(p.name); return m && p.src === 'L360' ? (m.posUpdated ?? m.updated) : p.since; };
@@ -550,7 +523,8 @@ export default async function HomePage() {
   const QUICK_PICK = [/kväll/i, /släck/i, /städ/i, /chill|mys/i];
   const picked: Action[] = [];
   for (const re of QUICK_PICK) { const f = quickList.find((a) => !a.toggle && re.test(a.name) && !picked.includes(a)); if (f) picked.push(f); }
-  const quickShown = [...(picked.length >= 2 ? picked : quickList.filter((a) => !a.toggle).slice(0, 4)), ...quickList.filter((a) => a.toggle).slice(0, 1)];
+  // Valda på Inställningar går före det automatiska urvalet.
+  const quickShown = pickQuick(quickList, st.quick) ?? [...(picked.length >= 2 ? picked : quickList.filter((a) => !a.toggle).slice(0, 4)), ...quickList.filter((a) => a.toggle).slice(0, 1)];
   const yearAgo = await yearAgoP;
   const snabbval = quickShown.length > 0 && (
     <section aria-label="Snabbval" data-live="" data-tint="terrakotta" className={`surface fixed inset-x-3 bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] z-10 md:right-4 md:bottom-4 md:left-[5rem] flex min-w-0 flex-row items-center gap-2 !border-white/[0.14] p-2 !shadow-[0_-8px_24px_rgb(0_0_0/0.4),inset_0_1px_0_rgb(255_255_255/0.04)] lg:mt-5 lg:gap-4 lg:p-3 lg:px-5`}>
@@ -571,7 +545,7 @@ export default async function HomePage() {
   // Hälsning: Godmorgon 04–09, annars Hej (som rapporten). Namn per dashboard: Fredrik, Svensson (Ulrika).
   const hour = Number(new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Stockholm', hour: '2-digit', hourCycle: 'h23' }).format(now));
   const greeting = hour >= 4 && hour < 10 ? 'God morgon' : hour >= 18 || hour < 4 ? 'God kväll' : 'Hej';
-  const greetName = me.toLowerCase() === 'ulrika' ? 'Svensson' : me.toLowerCase() === 'fredrik' ? 'Fredrik' : null;
+  const greetName = st.greetName !== undefined ? (st.greetName || null) : me.toLowerCase() === 'ulrika' ? 'Svensson' : me.toLowerCase() === 'fredrik' ? 'Fredrik' : null;
   // Nästa steg: pågående/nästa sträcka i resplanen med nedräkning, annars nästa kalenderhändelse ("Möten på jobbet imorgon 07:00").
   const nextStep: { title: string; dep?: number; when?: string; href: string } | null = stepLeg
     ? { dep: stepLeg.dep, href: '/pendling', title: stepLeg.kind === 'walk' ? `gå till ${stepLeg.to}` : `ta ${stepLeg.label} → ${stepLeg.to}` }
@@ -624,7 +598,7 @@ export default async function HomePage() {
       detail={kwh > 0 ? `${num(kwh, 1)} kWh · ${num(kr, 0)} kr idag` : undefined} extra={<Sparkline points={powerLine} />} />);
   }
   if (luxBest) add('lux', 0, <Row key="lux" icon="sun" label={`Ljusnivå · ${luxBest.name}`} href="/temperatur" value={fmtLux(luxBest.lux!)} unit="lux" detail={luxLabel(luxBest.lux!)} />);
-  if (price.now && fixed) {
+  if (st.elpris !== false && price.now && fixed) {
     // Fast pris: rörligt nu (inkl. moms) jämfört med det fasta.
     const cheaper = price.now.ore * VAT < fixed;
     add('price', 0, <Row key="price" icon="money" label="Elpris rörligt" href="/energi?vy=pris" value={Math.round(price.now.ore * VAT)} unit="öre/kWh" color={cheaper ? C.ok : undefined} state={cheaper ? undefined : 'warn'}
@@ -687,8 +661,8 @@ export default async function HomePage() {
           {(() => {
             const actions = (
               <>
-                {pingable.map((n) => <PingPhoneButton key={n} first={n} label={`📱 Ringa ${n.charAt(0).toUpperCase() + n.slice(1)}`} className="min-w-0 justify-center" />)}
-                <Suspense fallback={null}><Briefing className="min-w-0 justify-center" /></Suspense>
+                {st.ping !== false && pingable.map((n) => <PingPhoneButton key={n} first={n} label={`📱 Ringa ${n.charAt(0).toUpperCase() + n.slice(1)}`} className="min-w-0 justify-center" />)}
+                {st.briefing !== false && <Suspense fallback={null}><Briefing className="min-w-0 justify-center" /></Suspense>}
               </>
             );
             return issues > 0 ? <AlertChips alerts={alerts} actions={actions} /> : (
@@ -977,7 +951,7 @@ export default async function HomePage() {
           </Card>
 
           {/* Elpris (prioritet 3): stort värde nu, dygnets timmar som staplar, billigaste fönstret i bärnsten. Fast pris ligger som rad i Hemmet. */}
-          {price.now && !fixed && (
+          {st.elpris !== false && price.now && !fixed && (
             <Card title="Elpris nu" icon="bolt" tint="skiffer" href="/energi?vy=pris" label={`Elpris nu ${Math.round(price.now.ore)} öre per kilowattimme${priceLevelText ? `, ${priceLevelText}` : ''}. Visa energi.`} className="order-6 lg:order-none lg:shrink-0">
               <div className="flex items-end justify-between gap-4">
                 <span className="flex flex-col leading-none">
