@@ -12,7 +12,7 @@ import { loadSettings } from '@/lib/settings-source';
 import { DEFAULT_ROOM_BUTTONS, ROOM_SCENES, type RoomButton } from '@/lib/settings';
 import { TrendArrow } from '@/components/TrendArrow';
 import { loadFlows, loadHome, loadHueScenes, loadNowPlaying, loadTv } from '@/lib/data';
-import { fmtTemp } from '@/lib/scale';
+import { fmtPercent, fmtTemp } from '@/lib/scale';
 import { sameRoom } from '@/lib/home';
 import { LightExtras, RoomDimmer, SensorRow } from '@/components/HueControls';
 
@@ -124,7 +124,13 @@ export default async function FavoritesPage({ searchParams }: { searchParams: Pr
                 <span className="flex size-8 shrink-0 items-center justify-center rounded-[0.625rem] bg-white/[0.06]"><Icon name={r.icon} size={20} /></span>
                 <h2 id={`rum-${r.id}`} className="min-w-[7rem] grow truncate text-[1.1875rem] font-bold">{r.name}</h2>
                 {r.lux != null && <span className="shrink-0 text-[0.9375rem] font-semibold text-dim tabular-nums" title={`Ljusnivå: ${luxLabel(r.lux)}`}>{fmtLux(r.lux)} lux</span>}
-                {r.temp != null && <span className="shrink-0 text-[1.125rem] font-semibold tabular-nums">{fmtTemp(r.temp)}<TrendArrow trend={r.tempTrend} /></span>}
+                {/* Temperatur och fukt som på Hem: värdet fet, pil upp/ned för trenden senaste timmen, fukt med droppe. */}
+                {r.temp != null && <span className="shrink-0 text-[1.125rem] font-extrabold tabular-nums">{fmtTemp(r.temp)}<TrendArrow trend={r.tempTrend} /></span>}
+                {r.humidity != null && (
+                  <span className="flex shrink-0 items-center gap-0.5 text-[1.125rem] font-extrabold tabular-nums">
+                    <Icon name="drop" size={16} />{fmtPercent(r.humidity)}<TrendArrow trend={r.humidityTrend} />
+                  </span>
+                )}
                 {r.lights.length > 0 && (
                   <span className={`flex shrink-0 items-center gap-1 rounded-full bg-white/[0.08] px-2.5 py-1 text-[0.9375rem] font-semibold ${r.lightsOn ? 'text-sun' : 'text-dim'}`}>
                     <Icon name="bulb" size={16} />{r.lightsOn}/{r.lights.length}<span className="sr-only"> lampor tända</span>

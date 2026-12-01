@@ -23,7 +23,7 @@ export function RoomTile({ room }: { room: Room }) {
           {room.humidity != null && (
             <span className="flex items-center gap-0.5 font-extrabold text-fg">
               <Icon name="drop" size={16} />
-              {fmtPercent(room.humidity)}
+              {fmtPercent(room.humidity)}<TrendArrow trend={room.humidityTrend} />
             </span>
           )}
           {room.lightsOn > 0 && (

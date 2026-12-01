@@ -114,7 +114,7 @@ test('regnvarning kräver nederbörd och öppet fönster', async () => {
 
 test('fuktvarning från 70 %', async () => {
   const { humidityWarnings } = await import('./alerts.ts');
-  const r = (name: string, humidity: number | null) => ({ id: name, name, icon: 'drop' as const, temp: 22, tempTrend: null, tempStale: false, humidity, lux: null, lights: [], lightsOn: 0, sensors: [], moods: [], deviceCount: 1 });
+  const r = (name: string, humidity: number | null) => ({ id: name, name, icon: 'drop' as const, temp: 22, tempTrend: null, tempStale: false, humidity, humidityTrend: null, lux: null, lights: [], lightsOn: 0, sensors: [], moods: [], deviceCount: 1 });
   assert.deepEqual(humidityWarnings([r('Badrum', 74), r('Toa', 55), r('Kök', null)]).map((x) => x.name), ['Badrum']);
 });
 
@@ -239,4 +239,15 @@ test('effekt: uppmätt i första hand, annars Homeys uppskattning', () => {
   const h = buildHome(zones, devices, [...caps, c('l1', 'measure_power.homey', 8), c('p1', 'measure_power.homey', 99)]);
   assert.equal(h.powerW, 21.1); // 13,06 uppmätt (p1) + 8 uppskattat (l1); p1:s uppskattning ignoreras
   assert.deepEqual([h.powerMeters, h.powerEstimated], [1, 1]);
+});
+
+test('fukttrend: badrum med stigande fukt senaste timmen', () => {
+  const zones = [{ id: 'root', name: 'Hem', parent_id: null }, { id: 'b', name: 'Badrum', parent_id: 'root' }];
+  const devices = [{ id: 's', name: 'Sensor', zone_id: 'b', class: 'sensor', available: true, driver_id: null }];
+  const caps = [{ device_id: 's', capability_id: 'measure_humidity', value_num: 78, value_bool: null, last_updated: null }];
+  const room = (tr: Record<string, number>) => buildHome(zones as never, devices as never, caps as never, [], Date.now(), tr).rooms.find((r) => r.id === 'b')!;
+  assert.equal(room({ 'h:s': 12 }).humidityTrend, 'up');
+  assert.equal(room({ 'h:s': -5 }).humidityTrend, 'down');
+  assert.equal(room({ 'h:s': 1 }).humidityTrend, null);
+  assert.equal(room({ s: 12 }).humidityTrend, null); // temperaturens trend påverkar inte fukten
 });

@@ -92,7 +92,7 @@ export default async function RoomPage({ params }: { params: Promise<{ id: strin
         </div>
         {room.temp != null && <Stat value={<>{fmtTemp(room.temp).replace('°', '')}<TrendArrow trend={room.tempTrend} /></>} unit="°C" color={hot} />}
         {room.lux != null && <Stat value={fmtLux(room.lux)} unit="lux" />}
-        {room.humidity != null && <Stat value={fmtPercent(room.humidity).replace(/\s?%/, '')} unit="% fukt" color={room.humidity >= 70 ? '#E3A008' : undefined} />}
+        {room.humidity != null && <Stat value={<>{fmtPercent(room.humidity).replace(/\s?%/, '')}<TrendArrow trend={room.humidityTrend} /></>} unit="% fukt" color={room.humidity >= 70 ? '#E3A008' : undefined} />}
         {room.lights.length > 0 && <Stat value={room.lightsOn} unit={`av ${room.lights.length} tända`} />}
       </header>
 
