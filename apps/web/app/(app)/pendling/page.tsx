@@ -2,6 +2,7 @@ import { notFound } from 'next/navigation';
 import { cookies } from 'next/headers';
 import { FOCUS_COOKIE, parseFocus } from '@/lib/focus-trip';
 import { FocusTripCard } from '@/components/FocusTrip';
+import { loadPick } from '@/lib/pick-source';
 import { Icon, type IconName } from '@/components/Icon';
 import { loadCommute, loadLocate, PLACE } from '@/lib/data';
 import { goalEta, origin } from '@/lib/goal';
@@ -146,6 +147,7 @@ function FocusWrap({ on, children }: { on: boolean; children: React.ReactNode })
 
 export default async function CommutePage() {
   if (process.env.COMMUTE === 'off') notFound();
+  const pickP = loadPick();
   const [c, locate] = await Promise.all([loadCommute(), (etaConfigured() && process.env.DEFAULT_DESTINATION) || transitConfigured() ? loadLocate().catch(() => ({ members: [], items: [] })) : Promise.resolve({ members: [], items: [] })]);
   // Tid till standardmålet (DEFAULT_DESTINATION, t.ex. jobbet) med aktuell trafik, om det är inställt.
   const goal = etaConfigured() && process.env.DEFAULT_DESTINATION ? await goalEta(locate.members) : null;
@@ -211,7 +213,7 @@ export default async function CommutePage() {
         </span>
       </h1>
       {/* Resan i fokus (Dagens resa eller avgången vald på Hem) överst till vänster, Sök resa bredvid och hopfälld. */}
-      <PendlingTop trains={ridden ? [] : pool} serverNow={nowMs}
+      <PendlingTop trains={ridden ? [] : pool} serverNow={nowMs} initialPick={await pickP}
         journeys={perTrain ? Object.fromEntries([...(c?.out ?? []).map((t) => [t.id, 'out' as const]), ...(c?.home ?? []).map((t) => [t.id, 'home' as const])]) : {}}
         focusTrip={focus ? <FocusTripCard focus={focus} trains={rtTrains} pos={progress(focus.legs, here, null, nowMs)} track={onPlan(focus.legs, here, nowMs)} earlier={earlierLabel(focus.legs, onPlan(focus.legs, here, nowMs), c, here?.ts ?? nowMs)} /> : undefined}
         planner={!ridden && (transitSearchable() || etaConfigured()) ? { defaultTo: dir === 'out' ? 'work' : 'home', workLabel: tg?.label ?? process.env.DEFAULT_DESTINATION_LABEL ?? 'Jobbet', transit: transitSearchable(), car: etaConfigured() } : null} />

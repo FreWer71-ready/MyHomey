@@ -5,6 +5,7 @@ import { Icon, type IconName } from '@/components/Icon';
 import { CalendarWidget } from '@/components/CalendarWidget';
 import { ActionTiles, type Action } from '@/components/ActionTiles';
 import { buildQuickList } from '@/lib/quick';
+import { loadPick } from '@/lib/pick-source';
 import { loadSettings } from '@/lib/settings-source';
 import { pickQuick, showPerson } from '@/lib/settings';
 import { fmtLux, luxLabel } from '@/lib/lux';
@@ -169,6 +170,8 @@ export default async function HomePage() {
   const policeP = sw.lap('polis', loadPolice().catch(() => []));
   // Vädret samma dag för ett år sedan (anekdot i Ute-kortet); väntar inte på något annat.
   const settingsP = sw.lap('installningar', loadSettings());
+  // Vald avgång (hushållets, samma på alla enheter).
+  const pickP = sw.lap('val', loadPick());
   const yearAgoP = sw.lap('ifjol', settingsP.then((st) => (st.yearAgo === false ? null : loadYearAgo(PLACE))).catch(() => null));
   const muniP = sw.lap('kommun', loadMunicipal().catch(() => []));
   const wxP = sw.lap('varningar', loadWeather().then((w) => loadWarnings(w)));
@@ -414,6 +417,7 @@ export default async function HomePage() {
   const sure = !!ridden && (!!confirmed || (!!onTrain && !guessed));
   // Resplanen för nästa tåg (gå om …, benen med nästa sträcka markerad) visas en gång, i fokuserutan för det tåget (HomeTrains).
   // Positionen jämförd med planen: i tid, före (tidigare tåg?) eller efter.
+  const commutePick = await pickP;
   const planTrack = nextTransit && !transitPos?.waiting ? onPlan(nextTransit.legs, here, now) : null;
   const tripPlan = !ridden && nextTransit && tg && commute ? {
     ident: nextTransit.legs.find((l) => l.kind === 'train' && l.num)?.num ?? '',
@@ -833,11 +837,11 @@ export default async function HomePage() {
                   {!guessed && !arrived && nextHour.length > 0 && (
                     <div className="flex flex-col gap-1.5 border-t border-line pt-3">
                       <span className="text-[0.9375rem] font-semibold text-dim">Inte på det tåget? Nästa avgångar</span>
-                      <HomeTrains trains={nextHour} serverNow={now} journey={tg ? (dir === 'out' ? 'out' : 'home') : undefined} />
+                      <HomeTrains trains={nextHour} serverNow={now} initialPick={commutePick} journey={tg ? (dir === 'out' ? 'out' : 'home') : undefined} />
                     </div>
                   )}
                 </>
-              ) : <div className={justLeft ? 'border-t border-line pt-3' : ''}><HomeTrains trains={trains} serverNow={now} journey={tg ? (dir === 'out' ? 'out' : 'home') : undefined} plan={tripPlan} /></div>}
+              ) : <div className={justLeft ? 'border-t border-line pt-3' : ''}><HomeTrains trains={trains} serverNow={now} initialPick={commutePick} journey={tg ? (dir === 'out' ? 'out' : 'home') : undefined} plan={tripPlan} /></div>}
               {/* Vägen: upp till två händelser i samma radformat som tågen (status till höger). Inte i tågläget. */}
               {/* Döljs också när en avgång är vald (då gäller tåget, inte bilen). */}
               <ul hidden={!!ridden} className="dolj-vid-val flex flex-col gap-1.5 border-t border-line pt-3">
