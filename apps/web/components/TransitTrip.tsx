@@ -99,7 +99,10 @@ export function TransitLegs({ trip, trains, compact = false, now = Date.now(), p
               <span className={`w-12 shrink-0 ${focus ? 'text-[1.0625rem]' : compact ? 'text-[0.875rem]' : 'text-[1rem]'} font-bold tabular-nums`}>{hhmm(l.dep)}</span>
               {/* Färdsätt som symbol (skärmläsare får ordet); starttid före, sluttid efter. */}
               <span role="img" aria-label={`${KIND[l.kind]}${done && !live ? ', avklarad' : ''}`} className={`relative flex shrink-0 items-center justify-center rounded-lg ${focus ? 'size-9' : compact ? 'size-7' : 'size-8'} ${focus ? 'bg-sun text-ink' : 'text-dim'}`}>
-                <LegIcon kind={l.kind} size={focus ? 22 : compact ? 18 : 20} />
+                {/* Aktuell eller nästa sträcka: ikonen rör sig lite (fordon glider, gång gungar); av vid "minska rörelse". */}
+                {focus
+                  ? <span className={`flex ${l.kind === 'walk' ? 'leg-walk' : 'leg-move'} ${live ? '' : 'leg-slow'}`}><LegIcon kind={l.kind} size={22} /></span>
+                  : <LegIcon kind={l.kind} size={compact ? 18 : 20} />}
                 {/* Avklarad delsträcka: grön bock i hörnet. */}
                 {done && !live && <span aria-hidden className="absolute -right-1 -top-1 flex size-3.5 items-center justify-center rounded-full bg-ok text-[0.5625rem] font-black leading-none text-ink">✓</span>}
               </span>
