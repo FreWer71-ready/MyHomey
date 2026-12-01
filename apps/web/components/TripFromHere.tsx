@@ -29,7 +29,7 @@ const KIND_TEXT = { stop: 'Hållplats', address: 'Adress', place: 'Plats' } as c
  * Hem, jobbet) visas bara när ett fält är aktivt. Ressätt och Sök på en rad under. Min plats hämtas först vid Sök:
  * mobilens plats, annars Life360.
  */
-export function TripFromHere({ defaultTo, workLabel, transit, car }: { defaultTo: 'home' | 'work'; workLabel: string; transit: boolean; car: boolean }) {
+export function TripFromHere({ defaultTo, workLabel, transit, car, collapsed }: { defaultTo: 'home' | 'work'; workLabel: string; transit: boolean; car: boolean; /** Fälls ihop (t.ex. när en resa är i fokus); går att fälla ut. */ collapsed?: boolean }) {
   const [from, setFrom] = useState<End>({ kind: 'here', q: '' });
   const [to, setTo] = useState<End>({ kind: defaultTo, q: '' });
   const [active, setActive] = useState<'from' | 'to' | null>(null);
@@ -57,6 +57,7 @@ export function TripFromHere({ defaultTo, workLabel, transit, car }: { defaultTo
   // Minimerad visar bara rubriken; valet sparas på enheten.
   const [open, setOpen] = useState(true);
   useEffect(() => { try { if (localStorage.getItem('trip-closed') === '1') setOpen(false); } catch { /* privat läge */ } }, []);
+  useEffect(() => { if (collapsed) setOpen(false); }, [collapsed]);
   if (!transit && !car) return null;
   const toggle = () => setOpen((o) => { try { localStorage.setItem('trip-closed', o ? '1' : '0'); } catch { /* privat läge */ } return !o; });
   const reset = () => { setRes(null); setErr(null); };

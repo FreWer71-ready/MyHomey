@@ -16,10 +16,9 @@ import { RoadImpact } from '@/components/RoadImpact';
 import { km } from '@/lib/trip';
 import { etaConfigured } from '@/lib/route';
 import { TONE_COLOR, direction, groupRoad, phrases, shortPlace, slip, type RoadEvent, type RoadStation, type Train } from '@/lib/commute';
-import { PageTrainList, RiddenTrain } from '@/components/TrainFocus';
+import { PageTrainList, PendlingTop, RiddenTrain } from '@/components/TrainFocus';
 import { UnskipButton } from '@/components/OnTrainButton';
 import { NearDepartures, nearDepartures } from '@/components/NearDepartures';
-import { TripFromHere } from '@/components/TripFromHere';
 import { saveTrip, settleTrips } from '@/lib/trips-source';
 import { tint } from '@/lib/scale';
 import { hhmm } from '@/lib/prices';
@@ -211,13 +210,11 @@ export default async function CommutePage() {
           {c && <span className="text-[0.875rem] font-bold text-mute">Trafikverket · uppdaterad {hhmm(c.fetched)}</span>}
         </span>
       </h1>
-      {focus && <FocusTripCard focus={focus} trains={rtTrains} pos={progress(focus.legs, here, null, nowMs)} />}
-      {!ridden && (transitSearchable() || etaConfigured()) && (
-        // En kolumn bred på stor skärm (som korten under), så att sökningen inte tar hela bredden.
-        <div className="lg:grid lg:grid-cols-2 lg:gap-4"><div className="min-w-0">
-          <TripFromHere defaultTo={dir === 'out' ? 'work' : 'home'} workLabel={tg?.label ?? process.env.DEFAULT_DESTINATION_LABEL ?? 'Jobbet'} transit={transitSearchable()} car={etaConfigured()} />
-        </div></div>
-      )}
+      {/* Resan i fokus (Dagens resa eller avgången vald på Hem) överst till vänster, Sök resa bredvid och hopfälld. */}
+      <PendlingTop trains={ridden ? [] : pool} serverNow={nowMs}
+        journeys={perTrain ? Object.fromEntries([...(c?.out ?? []).map((t) => [t.id, 'out' as const]), ...(c?.home ?? []).map((t) => [t.id, 'home' as const])]) : {}}
+        focusTrip={focus ? <FocusTripCard focus={focus} trains={rtTrains} pos={progress(focus.legs, here, null, nowMs)} /> : undefined}
+        planner={!ridden && (transitSearchable() || etaConfigured()) ? { defaultTo: dir === 'out' ? 'work' : 'home', workLabel: tg?.label ?? process.env.DEFAULT_DESTINATION_LABEL ?? 'Jobbet', transit: transitSearchable(), car: etaConfigured() } : null} />
       {ridden && (
         <section aria-label="Tåget du är på" className="flex flex-col gap-3">
           {/* Med resplan efter tåget: en enda ruta (måltid, var tåget är, planen, knappar). Utan: bara tåget. */}
