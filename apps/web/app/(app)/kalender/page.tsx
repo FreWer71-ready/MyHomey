@@ -27,7 +27,10 @@ function Events({ day, now, narrow = false }: { day?: CalDay; now: number; narro
   if (!day || day.allDay.length + day.timed.length === 0) return <div />;
   return (
     <div className="flex min-w-0 flex-col gap-1">
-      {day.allDay.map((e) => (
+      {day.allDay.map((e) => e.id.startsWith('lov@') ? (
+        // Lov från skolan (vardagar i SKOLSCHEMA_LEDIGT): tydlig bricka i barnets kolumn.
+        <p key={e.id} className="w-fit rounded-md px-2 py-0.5 text-[0.8125rem] font-extrabold tracking-wide" style={{ color: FREE_FG, background: FREE_CHIP }}>LOV</p>
+      ) : (
         <p key={e.id} className="truncate rounded-md bg-white/[0.06] px-1.5 py-0.5 text-[0.75rem] font-semibold text-dim">Heldag · {shortTitle(e.title)}</p>
       ))}
       {day.timed.map((e) => {
