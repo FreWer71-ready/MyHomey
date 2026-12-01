@@ -388,3 +388,6 @@ a.next-action:hover, .surface a:hover .next-action { background: rgb(216 161 58 
   .backdrop-veil { background: #17191D !important; opacity: 1 !important; }
   .sel, .pill.on { background: #39434C; }
 }
+
+/* Pendling på Hem: vald avgång döljer väg och "Sitter du på …?" (HomeTrains sätter data-pendling-val). */
+html[data-pendling-val] .dolj-vid-val { display: none; }

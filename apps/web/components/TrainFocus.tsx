@@ -35,13 +35,32 @@ function untilText(at: number, now: number) {
   return min <= 0 ? 'nu' : min < 60 ? `om ${min} min` : `om ${Math.floor(min / 60)} h ${min % 60} min`;
 }
 
-/** Den valda avgången: tid, "om N min" i lugn storlek, var tåget är, sträckan och resplanen. */
+/**
+ * Den valda avgången. Med resplan: sekventiellt, först nästa steg ("Gå om 11 min", sedan "Nästa …") och sträckorna,
+ * därefter tåget kompakt (tid, om N min, spår, status, var det är). Utan resplan: tåget först och "Dörr till dörr" vid tryck.
+ */
 function Focus({ t, now, journey, plan }: { t: Train; now: number; journey?: 'out' | 'home'; plan?: React.ReactNode }) {
   const kvar = departsAt(t) - now;
   const tone = countdownTone(kvar);
   const s = trainStatus(t);
   const ton = trainTone(t);
   const route = <><TrainRoute ident={t.ident} />{kvar <= 10 * 60_000 && <OnTrainButton ident={t.ident} dep={t.dep} arr={t.arr} />}<SkipButton ident={t.ident} dep={t.dep} time={hhmm(departsAt(t))} compact /></>;
+  if (plan) {
+    return (
+      <div className="flex flex-col gap-2.5 rounded-2xl px-3 py-2.5" style={{ background: tint(TONE_COLOR[ton], 0.32) }}>
+        {plan}
+        <div className="flex flex-col gap-1.5 border-t border-white/10 pt-2">
+          <p className="flex flex-wrap items-baseline gap-x-2 text-[0.9375rem]">
+            <span className="font-bold tabular-nums">Tåg {hhmm(departsAt(t))}</span>
+            <span className="text-dim" suppressHydrationWarning>{untilText(departsAt(t), now)}{t.track ? ` · spår ${t.track}` : ''}</span>
+            <span className="ml-auto font-bold" style={{ color: ton === 'ok' ? MUTE : TONE_COLOR[ton] }}>{s.text}</span>
+          </p>
+          <TrainProgress ident={t.ident} />
+          <div className="flex flex-wrap gap-2">{route}</div>
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="flex flex-col gap-1.5 rounded-2xl px-3 py-2.5" style={{ background: tint(TONE_COLOR[ton], 0.32) }}>
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
@@ -54,10 +73,7 @@ function Focus({ t, now, journey, plan }: { t: Train; now: number; journey?: 'ou
       </span>
       {/* Var tåget är nu (stationer och driftplatser), tryck för hela sträckan. */}
       <TrainProgress ident={t.ident} />
-      {/* Resplanen för just det här tåget (från servern) visas här; annars "Dörr till dörr" som hämtas vid tryck. */}
-      {plan ? <><div className="flex flex-wrap gap-2">{route}</div>{plan}</>
-        : journey ? <TrainJourney ident={t.ident} toWork={journey === 'out'} before={route} />
-        : <div className="flex flex-wrap gap-2">{route}</div>}
+      {journey ? <TrainJourney ident={t.ident} toWork={journey === 'out'} before={route} /> : <div className="flex flex-wrap gap-2">{route}</div>}
     </div>
   );
 }
@@ -118,6 +134,13 @@ export function HomeTrains({ trains, serverNow, journey, plan }: { trains: Train
   const kommande = trains.filter((t) => departsAt(t) >= now - 30_000);
   const picked = pick ? kommande.find((t) => t.ident === pick.ident && t.dep === pick.dep) ?? null : null;
   const choose = (p: Pick | null) => { setPick(p); setAll(false); };
+  // Med vald avgång döljs brus runt kortet (vägen, "Sitter du på …?"): CSS html[data-pendling-val] .dolj-vid-val.
+  const active = !!picked;
+  useEffect(() => {
+    const el = document.documentElement;
+    if (active) el.dataset.pendlingVal = '1'; else delete el.dataset.pendlingVal;
+    return () => { delete el.dataset.pendlingVal; };
+  }, [active]);
   if (kommande.length === 0) return null;
 
   if (picked) {
