@@ -32,6 +32,7 @@ import { policeAlerts } from '@/lib/police';
 import { whereText } from '@/lib/locate';
 import { NowPlayingStrip, type PlayingItem, type TvView } from '@/components/NowPlayingStrip';
 import { JustLeftAsk, OnTrainButton } from '@/components/OnTrainButton';
+import { NextStep } from '@/components/NextStep';
 import { TripMargin } from '@/components/TripMargin';
 import { cookies } from 'next/headers';
 import { loadYearAgo } from '@/lib/year-ago-source';
@@ -415,14 +416,10 @@ export default async function HomePage() {
     ident: nextTransit.legs.find((l) => l.kind === 'train' && l.num)?.num ?? '',
     node: (
       <div className="flex flex-col gap-2">
-        <p className="flex flex-wrap items-baseline gap-x-2 text-[1.0625rem]">
-          <span className="font-semibold">{transitHome ? 'Hem' : tg.label}:</span>
-          <span>
-            <LeaveIn dep={nextTransit.dep} serverNow={now} variant="line" />
-            {' · '}{transitHome ? 'hemma' : 'framme'} {transitLate?.delay ? `ca ${hhmm(nextTransit.arr + transitLate.delay * 60_000)}` : hhmm(nextTransit.arr)}
-          </span>
-          {transitLate?.canceled && <span className="font-semibold" style={{ color: C.bad }}>inställt tåg</span>}
-        </p>
+        {/* Ett steg i taget: "Gå om N min" tills man gått, sedan nästa sträcka; målet till höger. */}
+        <NextStep legs={nextTransit.legs} serverNow={now} pos={transitPos ?? undefined}
+          goal={`${transitHome ? 'hemma' : 'framme'} ${transitLate?.delay ? `ca ${hhmm(nextTransit.arr + transitLate.delay * 60_000)}` : hhmm(nextTransit.arr)}`} />
+        {transitLate?.canceled && <p className="font-semibold" style={{ color: C.bad }}>Inställt tåg</p>}
         {(transitPos?.waiting || replanned) && (
           <p className="text-[1rem] font-semibold" style={{ color: C.warn }}>Du har inte gått än{replanned ? ' – räknat om till nästa tåg' : ''}</p>
         )}
@@ -790,7 +787,8 @@ export default async function HomePage() {
               {!ridden && trains.length === 0 && <p className="text-[1.125rem] text-dim">{sunday ? 'Måndagens tåg från 06:00 visas här' : 'Inga tåg de närmaste timmarna'}</p>}
               {/* Fyra avgångar i 2×2. Går ett tåg inom 45 min lyfts det fram stort med nedräkning, följande två på en rad. */}
               {!ridden && justLeft && (
-                <JustLeftAsk ident={justLeft.ident} dep={justLeft.dep} arr={justLeft.arr} text={`Sitter du på ${justLeft.product ?? 'tåg'} ${justLeft.ident} (${hhmm(justLeft.est ?? justLeft.dep)})?`} />
+                // Döljs när en avgång är vald (html[data-pendling-val], satt av HomeTrains).
+                <div className="dolj-vid-val"><JustLeftAsk ident={justLeft.ident} dep={justLeft.dep} arr={justLeft.arr} text={`Sitter du på ${justLeft.product ?? 'tåg'} ${justLeft.ident} (${hhmm(justLeft.est ?? justLeft.dep)})?`} /></div>
               )}
               {ridden && sure ? (
                 // Säkert tågläge: måltiden stort (som utetemperaturen), var tåget är och resplanen.
@@ -838,7 +836,8 @@ export default async function HomePage() {
                 </>
               ) : <div className={justLeft ? 'border-t border-line pt-3' : ''}><HomeTrains trains={trains} serverNow={now} journey={tg ? (dir === 'out' ? 'out' : 'home') : undefined} plan={tripPlan} /></div>}
               {/* Vägen: upp till två händelser i samma radformat som tågen (status till höger). Inte i tågläget. */}
-              <ul hidden={!!ridden} className="flex flex-col gap-1.5 border-t border-line pt-3">
+              {/* Döljs också när en avgång är vald (då gäller tåget, inte bilen). */}
+              <ul hidden={!!ridden} className="dolj-vid-val flex flex-col gap-1.5 border-t border-line pt-3">
                 {roads.length === 0 && (
                   <li className="flex items-center gap-3 text-[1rem]">
                     <Icon name="road" size={22} /><span className="grow text-dim">Väg 56/E18</span>
