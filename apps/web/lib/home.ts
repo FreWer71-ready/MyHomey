@@ -36,6 +36,8 @@ export type Room = {
   /** Rummet har temperatursensorer men inga värden från de senaste TEMP_MAX_DAYS dagarna. */
   tempStale: boolean;
   humidity: number | null;
+  /** Fukttrend senaste timmen (minst TREND_HUMIDITY procentenheter). */
+  humidityTrend: Trend;
   /** Ljusnivå i lux (den ljusaste sensorn i rummet), om någon sensor mäter det. */
   lux: number | null;
   lights: Light[];
@@ -54,6 +56,8 @@ export type Trend = 'up' | 'down' | null;
 /** Ändring per timme som räknas som trend (inne reagerar långsammare än ute). */
 export const TREND_INDOOR = 0.2;
 export const TREND_OUTDOOR = 0.5;
+/** Fukt: ändring i procentenheter senaste timmen som räknas som trend. */
+export const TREND_HUMIDITY = 3;
 
 export type Station = { wind: number | null; gust: number | null; dir: string | null; road: number | null };
 
@@ -156,8 +160,9 @@ export function buildHome(
   /** Temperaturer, utan värden äldre än TEMP_MAX_DAYS. */
   const temps = (ds: Device[]) => nums(ds.filter((d) => fresh(cap(d, 'measure_temperature'))), 'measure_temperature');
   /** Snittet av sensorernas ändring senaste timmen → upp, ned eller ingen trend. */
-  const trendOf = (ds: Device[], limit: number): Trend => {
-    const d = avg(ds.map((x) => trends[x.id]).filter((v): v is number => typeof v === 'number'));
+  // `trends`: temperaturens ändring per enhet (nyckel = enhetens id), fuktens med nyckeln "h:<id>".
+  const trendOf = (ds: Device[], limit: number, key = (id: string) => id): Trend => {
+    const d = avg(ds.map((x) => trends[key(x.id)]).filter((v): v is number => typeof v === 'number'));
     return d == null || Math.abs(d) < limit ? null : d > 0 ? 'up' : 'down';
   };
   const hasTemp = (ds: Device[]) => ds.some((d) => cap(d, 'measure_temperature')?.value_num != null);
@@ -193,6 +198,7 @@ export function buildHome(
         tempTrend: trendOf(ds.filter((d) => d.class === 'sensor' && fresh(cap(d, 'measure_temperature'))), TREND_INDOOR),
         tempStale: hasTemp(ds.filter((d) => d.class === 'sensor')) && !temps(ds.filter((d) => d.class === 'sensor')).length,
         humidity: HUMIDITY_ROOMS.test(name) ? avg(nums(ds, 'measure_humidity')) : null,
+        humidityTrend: HUMIDITY_ROOMS.test(name) ? trendOf(ds.filter((d) => cap(d, 'measure_humidity')), TREND_HUMIDITY, (id) => `h:${id}`) : null,
         lux: ((l) => (l.length ? Math.max(...l) : null))(nums(ds.filter((d) => d.class === 'sensor'), 'measure_luminance')),
         lights,
         lightsOn: lights.filter((l) => l.on).length,
