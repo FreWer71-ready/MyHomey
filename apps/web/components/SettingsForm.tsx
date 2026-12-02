@@ -6,7 +6,7 @@ import { COLOR_SCHEMES, MAX_QUICK, type ColorScheme, type Settings } from '@/lib
 import { Icon } from './Icon';
 import { iconFor } from './ActionTiles';
 
-type Defaults = { greetName: string; colors: ColorScheme; fixedPriceOre: number };
+type Defaults = { greetName: string; colors: ColorScheme; fixedPriceOre: number; road: boolean };
 
 /** Spotify-inloggning för hushållet: läget hämtas från /api/spotify, inloggningen sker hos Spotify. */
 function SpotifyConnect() {
@@ -126,6 +126,7 @@ export function SettingsForm({ initial, quick, people, defaults, envBirthdays, e
         </label>
         <Switch label="Namnsdag" detail="Under klockan" on={s.nameDays !== false} set={(v) => set('nameDays', v)} />
         <Switch label="Elpris" detail="Elpriskortet, eller raden med fast pris i Hemmet" on={s.elpris !== false} set={(v) => set('elpris', v)} />
+        <Switch label="Vägläget" detail="Väg 56/E18 på Hem och Pendling (bilresor finns alltid i Sök resa)" on={s.road ?? defaults.road} set={(v) => set('road', v)} />
         <Switch label="För ett år sedan" detail="Vädret samma dag i fjol, i Ute-kortet" on={s.yearAgo !== false} set={(v) => set('yearAgo', v)} />
         <Switch label="Läs upp rapport" detail="Knappen i varningsraden" on={s.briefing !== false} set={(v) => set('briefing', v)} />
         <Switch label="Ringa mobilen" detail="Knapparna i varningsraden" on={s.ping !== false} set={(v) => set('ping', v)} />

@@ -3,6 +3,7 @@ import { cookies } from 'next/headers';
 import { FOCUS_COOKIE, parseFocus } from '@/lib/focus-trip';
 import { FocusTripCard } from '@/components/FocusTrip';
 import { loadPick } from '@/lib/pick-source';
+import { loadSettings } from '@/lib/settings-source';
 import { Icon, type IconName } from '@/components/Icon';
 import { loadCommute, loadLocate, PLACE } from '@/lib/data';
 import { goalEta, origin } from '@/lib/goal';
@@ -133,12 +134,12 @@ function Road({ list, stations }: { list: RoadEvent[]; stations: RoadStation[] }
 }
 
 /** Med dagens resa vald: pendlingståg och väg fälls ihop (finns kvar ett tryck bort). */
-function FocusWrap({ on, children }: { on: boolean; children: React.ReactNode }) {
+function FocusWrap({ on, road, children }: { on: boolean; road: boolean; children: React.ReactNode }) {
   if (!on) return <>{children}</>;
   return (
     <details className="group rounded-2xl glass">
       <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 text-[1rem] font-semibold">
-        Pendlingståg och väg<span aria-hidden="true" className="transition-transform group-open:rotate-90">›</span>
+        {road ? 'Pendlingståg och väg' : 'Pendlingståg'}<span aria-hidden="true" className="transition-transform group-open:rotate-90">›</span>
       </summary>
       <div className="px-3 pb-3">{children}</div>
     </details>
@@ -148,9 +149,11 @@ function FocusWrap({ on, children }: { on: boolean; children: React.ReactNode })
 export default async function CommutePage() {
   if (process.env.COMMUTE === 'off') notFound();
   const pickP = loadPick();
+  // Vägläget: standard bara för hushåll som pendlar med bil (COMMUTE=road); övriga använder Sök resa (Bil). Väljs på Inställningar.
+  const showRoad = (await loadSettings()).road ?? process.env.COMMUTE === 'road';
   const [c, locate] = await Promise.all([loadCommute(), (etaConfigured() && process.env.DEFAULT_DESTINATION) || transitConfigured() ? loadLocate().catch(() => ({ members: [], items: [] })) : Promise.resolve({ members: [], items: [] })]);
   // Tid till standardmålet (DEFAULT_DESTINATION, t.ex. jobbet) med aktuell trafik, om det är inställt.
-  const goal = etaConfigured() && process.env.DEFAULT_DESTINATION ? await goalEta(locate.members) : null;
+  const goal = showRoad && etaConfigured() && process.env.DEFAULT_DESTINATION ? await goalEta(locate.members) : null;
   // Kollektivt till TRANSIT_DESTINATION (ResRobot): de två närmaste resorna härifrån eller hemifrån, om man inte redan är där.
   const tg = transitConfigured() ? transitGoal() : null;
   const o = origin(locate.members);
@@ -243,7 +246,7 @@ export default async function CommutePage() {
           })()}
         </section>
       )}
-      {!ridden && !focus && goal && (
+      {!ridden && !focus && goal && showRoad && (
         // ETA först och störst; restid, avstånd och trafik mindre under (ljusgrå #C5CDD6 klarar 4,5:1 även mot ljus bild).
         <section aria-label={goal.home ? 'Tid hem' : `Tid till ${goal.label.toLowerCase()}`} className="flex items-center gap-4 rounded-2xl glass px-4 py-3">
           <Icon name="road" size={32} />
@@ -275,7 +278,7 @@ export default async function CommutePage() {
           </div>
         </section>
       )}
-      <FocusWrap on={!!focus}>
+      <FocusWrap on={!!focus} road={showRoad}>
       {ridden ? null : !c ? (
         <p className="rounded-2xl glass p-4 font-bold text-dim">Trafikinformationen är inte tillgänglig just nu.</p>
       ) : (
@@ -291,7 +294,7 @@ export default async function CommutePage() {
             {!c.trains && <Road list={c.road} stations={c.stations ?? []} />}
           </div>
           <div className="flex min-w-0 flex-col gap-4">
-            {c.trains && <Road list={c.road} stations={c.stations ?? []} />}
+            {c.trains && showRoad && <Road list={c.road} stations={c.stations ?? []} />}
             {/* I bilen (Life360): bara vägläget, inga tåg. */}
             {!c.trains && c.all.length > 0 && !goal?.driving && <Trains title="Alla tåg från Eskilstuna C" icon="train" list={soon(c.all)} active={false} />}
           </div>

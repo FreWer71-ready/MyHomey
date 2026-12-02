@@ -20,6 +20,8 @@ export type Settings = {
   fixedPriceOre?: number;
   /** "För ett år sedan" i Ute-kortet. */
   yearAgo?: boolean;
+  /** Vägläget (väg 56/E18) på Hem och Pendling. Saknas: bara för hushåll som pendlar med bil (COMMUTE=road). */
+  road?: boolean;
   /** Knappen Läs upp rapport. */
   briefing?: boolean;
   /** Knapparna Ringa mobilen. */
@@ -80,6 +82,7 @@ export function parseSettings(raw: unknown): Settings {
     elpris: bool(x.elpris),
     fixedPriceOre: fixed,
     yearAgo: bool(x.yearAgo),
+    road: bool(x.road),
     briefing: bool(x.briefing),
     ping: bool(x.ping),
     birthdays: Array.isArray(x.birthdays) ? x.birthdays.flatMap((b) => {
