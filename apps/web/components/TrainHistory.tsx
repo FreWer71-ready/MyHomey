@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { TONE_COLOR, station } from '@/lib/commute';
 import { hhmm } from '@/lib/prices';
-import { CLAIM_MIN, DELAYED_MIN, MOVINGO_LABEL, OPERATORS, RULES_URL, SJ_MOVINGO_URL, claimAt, claimDone, claimText, claimable, compensation, stats, type Ticket, type Trip } from '@/lib/trips';
+import { CLAIM_MIN, DELAYED_MIN, MOVINGO_LABEL, OPERATORS, RULES_URL, SJ_MOVINGO_URL, claimAt, claimDone, claimText, claimable, compensation, isCommute, stats, type Ticket, type Trip } from '@/lib/trips';
 import { ClaimChips, CopyClaim, DeleteTrip } from './TripButtons';
 
 export const RANGES = { '30d': { label: '30 dagar', days: 30 }, '365d': { label: '1 år', days: 365 }, all: { label: 'Allt', days: Infinity } } as const;
@@ -23,6 +23,16 @@ function delayBadge(t: Trip): { text: string; color: string | null } {
 }
 const route = (t: Trip) => `${station(t.from)} → ${station(t.to)}`;
 
+/** En statistikruta: etikett överst, värdet stort. `aria` ersätter värdet för skärmläsare (t.ex. "7/3/1"). */
+function Tile({ label, aria, children }: { label: string; aria?: string; children: React.ReactNode }) {
+  return (
+    <div className="flex min-w-0 flex-col rounded-[1.25rem] glass px-3 py-2">
+      <span className="truncate text-[0.875rem] font-bold text-dim">{label}</span>
+      {aria ? <><span className="sr-only">{aria}</span><span aria-hidden className="truncate text-2xl leading-tight font-extrabold tabular-nums">{children}</span></> : <span className="truncate text-2xl leading-tight font-extrabold tabular-nums">{children}</span>}
+    </div>
+  );
+}
+
 /** Historik för tågresor: statistik för vald period, resor att begära ersättning för (alla) och senaste resor. */
 export function TrainHistory({ trips, range, ticket }: { trips: Trip[]; range: RangeKey; ticket: Ticket }) {
   const since = Date.now() - RANGES[range].days * 86400_000;
@@ -32,18 +42,11 @@ export function TrainHistory({ trips, range, ticket }: { trips: Trip[]; range: R
   const claims = trips.filter((t) => claimable(t) && !claimDone(t));
   const done = trips.filter((t) => claimable(t) && claimDone(t));
   const open = claims.filter((t) => t.claim === 'none').length;
-  const tiles: [string, string, string?][] = [
-    // Totalt (alla tåg) och pendlingen Eskilstuna–Stockholm för sig.
-    ['Resor totalt', String(s.trips)],
-    ['Resta mil totalt', `${num(s.mil)} mil`],
-    ['Pendlingsresor', String(s.commuteTrips)],
-    ['Pendling, mil', `${num(s.commuteMil)} mil`],
-    ['Medelförsening', s.known ? `${num(s.avg)} min` : '–'],
-    ['Total försening', s.known ? dur(s.total) : '–'],
-    ['I tid', String(s.onTime), TONE_COLOR.ok],
-    [`${DELAYED_MIN}–${CLAIM_MIN - 1} min sen`, String(s.late), TONE_COLOR.warn],
-    [`${CLAIM_MIN} min eller mer`, String(s.claimable), TONE_COLOR.bad],
-    ['Inställda', String(s.canceled)],
+  // Pendlingen (Eskilstuna C ↔ Stockholm C) och totalen (alla tåg) i var sin sektion, med samma rutor.
+  const commute = inRange.filter(isCommute);
+  const sections = [
+    ...(commute.length > 0 ? [{ title: 'Pendling', s: stats(commute) }] : []),
+    { title: 'Totalt', s },
   ];
   return (
     <>
@@ -59,16 +62,25 @@ export function TrainHistory({ trips, range, ticket }: { trips: Trip[]; range: R
         </p>
       )}
 
-      {trips.length > 0 && (
-        <section aria-label="Statistik" className="grid grid-cols-2 gap-2 md:grid-cols-4">
-          {tiles.map(([k, v, c]) => (
-            <div key={k} className="flex flex-col rounded-[1.25rem] glass px-3 py-2">
-              <span className="text-[0.875rem] font-bold text-dim">{k}</span>
-              <span className="truncate text-2xl leading-tight font-extrabold tabular-nums" style={c ? { color: c } : undefined}>{v}</span>
-            </div>
-          ))}
+      {trips.length > 0 && sections.map(({ title, s: x }) => (
+        <section key={title} aria-label={`Statistik, ${title.toLowerCase()}`} className="flex flex-col gap-2">
+          <h2 className="text-[1.125rem] font-extrabold">{title}</h2>
+          <div className="grid grid-cols-2 gap-2 md:grid-cols-3">
+            <Tile label="Resor">{x.trips}</Tile>
+            <Tile label="Resta mil">{num(x.mil)} mil</Tile>
+            {/* I tid / sena / ersättning i en ruta, i statusfärgerna: "7/3/1". */}
+            <Tile label={`I tid / ${DELAYED_MIN}–${CLAIM_MIN - 1} / ${CLAIM_MIN}+ min`}
+              aria={`${x.onTime} i tid, ${x.late} försenade ${DELAYED_MIN} till ${CLAIM_MIN - 1} minuter, ${x.claimable} försenade ${CLAIM_MIN} minuter eller mer`}>
+              <span style={{ color: TONE_COLOR.ok }}>{x.onTime}</span><span className="text-dim">/</span>
+              <span style={{ color: TONE_COLOR.warn }}>{x.late}</span><span className="text-dim">/</span>
+              <span style={{ color: TONE_COLOR.bad }}>{x.claimable}</span>
+            </Tile>
+            <Tile label="Medelförsening">{x.known ? `${num(x.avg)} min` : '–'}</Tile>
+            <Tile label="Total försening">{x.known ? dur(x.total) : '–'}</Tile>
+            <Tile label="Inställda">{x.canceled}</Tile>
+          </div>
         </section>
-      )}
+      ))}
 
       {(claims.length > 0 || done.length > 0) && <section aria-label="Ersättning" className="flex flex-col gap-2 rounded-[1.5rem] glass p-3">
         <h2 className="flex flex-wrap items-baseline justify-between gap-2 text-xl font-extrabold">
