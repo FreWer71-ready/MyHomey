@@ -489,7 +489,7 @@ export default async function HomePage() {
       id: `halka-hem-${homeSlip}`, level: homeSlip === 'bad' ? 'red' : 'orange', icon: 'road', href: '/pendling',
       text: homeSlip === 'bad' ? 'Halt väglag hemma' : 'Halkrisk hemma', detail: `Vägtemperatur ${fmtTemp(station!.road!).replace('°', ' °C')}`,
     } as Alert] : []),
-    ...trafficAlerts.filter((a) => !((weekend || sunday) && a.kind === 'train') && (showRoad || a.kind !== 'road')).map((a): Alert => ({
+    ...trafficAlerts.filter((a) => !((weekend || sunday) && a.kind === 'train') && !(a.kind === 'train' && listDir !== dir) && (showRoad || a.kind !== 'road')).map((a): Alert => ({
       id: a.id, icon: a.kind === 'train' ? 'train' : 'road', text: a.title, detail: a.detail, href: '/pendling',
       level: a.tone === 'bad' ? 'red' : a.kind === 'road' ? 'orange' : 'yellow',
     })),
@@ -700,13 +700,13 @@ export default async function HomePage() {
           )}
           {people.length > 0 && (
           <Link href="/hitta" aria-label="Närvaro – visa var alla är">
-            <ul aria-label="Närvaro" className="flex flex-col gap-2">
+            <ul aria-label="Närvaro" className="grid grid-cols-2 gap-x-4 gap-y-2">
               {fresh.map((p) => {
                 const m = !p.present ? where(p.name) : undefined;
                 const w = m && !m.home ? [whereText(m), awayKm(m)].filter(Boolean).join(' · ') || null : null;
                 const ago = !p.present && !w && p.since ? seenAgo(p.since) : null;
                 return (
-                  <li key={p.id} className="flex min-w-0 items-center gap-2.5 text-[1.125rem]" title={p.present ? `${p.name} är hemma` : `${p.name} är borta`}>
+                  <li key={p.id} className={`flex min-w-0 items-center gap-2.5 text-[1.125rem] ${w || ago ? 'col-span-2' : ''}`} title={p.present ? `${p.name} är hemma` : `${p.name} är borta`}>
                     <Avatar name={p.name} tone={p.present ? 'home' : 'away'} />
                     <span className={`shrink-0 ${p.present ? 'font-semibold' : ''}`}>{p.name}</span>
                     {w && <span className="truncate text-[1rem] text-dim">{w}</span>}
@@ -715,7 +715,7 @@ export default async function HomePage() {
                 );
               })}
               {stale.length > 0 && (
-                <li className="flex min-w-0 items-center gap-2.5 text-[1rem] text-mute" title="Borta i mer än två dygn">
+                <li className="col-span-2 flex min-w-0 items-center gap-2.5 text-[1rem] text-mute" title="Borta i mer än två dygn">
                   <span className="flex shrink-0 -space-x-2">{stale.map((p) => <Avatar key={p.id} name={p.name} tone="stale" />)}</span>
                   <span className="truncate">{stale.map((p) => p.name).join(', ')} · borta 2+ dygn</span>
                 </li>
