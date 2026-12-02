@@ -27,7 +27,7 @@ export default async function SettingsPage() {
       <p className="text-[0.9375rem] text-dim">Gäller hela hushållet, på alla enheter. Det du inte ändrar följer standardvalen.</p>
       <SettingsForm initial={st} quick={[...new Set(quick)]} people={people}
         envBirthdays={envBirthdays} envPhones={envPhones} ntfyServer={process.env.NTFY_SERVER || 'https://ntfy.sh'}
-        defaults={{ greetName: me === 'ulrika' ? 'Svensson' : me === 'fredrik' ? 'Fredrik' : '', colors: process.env.HOME_COLORS === 'skymning' ? 'skymning' : 'neutral', fixedPriceOre: fixedPriceOre() ?? 0 }} />
+        defaults={{ greetName: me === 'ulrika' ? 'Svensson' : me === 'fredrik' ? 'Fredrik' : '', colors: process.env.HOME_COLORS === 'skymning' ? 'skymning' : 'neutral', fixedPriceOre: fixedPriceOre() ?? 0, road: process.env.COMMUTE === 'road' }} />
     </>
   );
 }

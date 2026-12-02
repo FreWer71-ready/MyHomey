@@ -188,6 +188,8 @@ export default async function HomePage() {
   const pingable = await pingableP;
   // Inställningar (sidan Inställningar); det som inte är satt följer Vercel-variablerna.
   const st = await settingsP;
+  // Vägläget (väg 56/E18): standard bara för hushåll som pendlar med bil; övriga använder Sök resa (Bil). Väljs på Inställningar.
+  const showRoad = st.road ?? process.env.COMMUTE === 'road';
   const quickList = buildQuickList(h, flows, vars);
   // TV: ADB-agentens status (vad som spelas i apparna) går före Homeys cast-data.
   const tvRows = await tvP;
@@ -487,7 +489,7 @@ export default async function HomePage() {
       id: `halka-hem-${homeSlip}`, level: homeSlip === 'bad' ? 'red' : 'orange', icon: 'road', href: '/pendling',
       text: homeSlip === 'bad' ? 'Halt väglag hemma' : 'Halkrisk hemma', detail: `Vägtemperatur ${fmtTemp(station!.road!).replace('°', ' °C')}`,
     } as Alert] : []),
-    ...trafficAlerts.filter((a) => !((weekend || sunday) && a.kind === 'train')).map((a): Alert => ({
+    ...trafficAlerts.filter((a) => !((weekend || sunday) && a.kind === 'train') && (showRoad || a.kind !== 'road')).map((a): Alert => ({
       id: a.id, icon: a.kind === 'train' ? 'train' : 'road', text: a.title, detail: a.detail, href: '/pendling',
       level: a.tone === 'bad' ? 'red' : a.kind === 'road' ? 'orange' : 'yellow',
     })),
@@ -848,7 +850,7 @@ export default async function HomePage() {
               ) : <div className={justLeft ? 'border-t border-line pt-3' : ''}><HomeTrains trains={trains} serverNow={now} initialPick={commutePick} journey={tg ? listDir : undefined} plan={tripPlan} /></div>}
               {/* Vägen: upp till två händelser i samma radformat som tågen (status till höger). Inte i tågläget. */}
               {/* Döljs också när en avgång är vald (då gäller tåget, inte bilen). */}
-              <ul hidden={!!ridden} className="dolj-vid-val flex flex-col gap-1.5 border-t border-line pt-3">
+              {showRoad && <ul hidden={!!ridden} className="dolj-vid-val flex flex-col gap-1.5 border-t border-line pt-3">
                 {roads.length === 0 && (
                   <li className="flex items-center gap-3 text-[1rem]">
                     <Icon name="road" size={22} /><span className="grow text-dim">Väg 56/E18</span>
@@ -866,7 +868,7 @@ export default async function HomePage() {
                   </li>
                 ))}
                 {roads.length > 2 && <li className="pl-[2.125rem] text-[1rem] text-dim">+ {roads.length - 2} till</li>}
-              </ul>
+              </ul>}
             </Card>
           )}
           {commute && !commute.trains && homeGoal?.atGoal && dir === 'out' && (
