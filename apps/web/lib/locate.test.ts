@@ -54,3 +54,12 @@ test('gata, ort', () => {
   assert.equal(streetTown('Drottninggatan 5, Stockholms kommun'), 'Drottninggatan 5, Stockholm');
   assert.equal(streetTown('Stora torget, Västerås kommun'), 'Stora torget, Västerås');
 });
+
+test('Life360: positionen räknas som färsk när Life360 bekräftat den, även utan förflyttning', () => {
+  const at = (cap: string, v: number | string, t: string): LocCap => ({ ...c('f', cap, v), last_updated: t });
+  const { members } = buildLocate(
+    [{ id: 'f', name: 'Fredrik W', driver_id: 'homey:app:com.lrvdlinden.life360:member' }],
+    [at('life360_latitude', 59.37, '2026-12-02T16:00:00Z'), at('life360_longitude', 16.51, '2026-12-02T16:00:00Z'), at('life360_last_update', 'x', '2026-12-02T21:43:00Z'), at('measure_battery', 50, '2026-12-02T21:50:00Z')],
+  );
+  assert.equal(members[0].posUpdated, '2026-12-02T21:43:00Z'); // inte batteriets tid, inte positionsändringens
+});
