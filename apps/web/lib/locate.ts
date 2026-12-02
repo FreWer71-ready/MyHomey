@@ -9,7 +9,7 @@ export type Member = {
   id: string; name: string; first: string; home: boolean; place: string | null; address: string | null;
   driving: boolean; speed: number | null; stay: string | null; battery: number | null; charging: boolean;
   lat: number | null; lon: number | null; updated: string | null;
-  /** Senaste ändring av själva positionen (lat/lon), inte t.ex. batteri. */ posUpdated: string | null;
+  /** När positionen senast ändrades eller bekräftades av Life360 (lat/lon eller life360_last_update), inte t.ex. batteri. */ posUpdated: string | null;
 };
 export type Item = {
   id: string; name: string; home: boolean; moving: boolean; km: number | null; battery: number | null;
@@ -38,7 +38,7 @@ export function buildLocate(devices: LocDevice[], caps: LocCap[], homeAt?: { lat
   const bool = (id: string, cap: string) => get(id, cap)?.value_bool === true;
   const text = (id: string, cap: string) => get(id, cap)?.value_text?.trim() || null;
   const latest = (id: string) => [...(by.get(id)?.values() ?? [])].map((c) => c.last_updated).filter(Boolean).sort().at(-1) ?? null;
-  const posAt = (id: string, la: string, lo: string) => [get(id, la)?.last_updated, get(id, lo)?.last_updated].filter(Boolean).sort().at(-1) ?? null;
+  const posAt = (id: string, ...caps: string[]) => caps.map((c) => get(id, c)?.last_updated).filter(Boolean).sort().at(-1) ?? null;
 
   const members = devices.filter(isLife360).map((d): Member => {
     const place = text(d.id, 'life360_place');
@@ -51,7 +51,8 @@ export function buildLocate(devices: LocDevice[], caps: LocCap[], homeAt?: { lat
       driving: bool(d.id, 'life360_driving'), speed: num(d.id, 'life360_speed'), stay: text(d.id, 'life360_stay'),
       battery: num(d.id, 'measure_battery'), charging: bool(d.id, 'life360_charging'),
       lat: num(d.id, 'life360_latitude'), lon: num(d.id, 'life360_longitude'), updated: latest(d.id),
-      posUpdated: posAt(d.id, 'life360_latitude', 'life360_longitude'),
+      // Life360 bekräftar positionen löpande (life360_last_update) även när man står still: då är den lika färsk som en ny position.
+      posUpdated: posAt(d.id, 'life360_latitude', 'life360_longitude', 'life360_last_update'),
     };
   }).sort((a, b) => a.name.localeCompare(b.name, 'sv'));
 
