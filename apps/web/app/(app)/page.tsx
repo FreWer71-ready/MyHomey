@@ -261,12 +261,16 @@ export default async function HomePage() {
 
   // ---- Härnäst: pendling ----
   const dir = direction();
+  // Hemma efter 12 är tågen från Stockholm inte aktuella: pendlingslistan visar i stället avgångarna från Eskilstuna C.
+  // Positionen uppdateras bara vid förflyttning: en äldre position (högst 12 h) hemma betyder att man är kvar hemma.
+  const homePos = freshestPosition(locate.members, locate.items, process.env.HOUSEHOLD ?? '', now, 12 * 3600_000);
+  const listDir: 'out' | 'home' = dir === 'home' && !!homePos && km(homePos.at, PLACE) <= 0.4 ? 'out' : dir;
   // Söndag: bara måndagens tåg från 06:00 på Hem (alla avgångar finns under Pendling).
   const sunday = stockholm(now).day === 0;
   const monday6 = sunday ? (([y, m, d]) => zoned(y, m, d, 6, 0, 0))(addDays(dayOf(now), 1).split('-').map(Number)) : 0;
   // Tåg man inte hinner till härifrån (snabbaste vägen, taxi/cykel) visas inte – då håller inte planen.
-  const reachBy = commute?.trains ? earliestAt(freshestPosition(locate.members, locate.items, process.env.HOUSEHOLD ?? '', now), TERMINALS[dir === 'out' ? 0 : 1], now) : null;
-  const trains = (commute?.[dir] ?? []).filter((t) => (!sunday || t.dep >= monday6) && (reachBy == null || (t.est ?? t.dep) >= reachBy));
+  const reachBy = commute?.trains ? earliestAt(freshestPosition(locate.members, locate.items, process.env.HOUSEHOLD ?? '', now), TERMINALS[listDir === 'out' ? 0 : 1], now) : null;
+  const trains = (commute?.[listDir] ?? []).filter((t) => (!sunday || t.dep >= monday6) && (reachBy == null || (t.est ?? t.dep) >= reachBy));
   const roads = commute ? groupRoad(commute.road) : [];
   const trafficAlerts = commute ? commuteAlerts(commute, now, hhmm) : [];
   const hasCal = calendarConfigured();
@@ -788,8 +792,8 @@ export default async function HomePage() {
             </Card>
           )}
           {!focus && commute?.trains && !weekend && !atWork && (
-            <Card tint="sten" title={ridden ? <>{arrived || sure ? (riddenToWork ? 'På väg till jobbet' : 'På väg hem') : guessed ? 'På tåget (troligen)' : 'På tåget'}<span className="ml-auto flex items-center gap-1.5 rounded-full bg-white/[0.08] px-3 py-1 text-[1.0625rem] font-bold text-fg">{arrived && tripEnd ? `framme ${hhmm(tripEnd)}` : `${ridden.product ?? 'Tåg'} ${ridden.ident}`}</span></> : <>Pendling<span className="ml-auto flex items-center gap-1.5 rounded-full bg-white/[0.08] px-3 py-1 text-[1.0625rem] font-bold text-fg"><span className="hidden sm:inline">{dir === 'out' ? 'Eskilstuna ' : 'Stockholm '}</span>{dir === 'out' ? '→ Stockholm' : '→ Eskilstuna'}</span></>} icon="train" href="/pendling" primary
-              label={ridden && arrived && tripEnd ? `På väg ${riddenToWork ? 'till jobbet' : 'hem'}, ${riddenToWork ? 'framme' : 'hemma'} ${hhmm(tripEnd)}. Visa trafikläget.` : ridden ? `Du är på ${ridden.product ?? 'tåg'} ${ridden.ident}${ridden.canceled ? ', inställt' : ridden.delay ? `, ${plural(ridden.delay, 'minut', 'minuter')} sent` : ', i tid'}${riddenArr ? `, framme ${ridden.dest} cirka ${hhmm(riddenArr)}` : ''}${onward.length ? `, framme ${riddenToWork ? 'på jobbet' : 'hemma'} ${hhmm(onward.at(-1)!.arr)}` : ''}. Visa trafikläget.` : `Pendling ${dir === 'out' ? 'mot Stockholm' : 'mot Eskilstuna'}${trains[0] ? `: nästa tåg ${hhmm(trains[0].est ?? trains[0].dep)}${trains[0].canceled ? ', inställt' : trains[0].delay ? `, ${plural(trains[0].delay, 'minut', 'minuter')} sent` : ''}` : ''}${nextTransit ? `. ${transitHome ? 'Hem' : tg?.label}: ${leaveIn < -1 ? `sen ${plural(-leaveIn, 'minut', 'minuter')}, ta cykel eller taxi` : `gå om ${plural(Math.max(0, leaveIn), 'minut', 'minuter')}`}, ${transitHome ? 'hemma' : 'framme'} ${hhmm(nextTransit.arr)}` : ''}. Visa alla avgångar.`}
+            <Card tint="sten" title={ridden ? <>{arrived || sure ? (riddenToWork ? 'På väg till jobbet' : 'På väg hem') : guessed ? 'På tåget (troligen)' : 'På tåget'}<span className="ml-auto flex items-center gap-1.5 rounded-full bg-white/[0.08] px-3 py-1 text-[1.0625rem] font-bold text-fg">{arrived && tripEnd ? `framme ${hhmm(tripEnd)}` : `${ridden.product ?? 'Tåg'} ${ridden.ident}`}</span></> : <>Pendling<span className="ml-auto flex items-center gap-1.5 rounded-full bg-white/[0.08] px-3 py-1 text-[1.0625rem] font-bold text-fg"><span className="hidden sm:inline">{listDir === 'out' ? 'Eskilstuna ' : 'Stockholm '}</span>{listDir === 'out' ? '→ Stockholm' : '→ Eskilstuna'}</span></>} icon="train" href="/pendling" primary
+              label={ridden && arrived && tripEnd ? `På väg ${riddenToWork ? 'till jobbet' : 'hem'}, ${riddenToWork ? 'framme' : 'hemma'} ${hhmm(tripEnd)}. Visa trafikläget.` : ridden ? `Du är på ${ridden.product ?? 'tåg'} ${ridden.ident}${ridden.canceled ? ', inställt' : ridden.delay ? `, ${plural(ridden.delay, 'minut', 'minuter')} sent` : ', i tid'}${riddenArr ? `, framme ${ridden.dest} cirka ${hhmm(riddenArr)}` : ''}${onward.length ? `, framme ${riddenToWork ? 'på jobbet' : 'hemma'} ${hhmm(onward.at(-1)!.arr)}` : ''}. Visa trafikläget.` : `Pendling ${listDir === 'out' ? 'mot Stockholm' : 'mot Eskilstuna'}${trains[0] ? `: nästa tåg ${hhmm(trains[0].est ?? trains[0].dep)}${trains[0].canceled ? ', inställt' : trains[0].delay ? `, ${plural(trains[0].delay, 'minut', 'minuter')} sent` : ''}` : ''}${nextTransit ? `. ${transitHome ? 'Hem' : tg?.label}: ${leaveIn < -1 ? `sen ${plural(-leaveIn, 'minut', 'minuter')}, ta cykel eller taxi` : `gå om ${plural(Math.max(0, leaveIn), 'minut', 'minuter')}`}, ${transitHome ? 'hemma' : 'framme'} ${hhmm(nextTransit.arr)}` : ''}. Visa alla avgångar.`}
               className={`order-3 lg:order-none lg:shrink-0 ${nextTransit || ridden ? '' : COMMUTE_H}`}>
               {!ridden && trains.length === 0 && <p className="text-[1.125rem] text-dim">{sunday ? 'Måndagens tåg från 06:00 visas här' : 'Inga tåg de närmaste timmarna'}</p>}
               {/* Fyra avgångar i 2×2. Går ett tåg inom 45 min lyfts det fram stort med nedräkning, följande två på en rad. */}
@@ -841,7 +845,7 @@ export default async function HomePage() {
                     </div>
                   )}
                 </>
-              ) : <div className={justLeft ? 'border-t border-line pt-3' : ''}><HomeTrains trains={trains} serverNow={now} initialPick={commutePick} journey={tg ? (dir === 'out' ? 'out' : 'home') : undefined} plan={tripPlan} /></div>}
+              ) : <div className={justLeft ? 'border-t border-line pt-3' : ''}><HomeTrains trains={trains} serverNow={now} initialPick={commutePick} journey={tg ? listDir : undefined} plan={tripPlan} /></div>}
               {/* Vägen: upp till två händelser i samma radformat som tågen (status till höger). Inte i tågläget. */}
               {/* Döljs också när en avgång är vald (då gäller tåget, inte bilen). */}
               <ul hidden={!!ridden} className="dolj-vid-val flex flex-col gap-1.5 border-t border-line pt-3">
