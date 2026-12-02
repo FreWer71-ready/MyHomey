@@ -197,11 +197,14 @@ export default async function CommutePage() {
   const atGoal = !!here && !!goalAt && km(here.at, goalAt) < 0.4;
   const ridden = run && !atGoal && (!arrived || (onward.length > 0 && nowMs <= onward.at(-1)!.arr + 5 * 60_000)) ? run : null;
   if (ridden && !confirmed && (toWork || homeRun)) await saveTrip(ridden, toWork, guessed ? 'guess' : 'gps');
-  const dir = direction();
+  // Hemma efter 12 är tågen från Stockholm inte aktuella: listorna visar i stället avgångarna från Eskilstuna C.
+  // Positionen uppdateras bara vid förflyttning: en äldre position (högst 12 h) hemma betyder att man är kvar hemma.
+  const homePos = freshestPosition(locate.members, locate.items, me, nowMs, 12 * 3600_000);
+  const dir = direction() === 'home' && !!homePos && km(homePos.at, PLACE) <= 0.4 ? 'out' : direction();
   // Alla avgångar de kommande 5 timmarna (räknat på förväntad tid).
   const soon = (list: Train[]) => list.filter((t) => (t.est ?? t.dep) <= Date.now() + 5 * 3600_000);
   // Aktuell riktning: tåg man inte hinner till härifrån (taxi/cykel) visas inte – då håller inte planen.
-  const reachBy = earliestAt(freshestPosition(locate.members, locate.items, me), TERMINALS[d0 === 'out' ? 0 : 1], nowMs);
+  const reachBy = earliestAt(freshestPosition(locate.members, locate.items, me), TERMINALS[dir === 'out' ? 0 : 1], nowMs);
   const reach = (list: Train[]) => soon(list).filter((t) => reachBy == null || (t.est ?? t.dep) >= reachBy);
   return (
     <>
