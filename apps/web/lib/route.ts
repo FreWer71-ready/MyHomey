@@ -16,8 +16,11 @@ export type Eta = {
 
 export const etaConfigured = () => !!process.env.TOMTOM_API_KEY;
 
-/** Avrundad position (cirka 1 km), så att cachen träffar trots små rörelser. */
-const pt = (p: LatLon) => `${p.lat.toFixed(2)},${p.lon.toFixed(2)}`;
+/**
+ * Avrundad position (cirka 100 m), så att cachen träffar trots små rörelser. Tidigare 2 decimaler (upp till ~1 km fel)
+ * flyttade start och mål så mycket att korta resor (t.ex. mellan två adresser i samma stad) fick fel restid.
+ */
+const pt = (p: LatLon) => `${p.lat.toFixed(3)},${p.lon.toFixed(3)}`;
 
 /**
  * Restid från `from` till `to`. Med `arriveBy` (ms) och mer än 45 min dit räknas bakåt från ankomsten
