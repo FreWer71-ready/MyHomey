@@ -9,8 +9,8 @@ const MAX_FILES = 300;
 const MAX_AGE_MS = 12 * 3600_000;
 const BASE = new URL(self.registration.scope).pathname.replace(/\/$/, ''); // t.ex. "/mydashboard"
 // Läggs in i sparade sidor: SparadSida.tsx ser flaggan och hämtar om sidan. Kommer sidan inte igång (t.ex. filer som saknas efter
-// en ny version) rensas sparade sidor och sidan laddas om från nätet.
-const MARK = '<script>window.__SIDA_SPARAD=1;setTimeout(function(){if(!window.__SIDA_LEVANDE){var r=function(){location.reload()};try{caches.delete("' + PAGES + '").then(r,r)}catch(e){r()}}},10000)</script>';
+// en ny version) rensas sparade sidor, så att nästa öppning hämtas från nätet. Ingen omladdning (den gav svart skärm på mobilen).
+const MARK = '<script>window.__SIDA_SPARAD=1;setTimeout(function(){if(!window.__SIDA_LEVANDE){try{caches.delete("' + PAGES + '")}catch(e){}}},10000)</script>';
 
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil((async () => {

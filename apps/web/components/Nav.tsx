@@ -51,8 +51,8 @@ export function Nav({ alarms = [], calendar = false }: { alarms?: string[]; cale
       aria-label="Huvudmeny"
       className={`fixed inset-x-0 bottom-0 z-20 flex gap-1 border-t border-line bg-ground p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] md:sticky md:top-0 md:h-dvh md:w-16 md:shrink-0 md:flex-col md:gap-1 md:overflow-y-auto md:border-t-0 md:border-r md:bg-transparent md:px-2 md:py-4`}
     >
-      {/* Mobil: versionsnumret smått under menyraden, till höger (ovanför hemindikatorn). */}
-      <span aria-hidden="true" className="pointer-events-none absolute right-3 text-[0.5625rem] leading-none font-semibold tracking-wide text-mute md:hidden"
+      {/* Mobil: versionsnumret smått under menyraden, centrerat (i hörnet klipptes det av iPhonens rundade skärm). */}
+      <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 text-center text-[0.5625rem] leading-none font-semibold tracking-wide text-mute md:hidden"
         style={{ bottom: 'max(1px, calc(env(safe-area-inset-bottom) - 13px))' }}>{APP_VERSION}</span>
       {/* Versionsnummer, diskret ovanför huset i sidomenyn. */}
       <span title={`Version ${APP_VERSION.replace(/^V/, '')}`} className="hidden pt-1 pb-0.5 text-center text-[0.625rem] leading-tight font-semibold tracking-wide text-mute md:block">
