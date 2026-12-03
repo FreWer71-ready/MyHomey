@@ -260,6 +260,15 @@ const FLAT = {
       <rect x={10.2} y={20.2} width={3.6} height={1.6} rx={0.8} fill={C.dark} />
     </>
   ),
+  /** Släckt lampa: grå glödlampa utan sken, med snedstreck. */
+  bulbOff: (
+    <>
+      <path d="M12 3a6 6 0 0 0-3.6 10.8c.6.5 1 1.2 1 2V17h5.2v-1.2c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z" fill={C.grey} opacity={0.55} />
+      <rect x={9.4} y={17.6} width={5.2} height={2} rx={0.8} fill={C.grey} />
+      <rect x={10.2} y={20.2} width={3.6} height={1.6} rx={0.8} fill={C.dark} />
+      <path d="M4 3.5 20 19.5" stroke="#F85149" strokeWidth={2.2} strokeLinecap="round" />
+    </>
+  ),
   money: (
     <>
       <circle cx={12} cy={12} r={9.5} fill={C.sun} />
