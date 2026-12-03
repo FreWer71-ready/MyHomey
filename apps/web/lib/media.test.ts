@@ -16,7 +16,9 @@ test('spelas nu: bara det som spelar, pausat och tomt döljs', () => {
   assert.deepEqual(nowPlaying(devices, caps), [
     { id: 'tv', device: 'Google TV', kind: 'tv', playing: true, title: 'Låt', subtitle: 'Artist' },
   ]);
-  assert.equal(nowPlaying(devices, [c('tv', 'speaker_playing', true), c('tv', 'speaker_track', 'A'), c('tv', 'speaker_artist', 'A')])[0].subtitle, null);
+  assert.equal(nowPlaying(devices, [c('tv', 'speaker_playing', true), c('tv', 'speaker_track', 'A'), c('tv', 'speaker_artist', 'A'), c('tv', 'speaker_album', 'B')])[0].subtitle, 'B');
+  // Bara appens namn ("Spotify"/"Spotify"): kvarliggande Cast-session när man tittar på annat i Google TV, visas inte.
+  assert.deepEqual(nowPlaying(devices, [c('tv', 'speaker_playing', true), c('tv', 'speaker_track', 'Spotify'), c('tv', 'speaker_artist', 'Spotify'), c('tv', 'speaker_album', '')]), []);
 });
 
 test('spelas nu: inaktiv status och gamla värden döljs', () => {
