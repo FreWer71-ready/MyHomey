@@ -400,3 +400,6 @@ html[data-pendling-val] .dolj-vid-val { display: none; }
 .leg-walk { animation: leg-walk 0.9s ease-in-out infinite; }
 .leg-slow { animation-duration: 3.2s; }
 @media (prefers-reduced-motion: reduce) { .leg-move, .leg-walk { animation: none; } }
+
+/* Hem: kortet i fokus efter läget (resa, jobbet, hemma; lib/home-focus.ts). Ram innanför kanten (klipps inte av kolumnerna). */
+.i-fokus { outline: 2px solid rgb(232 179 71 / 0.7); outline-offset: -2px; border-radius: 16px; }
