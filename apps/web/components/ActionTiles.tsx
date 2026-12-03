@@ -15,17 +15,10 @@ export type Action = {
 
 /** Släck-scen ("Släck alla lampor", "Lampor av", "Lights off"). */
 const isOff = (n: string) => /släck/i.test(n) || (/lamp|ljus|light/i.test(n) && /\b(av|off)\b/i.test(n));
-
-/**
- * Ett ord som etikett på mobilens ikonknappar ("Släck alla lampor" → "Släck"); fullt namn i aria-label/title.
- * Släck-scener heter alltid "Släck" (annars blev "Lampor av" bara "Lampor", som läses som "tänd").
- */
-/** Automatisk belysning ("Lampor auto"): annars blev kortnamnet "Lampor" med tänd lampa, som såg ut som "tänd". */
+/** Automatisk belysning ("Lampor auto"): egen ikon, annars såg den ut som "tänd". */
 const isLightAuto = (n: string) => /lamp|ljus|light/i.test(n) && /\bauto/i.test(n);
 
-export const shortLabel = (name: string) => (isOff(name) ? 'Släck' : isLightAuto(name) ? 'Auto' : name.trim().split(/[\s/·-]+/)[0] || name.trim());
-
-/** Mobil (under 600 px): Snabbval som fyrkantiga ikonknappar 60×60 med ett ord under, i en rad som sveps med snäpp. */
+/** Mobil (under 600 px): Snabbval som fyrkantiga ikonknappar 60×60 utan text (namn i aria-label/title), i en rad som sveps med snäpp. */
 const SQ = 'max-[599px]:!size-[60px] max-[599px]:!min-h-0 max-[599px]:flex-col max-[599px]:!gap-1 max-[599px]:!px-1 max-[599px]:!py-1.5';
 
 const KIND: Record<Action['kind'], string> = { mood: 'Mood', flow: 'Flow', hue: 'Hue-scen', room: 'Rum' };
@@ -44,6 +37,7 @@ export function iconFor(name: string): IconName {
   if (isOff(n)) return 'bulbOff';
   if (isLightAuto(n)) return 'bulbAuto';
   if (/lampor/.test(n)) return 'bulb';
+  if (/dröm|dream/.test(n)) return 'dream';
   if (/natt|sov|godnatt/.test(n)) return 'moon';
   if (/mys/.test(n)) return 'sofa';
   if (/morgon|dag|ljust|vakna/.test(n)) return 'sun';
@@ -111,12 +105,11 @@ export function ActionTiles({ items, layout = 'list', cols = 1 }: { items: Actio
                     <span className="flex -space-x-1.5">
                       {a.colors.slice(0, 3).map((c, i) => <span key={i} className="size-3.5 rounded-full ring-2 ring-[#131A22]" style={{ background: c }} />)}
                     </span>
-                  ) : <Icon name={a.toggle ? (on(a) ? 'toggle' : 'toggleOff') : iconFor(a.name)} size={layout === 'compact' ? 20 : 24} className={layout === 'bar' ? 'max-[599px]:size-[26px]' : undefined} />}
+                  ) : <Icon name={a.toggle ? (on(a) ? 'toggle' : 'toggleOff') : iconFor(a.name)} size={layout === 'compact' ? 20 : 24} className={layout === 'bar' ? 'max-[599px]:size-[32px]' : undefined} />}
                 </span>
                 <span className={`flex min-w-0 grow flex-col leading-tight ${layout === 'tiles' ? 'w-full grow-0 items-center' : layout === 'bar' ? 'max-[599px]:grow-0 max-[599px]:items-center' : ''}`}>
                   {layout === 'bar' ? <>
                     <span aria-hidden="true" className="text-[1rem] font-semibold line-clamp-1 max-[599px]:hidden">{a.name}</span>
-                    <span aria-hidden="true" className="hidden max-w-[52px] truncate text-center text-[11px] font-semibold max-[599px]:block">{shortLabel(a.name)}</span>
                   </> : <span className={`font-semibold ${layout === 'grid' ? 'text-[1.0625rem] line-clamp-1 sm:line-clamp-2' : layout === 'compact' ? 'text-[0.9375rem] break-words hyphens-auto' : layout === 'tiles' ? 'text-[0.8125rem] leading-tight break-words hyphens-auto line-clamp-2' : 'text-[1.0625rem] truncate'}`}>{a.name}</span>}
                   <span className={`truncate text-[0.9375rem] text-dim ${layout === 'compact' || layout === 'tiles' || layout === 'bar' ? 'hidden' : ''}`}>
                     {KIND[a.kind]}{a.dynamic ? ' · dynamisk' : ''}{a.active ? ' · på' : ''}

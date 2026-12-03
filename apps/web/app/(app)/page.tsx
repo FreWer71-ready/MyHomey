@@ -555,9 +555,8 @@ export default async function HomePage() {
       <h2 className="hidden items-center gap-2.5 px-1 text-[1.125rem] font-semibold text-dim md:flex md:shrink-0"><Icon name="star" size={22} />Snabbval</h2>
       <div className="min-w-0 grow"><ActionTiles items={quickShown} layout="bar" /></div>
       <Link href="/favoriter" aria-label="Alla kontroller" title="Alla kontroller" className="btn min-h-12 shrink-0 text-[1rem] lg:min-h-14 max-[599px]:!size-[60px] max-[599px]:!min-h-0 max-[599px]:flex-col max-[599px]:!gap-1 max-[599px]:!p-1">
-        {/* Mobil: ikonknapp med rutnät och "Alla" under; större skärm: text. Står alltid sist. */}
+        {/* Mobil: ikonknapp med rutnät (bara ikon); större skärm: text. Står alltid sist. */}
         <Icon name="grid" size={26} className="hidden max-[599px]:block" />
-        <span aria-hidden="true" className="hidden text-[11px] font-semibold max-[599px]:block">Alla</span>
         <span aria-hidden="true" className="max-lg:hidden">Alla kontroller</span><span aria-hidden="true" className="lg:hidden max-[599px]:hidden">Alla</span><span aria-hidden="true" className="max-[599px]:hidden">›</span>
       </Link>
     </section>

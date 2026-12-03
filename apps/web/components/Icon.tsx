@@ -260,6 +260,14 @@ const FLAT = {
       <rect x={10.2} y={20.2} width={3.6} height={1.6} rx={0.8} fill={C.dark} />
     </>
   ),
+  /** Dröm (t.ex. "Ulrikas dröm"): moln med gnistrande stjärnor. */
+  dream: (
+    <>
+      <path d="M7 19.5a4 4 0 0 1-.6-7.96A5.5 5.5 0 0 1 17 11.5a3.5 3.5 0 0 1 .5 8H7z" fill="#C9D8EA" />
+      <path d="M17.5 2.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z" fill={C.sun} />
+      <path d="M5.5 4l.55 1.35L7.4 5.9l-1.35.55L5.5 7.8l-.55-1.35L3.6 5.9l1.35-.55z" fill={C.sun} />
+    </>
+  ),
   /** Automatisk belysning: glödlampa med ett A i en bricka. */
   bulbAuto: (
     <>
