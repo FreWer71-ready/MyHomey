@@ -13,8 +13,14 @@ export type Action = {
   toggle?: boolean;
 };
 
-/** Ett ord som etikett på mobilens ikonknappar ("Släck alla lampor" → "Släck"); fullt namn i aria-label/title. */
-export const shortLabel = (name: string) => name.trim().split(/[\s/·-]+/)[0] || name.trim();
+/** Släck-scen ("Släck alla lampor", "Lampor av", "Lights off"). */
+const isOff = (n: string) => /släck/i.test(n) || (/lamp|ljus|light/i.test(n) && /\b(av|off)\b/i.test(n));
+
+/**
+ * Ett ord som etikett på mobilens ikonknappar ("Släck alla lampor" → "Släck"); fullt namn i aria-label/title.
+ * Släck-scener heter alltid "Släck" (annars blev "Lampor av" bara "Lampor", som läses som "tänd").
+ */
+export const shortLabel = (name: string) => (isOff(name) ? 'Släck' : name.trim().split(/[\s/·-]+/)[0] || name.trim());
 
 /** Mobil (under 600 px): Snabbval som fyrkantiga ikonknappar 60×60 med ett ord under, i en rad som sveps med snäpp. */
 const SQ = 'max-[599px]:!size-[60px] max-[599px]:!min-h-0 max-[599px]:flex-col max-[599px]:!gap-1 max-[599px]:!px-1 max-[599px]:!py-1.5';
@@ -32,7 +38,8 @@ export function iconFor(name: string): IconName {
   if (/städ/.test(n)) return 'robot';
   if (/chill/.test(n)) return 'evening';
   if (/\bkväll\b/.test(n)) return 'tvsofa';
-  if (/släck|lampor/.test(n)) return 'bulb';
+  if (isOff(n)) return 'bulbOff';
+  if (/lampor/.test(n)) return 'bulb';
   if (/natt|sov|godnatt/.test(n)) return 'moon';
   if (/mys/.test(n)) return 'sofa';
   if (/morgon|dag|ljust|vakna/.test(n)) return 'sun';
