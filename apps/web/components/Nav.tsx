@@ -93,7 +93,8 @@ export function Nav({ alarms = [], calendar = false }: { alarms?: string[]; cale
           </span>
         ),
       )}
-      <div className="flex flex-1 md:mt-auto md:flex-none md:flex-col md:gap-1">
+      {/* Bara på dator (sidomenyn); på mobilen tog den annars plats till höger så att bottenraden inte var centrerad. */}
+      <div className="hidden md:mt-auto md:flex md:flex-col md:gap-1">
         <span className="hidden md:block">
           <LegendButton />
         </span>

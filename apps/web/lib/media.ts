@@ -21,7 +21,11 @@ export function nowPlaying(devices: MediaDevice[], caps: MediaCap[], now = Date.
     const changed = [play?.last_updated, caps.find((c) => c.device_id === d.id && c.capability_id === 'speaker_track')?.last_updated]
       .filter((x): x is string => !!x).sort().at(-1);
     const stuck = !!changed && now - Date.parse(changed) > STUCK_HOURS * 3600_000;
-    if (!playing || !track || IDLE.test(track) || stuck) return [];
+    // Bara appens namn som titel (t.ex. "Spotify"/"Spotify"): Google TV rapporterar då en kvarliggande Cast-session medan man
+    // tittar på något annat (Telia, TV4 och andra Android-appar syns inte via Chromecast). Ingen riktig titel: visa inget.
+    const artist = text(d.id, 'speaker_artist');
+    const appOnly = !!artist && artist.toLowerCase() === track?.toLowerCase() && !text(d.id, 'speaker_album');
+    if (!playing || !track || IDLE.test(track) || stuck || appOnly) return [];
     const extra = [text(d.id, 'speaker_artist'), text(d.id, 'speaker_album')].filter((x): x is string => !!x && x !== track);
     const kind = /\btv\b/i.test(d.name) ? ('tv' as const) : ('music' as const);
     return [{ id: d.id, device: d.name.trim(), kind, playing, title: track, subtitle: extra.length ? [...new Set(extra)].join(' · ') : null }];
