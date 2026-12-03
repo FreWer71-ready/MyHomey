@@ -6,6 +6,7 @@ import { CalendarWidget } from '@/components/CalendarWidget';
 import { ActionTiles, type Action } from '@/components/ActionTiles';
 import { buildQuickList } from '@/lib/quick';
 import { loadPick } from '@/lib/pick-source';
+import { homeFocus, LEAVE_SOON_MIN, type HomeFocus } from '@/lib/home-focus';
 import { loadSettings } from '@/lib/settings-source';
 import { pickQuick, showPerson } from '@/lib/settings';
 import { fmtLux, luxLabel } from '@/lib/lux';
@@ -446,6 +447,17 @@ export default async function HomePage() {
   // På jobbet före 12: avgångarna dit behövs inte, pendlingen tar liten plats tills hemresan visas.
   const work = transitGoal()?.at;
   const atWork = dir === 'out' && !ridden && !!here && !!work && km(here.at, work) < 0.4;
+  // Kortet i fokus efter läget (lib/home-focus.ts): resa → jobbet (kalendern) → hemma (Hemmet). Mobil: kortet flyttas direkt
+  // under klockan och varningarna (order-2); dator: samma plats, med fokusram (.i-fokus).
+  const focusLive = !!focus && now >= focus.dep - LEAVE_SOON_MIN * 60_000 && now <= focus.arr;
+  const fmode = homeFocus({
+    travelling: !!ridden || focusLive || (!!transitPos?.known && transitPos.done > 0) || origin(locate.members).driving,
+    leaveInMin: focus ? (now < focus.dep ? Math.round((focus.dep - now) / 60_000) : null) : nextTransit ? leaveIn : null,
+    atWork: !!homePos && ((!!work && km(homePos.at, work) < 0.4) || !!homeGoal?.atGoal),
+    atHome: !!homePos && km(homePos.at, PLACE) <= 0.4,
+  });
+  /** Ordningsklass för ett kort: fokus (order-2 + ram) eller den vanliga ordningen. */
+  const ord = (k: Exclude<HomeFocus, null>, base: string) => (fmode === k ? 'order-2 i-fokus' : base);
   const when = (ms: number) => (dayOf(ms) === dayOf(now) ? hhmm(ms) : `imorgon ${hhmm(ms)}`);
   const tripLine = tripEta && (() => {
     const { eta, trip: t } = tripEta;
@@ -731,8 +743,8 @@ export default async function HomePage() {
         {/* NU (vänster): kompakt Ute med det som påverkar hemmet, och Snabbval under. */}
         <div className="contents lg:col-span-4 lg:col-start-1 lg:row-start-3 lg:flex lg:min-h-0 lg:flex-col lg:gap-5 cols2:lg:col-span-1 cols2:lg:col-start-1 cols2:lg:row-start-3">
           {/* Kalenderfokus (HOME_FOCUS=calendar): kalendrarna direkt under klockan, på alla skärmstorlekar. På stor skärm har de minsta höjd för dagens poster (annars pressas de ihop av övriga kort och bara dagraden syns). */}
-          {hasCal && <div className={`${calFocus ? 'order-1' : 'order-5'} flex min-h-0 lg:order-none lg:min-h-[16rem]`}><CalendarWidget collapsible={calFocus ? false : undefined} /></div>}
-          {hasMirror && <div className={`${calFocus ? 'order-1' : 'order-5'} flex min-h-0 lg:order-none lg:min-h-[12rem]`}><CalendarWidget src="/api/calendar/mirror" title={mirrorTitle()} id="kalender-spegel" collapsible={calFocus ? false : undefined} compact /></div>}
+          {hasCal && <div className={`${fmode === 'jobb' ? 'order-2 i-fokus rounded-[16px]' : fmode ? 'order-5' : calFocus ? 'order-1' : 'order-5'} flex min-h-0 lg:order-none lg:min-h-[16rem]`}><CalendarWidget collapsible={calFocus ? false : undefined} /></div>}
+          {hasMirror && <div className={`${!fmode && calFocus ? 'order-1' : 'order-5'} flex min-h-0 lg:order-none lg:min-h-[12rem]`}><CalendarWidget src="/api/calendar/mirror" title={mirrorTitle()} id="kalender-spegel" collapsible={calFocus ? false : undefined} compact /></div>}
         </div>
 
         {/* HÄRNÄST: pendling och kalender. */}
@@ -785,7 +797,7 @@ export default async function HomePage() {
             </Card>
           )}
           {focus && (
-            <Card tint="sten" className="order-3 lg:order-none lg:shrink-0">
+            <Card tint="sten" className={`${ord('resa', 'order-3')} lg:order-none lg:shrink-0`}>
               <FocusTripCard focus={focus} trains={commute ? [...commute.out, ...commute.home, ...commute.all] : []} pos={focusPos} track={focusTrack} earlier={focus ? earlierLabel(focus.legs, focusTrack, commute, here?.ts ?? now) : null} />
             </Card>
           )}
@@ -798,7 +810,7 @@ export default async function HomePage() {
           {!focus && commute?.trains && !weekend && !atWork && (
             <Card tint="sten" title={ridden ? <>{arrived || sure ? (riddenToWork ? 'På väg till jobbet' : 'På väg hem') : guessed ? 'På tåget (troligen)' : 'På tåget'}<span className="ml-auto flex items-center gap-1.5 rounded-full bg-white/[0.08] px-3 py-1 text-[1.0625rem] font-bold text-fg">{arrived && tripEnd ? `framme ${hhmm(tripEnd)}` : `${ridden.product ?? 'Tåg'} ${ridden.ident}`}</span></> : <>Pendling<span className="ml-auto flex items-center gap-1.5 rounded-full bg-white/[0.08] px-3 py-1 text-[1.0625rem] font-bold text-fg"><span className="hidden sm:inline">{listDir === 'out' ? 'Eskilstuna ' : 'Stockholm '}</span>{listDir === 'out' ? '→ Stockholm' : '→ Eskilstuna'}</span></>} icon="train" href="/pendling" primary
               label={ridden && arrived && tripEnd ? `På väg ${riddenToWork ? 'till jobbet' : 'hem'}, ${riddenToWork ? 'framme' : 'hemma'} ${hhmm(tripEnd)}. Visa trafikläget.` : ridden ? `Du är på ${ridden.product ?? 'tåg'} ${ridden.ident}${ridden.canceled ? ', inställt' : ridden.delay ? `, ${plural(ridden.delay, 'minut', 'minuter')} sent` : ', i tid'}${riddenArr ? `, framme ${ridden.dest} cirka ${hhmm(riddenArr)}` : ''}${onward.length ? `, framme ${riddenToWork ? 'på jobbet' : 'hemma'} ${hhmm(onward.at(-1)!.arr)}` : ''}. Visa trafikläget.` : `Pendling ${listDir === 'out' ? 'mot Stockholm' : 'mot Eskilstuna'}${trains[0] ? `: nästa tåg ${hhmm(trains[0].est ?? trains[0].dep)}${trains[0].canceled ? ', inställt' : trains[0].delay ? `, ${plural(trains[0].delay, 'minut', 'minuter')} sent` : ''}` : ''}${nextTransit ? `. ${transitHome ? 'Hem' : tg?.label}: ${leaveIn < -1 ? `sen ${plural(-leaveIn, 'minut', 'minuter')}, ta cykel eller taxi` : `gå om ${plural(Math.max(0, leaveIn), 'minut', 'minuter')}`}, ${transitHome ? 'hemma' : 'framme'} ${hhmm(nextTransit.arr)}` : ''}. Visa alla avgångar.`}
-              className={`order-3 lg:order-none lg:shrink-0 ${nextTransit || ridden ? '' : COMMUTE_H}`}>
+              className={`${ord('resa', 'order-3')} lg:order-none lg:shrink-0 ${nextTransit || ridden ? '' : COMMUTE_H}`}>
               {!ridden && trains.length === 0 && <p className="text-[1.125rem] text-dim">{sunday ? 'Måndagens tåg från 06:00 visas här' : 'Inga tåg de närmaste timmarna'}</p>}
               {/* Fyra avgångar i 2×2. Går ett tåg inom 45 min lyfts det fram stort med nedräkning, följande två på en rad. */}
               {!ridden && justLeft && (
@@ -882,7 +894,7 @@ export default async function HomePage() {
           {commute && !commute.trains && !(homeGoal?.atGoal && dir === 'out') && (
             <Card tint="ljung"
               title={homeGoal ? `${homeGoal.driving ? 'Du kör · ' : ''}${homeGoal.home ? (homeGoal.driving ? 'hem' : 'Hem') : `${homeGoal.driving ? 'till' : 'Till'} ${homeGoal.label.toLowerCase()}`}` : 'Väg 56/E18 · Eskilstuna–Västerås'}
-              icon="road" href="/pendling" className="order-3 lg:order-none lg:shrink-0"
+              icon="road" href="/pendling" className={`${ord('resa', 'order-3')} lg:order-none lg:shrink-0`}
               label={homeGoal
                 ? `${homeGoal.home ? 'Hem' : `Till ${homeGoal.label.toLowerCase()}`}: ${homeGoal.home ? 'hemma' : 'framme'} klockan ${hhmm(homeGoal.eta.arrive)} ${homeGoal.driving ? 'med nuvarande trafik' : 'om du åker nu'}, ${plural(homeGoal.eta.minutes, 'minut', 'minuter')}${homeGoal.eta.trafficMin > 0 ? `, varav ${plural(homeGoal.eta.trafficMin, 'minut', 'minuter')} trafik` : ''}. ${roads.length ? `${plural(roads.length, 'störning', 'störningar')} längs vägen.` : 'Fritt längs vägen.'} Visa trafikläget.`
                 : `Väg 56 och E18: ${roads.length ? plural(roads.length, 'störning', 'störningar') : 'fritt'}. Visa trafikläget.`}
@@ -958,7 +970,7 @@ export default async function HomePage() {
 
         {/* HEMMET (höger): platta rader i ett kort. Avvikelser lyfts överst och får egen yta; det normala är dämpat. */}
         <div className="contents lg:col-span-4 lg:col-start-9 lg:row-start-3 lg:flex lg:min-h-0 lg:flex-col lg:gap-5 2xl:col-span-3 2xl:col-start-10 cols2:2xl:col-span-1 cols2:lg:col-span-1 cols2:lg:col-start-1 cols2:lg:row-start-4">
-          <Card tint="linne" className="order-6 lg:order-none lg:max-h-full lg:self-stretch lg:py-3 cols2:lg:max-h-none" title="Hemmet" icon="home">
+          <Card tint="linne" className={`${ord('hemma', 'order-6')} lg:order-none lg:max-h-full lg:self-stretch lg:py-3 cols2:lg:max-h-none`} title="Hemmet" icon="home">
             <div className="scroll-x flex min-h-0 flex-col overflow-y-auto" style={{ '--row-h': rows.length > 6 ? '3.25rem' : '3.5rem' } as React.CSSProperties}>
               {rows.map((r) => r.node)}
             </div>
