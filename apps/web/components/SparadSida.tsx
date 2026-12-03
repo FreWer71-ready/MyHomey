@@ -5,12 +5,13 @@ import { BASE_PATH } from '@/lib/paths';
 
 type Flags = Window & { __SIDA_SPARAD?: number; __SIDA_LEVANDE?: number };
 const send = (maxAgeS: number) => navigator.serviceWorker?.controller?.postMessage({ type: 'spara', url: location.pathname + location.search, maxAgeS });
-const clearAndReload = () => { const r = () => location.reload(); try { caches.delete('sidor-v1').then(r, r); } catch { r(); } };
+/** Rensar sparade sidor (nästa öppning hämtas från nätet). Ingen omladdning: den gav svart skärm på mobilen. */
+const clearSaved = () => { try { void caches.delete('sidor-v1'); } catch { /* inget att rensa */ } };
 
 /**
  * Sparad sida (service worker `public/sw.js`): sidan som senast laddades visas direkt, och här hämtas uppdaterad info på plats
  * (`router.refresh()`) medan "Laddar" markeras på det som uppdateras (`data-laddar` på <html>, se globals.css). Efteråt sparas den
- * nya versionen. Slingskydd: hämtas sidan om igen inom 15 s (ny version på servern) rensas de sparade sidorna och sidan laddas om.
+ * nya versionen. Slingskydd: hämtas sidan om igen inom 15 s (ny version på servern) rensas de sparade sidorna (ingen omladdning).
  * Bara i produktion.
  */
 export function SparadSida() {
@@ -26,7 +27,7 @@ export function SparadSida() {
     navigator.serviceWorker.register(`${BASE_PATH}/sw.js`, { scope: `${BASE_PATH}/` }).catch(() => {});
     if (!w.__SIDA_SPARAD) return;
     try {
-      if (Date.now() - Number(sessionStorage.getItem('sida-ref') ?? 0) < 15_000) return clearAndReload();
+      if (Date.now() - Number(sessionStorage.getItem('sida-ref') ?? 0) < 15_000) return clearSaved();
       sessionStorage.setItem('sida-ref', String(Date.now()));
     } catch { /* utan sessionStorage: ingen slingskydd, men uppdateringen körs ändå */ }
     start(() => router.refresh());
