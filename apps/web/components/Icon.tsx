@@ -260,6 +260,16 @@ const FLAT = {
       <rect x={10.2} y={20.2} width={3.6} height={1.6} rx={0.8} fill={C.dark} />
     </>
   ),
+  /** Automatisk belysning: glödlampa med ett A i en bricka. */
+  bulbAuto: (
+    <>
+      <path d="M11 3a6 6 0 0 0-3.6 10.8c.6.5 1 1.2 1 2V17h5.2v-1.2c0-.8.4-1.5 1-2A6 6 0 0 0 11 3z" fill={C.sun} />
+      <rect x={8.4} y={17.6} width={5.2} height={2} rx={0.8} fill={C.grey} />
+      <rect x={9.2} y={20.2} width={3.6} height={1.6} rx={0.8} fill={C.dark} />
+      <circle cx={18} cy={17} r={5} fill="#2F81F7" />
+      <path d="M15.9 19.4 18 14.4l2.1 5M16.6 17.9h2.8" fill="none" stroke="#FFFFFF" strokeWidth={1.4} strokeLinecap="round" strokeLinejoin="round" />
+    </>
+  ),
   /** Släckt lampa: grå glödlampa utan sken, med snedstreck. */
   bulbOff: (
     <>
