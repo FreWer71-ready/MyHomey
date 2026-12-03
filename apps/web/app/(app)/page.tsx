@@ -349,16 +349,19 @@ export default async function HomePage() {
   const focusPos = focus ? progress(focus.legs, here, null, now) : undefined;
   const focusTrack = focus && !focusPos?.waiting ? onPlan(focus.legs, here, now) : null;
   let replanned = false;
+  // Vald avgång (hushållets, Bekräfta/Välj): resplanen och Nästa händelse gäller det tåget, inte bara nästa.
+  const commutePick = await pickP;
   if (tg && o2) {
     const atGoal = !!o2.pos && km(o2.pos, tg.at) <= 1;
     const elsewhere = o2.away && !atGoal;
     // Hemifrån/från jobbet: resan runt nästa tåg (visas tills tåget gått, även om man är sen). Annars snabbaste härifrån.
-    const next = trains.find((t) => !t.canceled && (t.est ?? t.dep) > now);
+    const picked = commutePick ? trains.find((t) => t.ident === commutePick.ident && t.dep === commutePick.dep && !t.canceled && (t.est ?? t.dep) > now) : undefined;
+    const next = picked ?? trains.find((t) => !t.canceled && (t.est ?? t.dep) > now);
     const viaPref = !!process.env.TRANSIT_VIA && !!process.env.TRANSIT_TRANSFER;
     if (viaPref && next && !elsewhere && (transitHome ? atGoal || !o2.pos : !atGoal)) {
       let j = await journeyFor(next, !transitHome, PLACE);
       // Gångtiden till tåget har passerat men positionen är kvar vid startpunkten: räkna om till nästa tåg man hinner.
-      if (j && here && j.leave < now - 60_000 && km(here.at, transitHome ? tg.at : PLACE) <= 0.4) {
+      if (j && !picked && here && j.leave < now - 60_000 && km(here.at, transitHome ? tg.at : PLACE) <= 0.4) {
         const nextAt = next.est ?? next.dep;
         for (const t of trains.filter((x) => !x.canceled && (x.est ?? x.dep) > nextAt).slice(0, 2)) {
           const alt = await journeyFor(t, !transitHome, PLACE);
@@ -423,7 +426,6 @@ export default async function HomePage() {
   const sure = !!ridden && (!!confirmed || (!!onTrain && !guessed));
   // Resplanen för nästa tåg (gå om …, benen med nästa sträcka markerad) visas en gång, i fokuserutan för det tåget (HomeTrains).
   // Positionen jämförd med planen: i tid, före (tidigare tåg?) eller efter.
-  const commutePick = await pickP;
   const planTrack = nextTransit && !transitPos?.waiting ? onPlan(nextTransit.legs, here, now) : null;
   const tripPlan = !ridden && nextTransit && tg && commute ? {
     ident: nextTransit.legs.find((l) => l.kind === 'train' && l.num)?.num ?? '',
