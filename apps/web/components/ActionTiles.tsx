@@ -18,8 +18,8 @@ const isOff = (n: string) => /släck/i.test(n) || (/lamp|ljus|light/i.test(n) &&
 /** Automatisk belysning ("Lampor auto"): egen ikon, annars såg den ut som "tänd". */
 const isLightAuto = (n: string) => /lamp|ljus|light/i.test(n) && /\bauto/i.test(n);
 
-/** Mobil (under 600 px): Snabbval som fyrkantiga ikonknappar 60×60 utan text (namn i aria-label/title), i en rad som sveps med snäpp. */
-const SQ = 'max-[599px]:!size-[60px] max-[599px]:!min-h-0 max-[599px]:flex-col max-[599px]:!gap-1 max-[599px]:!px-1 max-[599px]:!py-1.5';
+/** Snabbval (alla skärmar, V1.27.4): fyrkantiga ikonknappar 60×60 utan text (namn i aria-label/title), i en rad som sveps med snäpp. */
+const SQ = '!size-[60px] !min-h-0 flex-col !gap-1 !px-1 !py-1.5';
 
 const KIND: Record<Action['kind'], string> = { mood: 'Mood', flow: 'Flow', hue: 'Hue-scen', room: 'Rum' };
 
@@ -80,11 +80,11 @@ export function ActionTiles({ items, layout = 'list', cols = 1 }: { items: Actio
 
   return (
     <div className="flex flex-col gap-2">
-      <ul className={layout === 'grid' ? 'grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4' : layout === 'compact' ? 'grid grid-cols-2 gap-2' : layout === 'tiles' ? 'grid grid-cols-4 gap-2' : layout === 'bar' ? 'scroll-x flex gap-2 max-lg:overflow-x-auto lg:flex-wrap max-[599px]:snap-x max-[599px]:snap-mandatory' : cols === 2 ? 'grid grid-cols-1 gap-x-8 md:grid-cols-2' : 'flex flex-col'}>
+      <ul className={layout === 'grid' ? 'grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4' : layout === 'compact' ? 'grid grid-cols-2 gap-2' : layout === 'tiles' ? 'grid grid-cols-4 gap-2' : layout === 'bar' ? 'scroll-x flex gap-2 max-lg:overflow-x-auto lg:flex-wrap snap-x snap-mandatory' : cols === 2 ? 'grid grid-cols-1 gap-x-8 md:grid-cols-2' : 'flex flex-col'}>
         {items.map((a) => {
           const st = state?.id === a.id ? state.status : null;
           return (
-            <li key={`${a.kind}-${a.id}`} className={layout === 'bar' ? `min-w-0 max-lg:shrink-0 lg:flex-1 snap-start` : layout === 'list' ? `border-b border-line last:border-b-0 ${cols === 2 ? 'md:[&:nth-last-child(2):nth-child(odd)]:border-b-0' : ''}` : ''}>
+            <li key={`${a.kind}-${a.id}`} className={layout === 'bar' ? `shrink-0 snap-start` : layout === 'list' ? `border-b border-line last:border-b-0 ${cols === 2 ? 'md:[&:nth-last-child(2):nth-child(odd)]:border-b-0' : ''}` : ''}>
               <button
                 type="button" onClick={() => run(a)} disabled={state?.status === 'busy'} aria-pressed={a.toggle ? on(a) : undefined}
                 aria-label={layout === 'bar' ? a.name : undefined} title={layout === 'bar' ? a.name : undefined}
@@ -105,17 +105,16 @@ export function ActionTiles({ items, layout = 'list', cols = 1 }: { items: Actio
                     <span className="flex -space-x-1.5">
                       {a.colors.slice(0, 3).map((c, i) => <span key={i} className="size-3.5 rounded-full ring-2 ring-[#131A22]" style={{ background: c }} />)}
                     </span>
-                  ) : <Icon name={a.toggle ? (on(a) ? 'toggle' : 'toggleOff') : iconFor(a.name)} size={layout === 'compact' ? 20 : 24} className={layout === 'bar' ? 'max-[599px]:size-[32px]' : undefined} />}
+                  ) : <Icon name={a.toggle ? (on(a) ? 'toggle' : 'toggleOff') : iconFor(a.name)} size={layout === 'compact' ? 20 : 24} className={layout === 'bar' ? 'size-[32px]' : undefined} />}
                 </span>
-                <span className={`flex min-w-0 grow flex-col leading-tight ${layout === 'tiles' ? 'w-full grow-0 items-center' : layout === 'bar' ? 'max-[599px]:grow-0 max-[599px]:items-center' : ''}`}>
+                <span className={`flex min-w-0 grow flex-col leading-tight ${layout === 'tiles' ? 'w-full grow-0 items-center' : layout === 'bar' ? 'grow-0 items-center' : ''}`}>
                   {layout === 'bar' ? <>
-                    <span aria-hidden="true" className="text-[1rem] font-semibold line-clamp-1 max-[599px]:hidden">{a.name}</span>
                   </> : <span className={`font-semibold ${layout === 'grid' ? 'text-[1.0625rem] line-clamp-1 sm:line-clamp-2' : layout === 'compact' ? 'text-[0.9375rem] break-words hyphens-auto' : layout === 'tiles' ? 'text-[0.8125rem] leading-tight break-words hyphens-auto line-clamp-2' : 'text-[1.0625rem] truncate'}`}>{a.name}</span>}
                   <span className={`truncate text-[0.9375rem] text-dim ${layout === 'compact' || layout === 'tiles' || layout === 'bar' ? 'hidden' : ''}`}>
                     {KIND[a.kind]}{a.dynamic ? ' · dynamisk' : ''}{a.active ? ' · på' : ''}
                   </span>
                 </span>
-                {layout === 'bar' && a.toggle && <span aria-hidden="true" className="size-2.5 shrink-0 rounded-full max-[599px]:absolute max-[599px]:top-1.5 max-[599px]:right-1.5" style={{ background: on(a) ? '#3FB950' : 'transparent', boxShadow: on(a) ? undefined : 'inset 0 0 0 2px #77818F' }} />}
+                {layout === 'bar' && a.toggle && <span aria-hidden="true" className="size-2.5 shrink-0 rounded-full absolute top-1.5 right-1.5" style={{ background: on(a) ? '#3FB950' : 'transparent', boxShadow: on(a) ? undefined : 'inset 0 0 0 2px #77818F' }} />}
                 {st && st !== 'busy' && (
                   <span className={`text-[1.25rem] font-bold ${layout === 'grid' ? 'absolute top-2 right-3' : layout === 'tiles' ? 'absolute top-0.5 right-1.5 text-[1rem]' : 'shrink-0'}`} aria-live="polite">
                     {st === 'ok' ? <span className="text-ok">✓</span> : <span className="text-danger">!</span>}
