@@ -6,24 +6,33 @@ import { Clock } from './Clock';
 const SHIFTS = [[0, 0], [3, 0], [3, 3], [0, 3], [-2, 2], [-2, -2]];
 const TZ = 'Europe/Stockholm';
 const hourNow = () => Number(new Intl.DateTimeFormat('sv-SE', { timeZone: TZ, hour: '2-digit', hourCycle: 'h23' }).format(Date.now()));
-/** Nattläge 22–06: bara klocka, temperatur och larm, dämpat och varmare. */
+/** Nattläge 22–06: bara klocka, temperatur och larm, dämpat och varmare. Bara på större skärmar (surfplatta som alltid är på). */
 const isNight = (h: number) => h >= 22 || h < 6;
+/** Mobilen (under 768 px) får inget nattläge: telefonen släcker själv, och en svart ruta ser ut som ett fel. */
+const BIG = 768;
+/** Så länge skärmen hålls vaken efter ett tryck, skroll eller en tangent. */
+const WAKE_MS = 5 * 60_000;
 
 /** `footer`: läggs utanför den förskjutna ramen, så att `position: fixed` gäller skärmen (transform bryter fixed). */
 export function HomeShell({ temp, alarms, footer, children }: { temp: string | null; alarms: number; footer?: React.ReactNode; children: React.ReactNode }) {
   const [hour, setHour] = useState<number | null>(null);
   const [wakeUntil, setWakeUntil] = useState(0);
   const [now, setNow] = useState(0);
+  const [big, setBig] = useState(false);
 
   useEffect(() => {
-    const tick = () => { setHour(hourNow()); setNow(Date.now()); };
+    const tick = () => { setHour(hourNow()); setNow(Date.now()); setBig(window.innerWidth >= BIG); };
     tick();
     const id = setInterval(tick, 30_000);
-    return () => clearInterval(id);
+    // All aktivitet håller skärmen vaken en stund, så att nattläget inte slår till mitt i användningen.
+    const wake = () => setWakeUntil(Date.now() + WAKE_MS);
+    const opts = { passive: true } as const;
+    for (const ev of ['pointerdown', 'keydown', 'scroll'] as const) window.addEventListener(ev, wake, opts);
+    return () => { clearInterval(id); for (const ev of ['pointerdown', 'keydown', 'scroll'] as const) window.removeEventListener(ev, wake); };
   }, []);
 
   const [x, y] = SHIFTS[(hour ?? 0) % SHIFTS.length];
-  const night = hour != null && isNight(hour) && now > wakeUntil;
+  const night = big && hour != null && isNight(hour) && now > wakeUntil;
 
   return (
     <>
@@ -32,7 +41,7 @@ export function HomeShell({ temp, alarms, footer, children }: { temp: string | n
       {night && (
         <button
           type="button" aria-label="Väck skärmen"
-          onClick={() => { const t = Date.now() + 2 * 60_000; setWakeUntil(t); setNow(Date.now()); }}
+          onClick={() => { setWakeUntil(Date.now() + WAKE_MS); setNow(Date.now()); }}
           className="fixed inset-0 z-40 flex flex-col items-center justify-center gap-4 bg-[#0B0F14]"
         >
           <span className="flex flex-col items-center gap-3 opacity-30" style={{ transform: `translate(${x * 4}px, ${y * 4}px)` }}>
