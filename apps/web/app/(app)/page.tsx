@@ -6,7 +6,8 @@ import { CalendarWidget } from '@/components/CalendarWidget';
 import { ActionTiles, type Action } from '@/components/ActionTiles';
 import { buildQuickList } from '@/lib/quick';
 import { loadPick } from '@/lib/pick-source';
-import { homeFocus, LEAVE_SOON_MIN, type HomeFocus } from '@/lib/home-focus';
+import { FOCUS_MEMO_COOKIE, FOCUS_MEMO_S, focusMemoValue, holdFocus, homeFocus, LEAVE_SOON_MIN, parseFocusMemo, type HomeFocus } from '@/lib/home-focus';
+import { FocusMemo } from '@/components/FocusMemo';
 import { loadSettings } from '@/lib/settings-source';
 import { pickQuick, showPerson } from '@/lib/settings';
 import { fmtLux, luxLabel } from '@/lib/lux';
@@ -450,12 +451,17 @@ export default async function HomePage() {
   // Kortet i fokus efter läget (lib/home-focus.ts): resa → jobbet (kalendern) → hemma (Hemmet). Mobil: kortet flyttas direkt
   // under klockan och varningarna (order-2); dator: samma plats, med fokusram (.i-fokus).
   const focusLive = !!focus && now >= focus.dep - LEAVE_SOON_MIN * 60_000 && now <= focus.arr;
-  const fmode = homeFocus({
+  const rawFocus = homeFocus({
     travelling: !!ridden || focusLive || (!!transitPos?.known && transitPos.done > 0) || origin(locate.members).driving,
     leaveInMin: focus ? (now < focus.dep ? Math.round((focus.dep - now) / 60_000) : null) : nextTransit ? leaveIn : null,
     atWork: !!homePos && ((!!work && km(homePos.at, work) < 0.4) || !!homeGoal?.atGoal),
     atHome: !!homePos && km(homePos.at, PLACE) <= 0.4,
   });
+  // Bara dashboards med HOME_FOCUS_WIDE=1 (Fredrik): tröghet (lib/home-focus.ts) och resa i fokus över mitten och höger på stor skärm.
+  const wideFocus = process.env.HOME_FOCUS_WIDE === '1';
+  const memo = wideFocus ? holdFocus(rawFocus, parseFocusMemo(decodeURIComponent((await cookies()).get(FOCUS_MEMO_COOKIE)?.value ?? '')), now) : null;
+  const fmode = memo ? memo.shown : rawFocus;
+  const wide = wideFocus && fmode === 'resa';
   /** Ordningsklass för ett kort: fokus (order-2 + ram) eller den vanliga ordningen. */
   const ord = (k: Exclude<HomeFocus, null>, base: string) => (fmode === k ? 'order-2 i-fokus' : base);
   const when = (ms: number) => (dayOf(ms) === dayOf(now) ? hhmm(ms) : `imorgon ${hhmm(ms)}`);
@@ -637,120 +643,10 @@ export default async function HomePage() {
   rows.sort((x, y) => y.lvl - x.lvl);
 
   sw.mark('klar');
-  console.info(`Hem ${sw.line()}`);
-  return (
-    <HomeShell temp={outTemp != null ? fmtTemp(outTemp) : null} alarms={issues} footer={snabbval}>
-      <>
-      {/* Läge Stor (cols2): två kolumner – NU och HEMMET till vänster, HÄRNÄST till höger; sidan får scrolla. */}
-      <div className="flex flex-col gap-4 md:grid md:grid-cols-2 md:items-start lg:min-h-[calc(100dvh-2rem-5.9rem)] lg:grid-cols-12 lg:grid-rows-[auto_auto_1fr] lg:items-stretch lg:gap-5 cols2:lg:h-auto cols2:lg:grid-cols-2 cols2:lg:grid-rows-[auto_auto_auto_1fr] cols2:lg:items-start">
-        {/* NU: klocka, datum, namnsdag (accentfärg bara här). */}
-        <header className="order-1 flex flex-wrap items-end gap-x-4 gap-y-1 md:col-span-2 lg:order-none lg:col-span-4 lg:col-start-1 lg:row-start-1 lg:flex-row lg:flex-wrap lg:items-end lg:gap-x-4 lg:gap-y-2 lg:self-start cols2:lg:col-span-1 cols2:lg:row-start-1 cols2:lg:flex-row cols2:lg:items-end">
-          <h1 className="sr-only">Hemma</h1>
-          {/* Stor skärm: klockraden och Spelar nu lika höga som varningsplattorna (4,5 rem + 0,5 rem mellanrum), så de linjerar. */}
-          <Clock show="time" className={`${calFocus ? 'max-lg:!text-[4.125rem] ' : ''}text-[4.75rem] leading-[0.9] font-bold tracking-tight text-sun tabular-nums lg:flex lg:h-[4.5rem] lg:items-end lg:text-[5.5rem] lg:leading-[0.75]`} />
-          {/* Kalenderfokus på mobil: utetemperaturen uppe till höger bredvid klockan (på stor skärm i högerkolumnen). */}
-          {calFocus && outTemp != null && (
-            <Link href="/vader" aria-label={`Ute ${fmtTemp(outTemp)}. Visa väderprognosen.`}
-              className="ml-auto text-[4.125rem] leading-[0.9] font-bold tracking-tight text-white tabular-nums lg:hidden">{fmtTemp(outTemp)}</Link>
-          )}
-          <span className={`flex flex-col pb-1 leading-tight ${calFocus ? 'max-lg:w-full' : ''}`}>
-            <Clock show="date" className="text-[1.125rem] font-semibold first-letter:uppercase" />
-            {names && <span className="text-[1rem] text-dim">Namnsdag <span className="text-sun">{names}</span></span>}
-          </span>
-          {/* Spelar nu under klockan: fyller ytan och låter varningarna ligga högst upp i mitten. */}
-          <div className="min-w-0 basis-full overflow-hidden">
-            {playing.length > 0 && <NowPlayingStrip items={playing} />}
-          </div>
-        </header>
-
-        {/* HÄLSNING + NÄSTA STEG (mitten, rad 1): en enhet som i wireframen. Namn: Fredrik / Svensson (Ulrikas dashboard). */}
-        {(greetName || nextStep) && (() => {
-          const inner = (
-            <>
-              {greetName && <span className="text-[1.875rem] leading-tight font-bold">{greeting}, {greetName}</span>}
-              {nextStep && (
-                <span className="text-[1.125rem] leading-snug text-fg/90">
-                  <span className="text-dim">Nästa händelse:</span> {nextStep.title} {nextStep.dep != null ? <LeaveIn dep={nextStep.dep} serverNow={now} variant="in" /> : <span className="font-semibold">{nextStep.when}</span>}
-                </span>
-              )}
-            </>
-          );
-          const cls = 'surface order-2 flex min-w-0 flex-col gap-1 self-center px-4 py-3 lg:px-5 md:col-span-2 lg:order-none lg:col-span-4 lg:col-start-5 lg:row-start-1 2xl:col-span-5 cols2:hidden';
-          return nextStep
-            ? <Link href={nextStep.href} aria-label={`${greetName ? `${greeting}, ${greetName}. ` : ''}Nästa händelse: ${nextStep.title}${nextStep.when ? ` ${nextStep.when}` : ''}.`} data-tint="skiffer" className={cls}>{inner}</Link>
-            : <div data-tint="skiffer" className={cls}>{inner}</div>;
-        })()}
-
-        {/* VARNINGAR: en kompakt rad över hela bredden. Den viktigaste dominerar (bärnsten/röd), övriga dämpas, resten bakom "+N". */}
-        <section aria-label="Varningar" className="order-2 min-w-0 md:col-span-2 lg:order-none lg:col-span-12 lg:row-start-2 cols2:lg:col-span-2 cols2:lg:row-start-2">
-          {/* Läs upp rapport (webbläsarens röst, startar vid tryck) och Hitta mobilen (ntfy) till höger i raden; tomma utan talsyntes. */}
-          {(() => {
-            const actions = (
-              <>
-                {st.ping !== false && pingable.map((n) => <PingPhoneButton key={n} first={n} label={`📱 Ringa ${n.charAt(0).toUpperCase() + n.slice(1)}`} className="min-w-0 justify-center" />)}
-                {st.briefing !== false && <Suspense fallback={null}><Briefing className="min-w-0 justify-center" /></Suspense>}
-              </>
-            );
-            return issues > 0 ? <AlertChips alerts={alerts} actions={actions} /> : (
-              <AlertBar actions={actions}>
-                <Link href="/larm" className="row-hit flex min-h-12 min-w-0 items-center gap-2.5 rounded-xl px-3 text-[1rem] text-dim">
-                  <span aria-hidden="true" className="size-2.5 shrink-0 rounded-full" style={{ background: C.ok }} />
-                  <span className="truncate">
-                    Inga varningar{trainNote ? ` · ${trainNote}` : ''}{commute ? ` · ${roadNote}` : ''}{net?.state === 'ok' ? ' · internet uppe' : ''}
-                  </span>
-                </Link>
-              </AlertBar>
-            );
-          })()}
-        </section>
-
-        {/* NÄRVARO (höger, egen yta): vem är hemma, var de andra är. Källa (Life360/Smart Presence) visas på Hitta. */}
-        {(people.length > 0 || (calFocus && outTemp != null)) && (
-          <div className="order-2 min-w-0 md:col-span-2 lg:order-none lg:col-span-4 lg:col-start-9 lg:row-start-1 lg:self-start 2xl:col-span-3 2xl:col-start-10 cols2:lg:col-span-1 cols2:2xl:col-span-1 cols2:lg:col-start-2 cols2:lg:row-start-1 flex flex-col gap-3">
-          {/* Kalenderfokus (Ulrika): utetemperaturen stort överst till höger, i klockans storlek men vit. */}
-          {calFocus && outTemp != null && (
-            <Link href="/vader" aria-label={`Ute ${fmtTemp(outTemp)}. Visa väderprognosen.`}
-              className="hidden text-[4.75rem] leading-[0.9] font-bold tracking-tight text-white tabular-nums lg:block lg:text-right lg:text-[5.5rem] lg:leading-[0.75]">
-              {fmtTemp(outTemp)}
-            </Link>
-          )}
-          {people.length > 0 && (
-          <Link href="/hitta" aria-label="Närvaro – visa var alla är">
-            <ul aria-label="Närvaro" className="grid grid-cols-2 gap-x-4 gap-y-2">
-              {fresh.map((p) => {
-                const m = !p.present ? where(p.name) : undefined;
-                const w = m && !m.home ? [whereText(m), awayKm(m)].filter(Boolean).join(' · ') || null : null;
-                const ago = !p.present && !w && p.since ? seenAgo(p.since) : null;
-                return (
-                  <li key={p.id} className={`flex min-w-0 items-center gap-2.5 text-[1.125rem] ${w || ago ? 'col-span-2' : ''}`} title={p.present ? `${p.name} är hemma` : `${p.name} är borta`}>
-                    <Avatar name={p.name} tone={p.present ? 'home' : 'away'} />
-                    <span className={`shrink-0 ${p.present ? 'font-semibold' : ''}`}>{p.name}</span>
-                    {w && <span className="truncate text-[1rem] text-dim">{w}</span>}
-                    {ago && <span className="truncate text-[0.9375rem] text-dim italic">{ago}</span>}
-                  </li>
-                );
-              })}
-              {stale.length > 0 && (
-                <li className="col-span-2 flex min-w-0 items-center gap-2.5 text-[1rem] text-mute" title="Borta i mer än två dygn">
-                  <span className="flex shrink-0 -space-x-2">{stale.map((p) => <Avatar key={p.id} name={p.name} tone="stale" />)}</span>
-                  <span className="truncate">{stale.map((p) => p.name).join(', ')} · borta 2+ dygn</span>
-                </li>
-              )}
-            </ul>
-          </Link>
-          )}
-          </div>
-        )}
-
-        {/* NU (vänster): kompakt Ute med det som påverkar hemmet, och Snabbval under. */}
-        <div className="contents lg:col-span-4 lg:col-start-1 lg:row-start-3 lg:flex lg:min-h-0 lg:flex-col lg:gap-5 cols2:lg:col-span-1 cols2:lg:col-start-1 cols2:lg:row-start-3">
-          {/* Kalenderfokus (HOME_FOCUS=calendar): kalendrarna direkt under klockan, på alla skärmstorlekar. På stor skärm har de minsta höjd för dagens poster (annars pressas de ihop av övriga kort och bara dagraden syns). */}
-          {hasCal && <div className={`${fmode === 'jobb' ? 'order-2 i-fokus rounded-[16px]' : fmode ? 'order-5' : calFocus ? 'order-1' : 'order-5'} flex min-h-0 lg:order-none lg:min-h-[16rem]`}><CalendarWidget collapsible={calFocus ? false : undefined} /></div>}
-          {hasMirror && <div className={`${!fmode && calFocus ? 'order-1' : 'order-5'} flex min-h-0 lg:order-none lg:min-h-[12rem]`}><CalendarWidget src="/api/calendar/mirror" title={mirrorTitle()} id="kalender-spegel" collapsible={calFocus ? false : undefined} compact /></div>}
-        </div>
-
-        {/* HÄRNÄST: pendling och kalender. */}
-        <div className="contents lg:col-span-4 lg:col-start-5 lg:row-start-3 lg:flex lg:min-h-0 lg:flex-col lg:gap-5 2xl:col-span-5 cols2:lg:col-span-1 cols2:2xl:col-span-1 cols2:lg:col-start-2 cols2:lg:row-start-3 cols2:lg:row-span-2">
+  // Resekorten (Resa, Trafik, Dagens resa, Pendling, Väg): i mittenkolumnen, eller med resa i fokus (wide) i en egen rad
+  // över mitten och höger på stor skärm. På mobil är omslagen `contents`, så ordningen styrs av order-klasserna.
+  const travel = (
+    <>
           {/* Nästa resa (TomTom), om helgkortet inte redan visar den. */}
           {tripEta && !(weekend && trip) && !sure && (
             <Card tint="sten" title={`Resa · ${tripEta.trip.place}`} icon="road"
@@ -931,6 +827,129 @@ export default async function HomePage() {
               )}
             </Card>
           )}
+    </>
+  );
+  console.info(`Hem ${sw.line()}`);
+  return (
+    <HomeShell temp={outTemp != null ? fmtTemp(outTemp) : null} alarms={issues} footer={snabbval}>
+      <>
+      {memo && <FocusMemo name={FOCUS_MEMO_COOKIE} value={focusMemoValue(memo)} maxAge={FOCUS_MEMO_S} />}
+      {/* Läge Stor (cols2): två kolumner – NU och HEMMET till vänster, HÄRNÄST till höger; sidan får scrolla. */}
+      <div className={`flex flex-col gap-4 md:grid md:grid-cols-2 md:items-start lg:min-h-[calc(100dvh-2rem-5.9rem)] lg:grid-cols-12 ${wide ? 'lg:grid-rows-[auto_auto_auto_1fr]' : 'lg:grid-rows-[auto_auto_1fr]'} lg:items-stretch lg:gap-5 cols2:lg:h-auto cols2:lg:grid-cols-2 cols2:lg:grid-rows-[auto_auto_auto_1fr] cols2:lg:items-start`}>
+        {/* NU: klocka, datum, namnsdag (accentfärg bara här). */}
+        <header className="order-1 flex flex-wrap items-end gap-x-4 gap-y-1 md:col-span-2 lg:order-none lg:col-span-4 lg:col-start-1 lg:row-start-1 lg:flex-row lg:flex-wrap lg:items-end lg:gap-x-4 lg:gap-y-2 lg:self-start cols2:lg:col-span-1 cols2:lg:row-start-1 cols2:lg:flex-row cols2:lg:items-end">
+          <h1 className="sr-only">Hemma</h1>
+          {/* Stor skärm: klockraden och Spelar nu lika höga som varningsplattorna (4,5 rem + 0,5 rem mellanrum), så de linjerar. */}
+          <Clock show="time" className={`${calFocus ? 'max-lg:!text-[4.125rem] ' : ''}text-[4.75rem] leading-[0.9] font-bold tracking-tight text-sun tabular-nums lg:flex lg:h-[4.5rem] lg:items-end lg:text-[5.5rem] lg:leading-[0.75]`} />
+          {/* Kalenderfokus på mobil: utetemperaturen uppe till höger bredvid klockan (på stor skärm i högerkolumnen). */}
+          {calFocus && outTemp != null && (
+            <Link href="/vader" aria-label={`Ute ${fmtTemp(outTemp)}. Visa väderprognosen.`}
+              className="ml-auto text-[4.125rem] leading-[0.9] font-bold tracking-tight text-white tabular-nums lg:hidden">{fmtTemp(outTemp)}</Link>
+          )}
+          <span className={`flex flex-col pb-1 leading-tight ${calFocus ? 'max-lg:w-full' : ''}`}>
+            <Clock show="date" className="text-[1.125rem] font-semibold first-letter:uppercase" />
+            {names && <span className="text-[1rem] text-dim">Namnsdag <span className="text-sun">{names}</span></span>}
+          </span>
+          {/* Spelar nu under klockan: fyller ytan och låter varningarna ligga högst upp i mitten. */}
+          <div className="min-w-0 basis-full overflow-hidden">
+            {playing.length > 0 && <NowPlayingStrip items={playing} />}
+          </div>
+        </header>
+
+        {/* HÄLSNING + NÄSTA STEG (mitten, rad 1): en enhet som i wireframen. Namn: Fredrik / Svensson (Ulrikas dashboard). */}
+        {(greetName || nextStep) && (() => {
+          const inner = (
+            <>
+              {greetName && <span className="text-[1.875rem] leading-tight font-bold">{greeting}, {greetName}</span>}
+              {nextStep && (
+                <span className="text-[1.125rem] leading-snug text-fg/90">
+                  <span className="text-dim">Nästa händelse:</span> {nextStep.title} {nextStep.dep != null ? <LeaveIn dep={nextStep.dep} serverNow={now} variant="in" /> : <span className="font-semibold">{nextStep.when}</span>}
+                </span>
+              )}
+            </>
+          );
+          const cls = 'surface order-2 flex min-w-0 flex-col gap-1 self-center px-4 py-3 lg:px-5 md:col-span-2 lg:order-none lg:col-span-4 lg:col-start-5 lg:row-start-1 2xl:col-span-5 cols2:hidden';
+          return nextStep
+            ? <Link href={nextStep.href} aria-label={`${greetName ? `${greeting}, ${greetName}. ` : ''}Nästa händelse: ${nextStep.title}${nextStep.when ? ` ${nextStep.when}` : ''}.`} data-tint="skiffer" className={cls}>{inner}</Link>
+            : <div data-tint="skiffer" className={cls}>{inner}</div>;
+        })()}
+
+        {/* VARNINGAR: en kompakt rad över hela bredden. Den viktigaste dominerar (bärnsten/röd), övriga dämpas, resten bakom "+N". */}
+        <section aria-label="Varningar" className="order-2 min-w-0 md:col-span-2 lg:order-none lg:col-span-12 lg:row-start-2 cols2:lg:col-span-2 cols2:lg:row-start-2">
+          {/* Läs upp rapport (webbläsarens röst, startar vid tryck) och Hitta mobilen (ntfy) till höger i raden; tomma utan talsyntes. */}
+          {(() => {
+            const actions = (
+              <>
+                {st.ping !== false && pingable.map((n) => <PingPhoneButton key={n} first={n} label={`📱 Ringa ${n.charAt(0).toUpperCase() + n.slice(1)}`} className="min-w-0 justify-center" />)}
+                {st.briefing !== false && <Suspense fallback={null}><Briefing className="min-w-0 justify-center" /></Suspense>}
+              </>
+            );
+            return issues > 0 ? <AlertChips alerts={alerts} actions={actions} /> : (
+              <AlertBar actions={actions}>
+                <Link href="/larm" className="row-hit flex min-h-12 min-w-0 items-center gap-2.5 rounded-xl px-3 text-[1rem] text-dim">
+                  <span aria-hidden="true" className="size-2.5 shrink-0 rounded-full" style={{ background: C.ok }} />
+                  <span className="truncate">
+                    Inga varningar{trainNote ? ` · ${trainNote}` : ''}{commute ? ` · ${roadNote}` : ''}{net?.state === 'ok' ? ' · internet uppe' : ''}
+                  </span>
+                </Link>
+              </AlertBar>
+            );
+          })()}
+        </section>
+
+        {/* NÄRVARO (höger, egen yta): vem är hemma, var de andra är. Källa (Life360/Smart Presence) visas på Hitta. */}
+        {(people.length > 0 || (calFocus && outTemp != null)) && (
+          <div className="order-2 min-w-0 md:col-span-2 lg:order-none lg:col-span-4 lg:col-start-9 lg:row-start-1 lg:self-start 2xl:col-span-3 2xl:col-start-10 cols2:lg:col-span-1 cols2:2xl:col-span-1 cols2:lg:col-start-2 cols2:lg:row-start-1 flex flex-col gap-3">
+          {/* Kalenderfokus (Ulrika): utetemperaturen stort överst till höger, i klockans storlek men vit. */}
+          {calFocus && outTemp != null && (
+            <Link href="/vader" aria-label={`Ute ${fmtTemp(outTemp)}. Visa väderprognosen.`}
+              className="hidden text-[4.75rem] leading-[0.9] font-bold tracking-tight text-white tabular-nums lg:block lg:text-right lg:text-[5.5rem] lg:leading-[0.75]">
+              {fmtTemp(outTemp)}
+            </Link>
+          )}
+          {people.length > 0 && (
+          <Link href="/hitta" aria-label="Närvaro – visa var alla är">
+            <ul aria-label="Närvaro" className="grid grid-cols-2 gap-x-4 gap-y-2">
+              {fresh.map((p) => {
+                const m = !p.present ? where(p.name) : undefined;
+                const w = m && !m.home ? [whereText(m), awayKm(m)].filter(Boolean).join(' · ') || null : null;
+                const ago = !p.present && !w && p.since ? seenAgo(p.since) : null;
+                return (
+                  <li key={p.id} className={`flex min-w-0 items-center gap-2.5 text-[1.125rem] ${w || ago ? 'col-span-2' : ''}`} title={p.present ? `${p.name} är hemma` : `${p.name} är borta`}>
+                    <Avatar name={p.name} tone={p.present ? 'home' : 'away'} />
+                    <span className={`shrink-0 ${p.present ? 'font-semibold' : ''}`}>{p.name}</span>
+                    {w && <span className="truncate text-[1rem] text-dim">{w}</span>}
+                    {ago && <span className="truncate text-[0.9375rem] text-dim italic">{ago}</span>}
+                  </li>
+                );
+              })}
+              {stale.length > 0 && (
+                <li className="col-span-2 flex min-w-0 items-center gap-2.5 text-[1rem] text-mute" title="Borta i mer än två dygn">
+                  <span className="flex shrink-0 -space-x-2">{stale.map((p) => <Avatar key={p.id} name={p.name} tone="stale" />)}</span>
+                  <span className="truncate">{stale.map((p) => p.name).join(', ')} · borta 2+ dygn</span>
+                </li>
+              )}
+            </ul>
+          </Link>
+          )}
+          </div>
+        )}
+
+        {/* NU (vänster): kompakt Ute med det som påverkar hemmet, och Snabbval under. */}
+        <div className={`contents ${wide ? 'lg:row-span-2 cols2:lg:row-span-1' : ''} lg:col-span-4 lg:col-start-1 lg:row-start-3 lg:flex lg:min-h-0 lg:flex-col lg:gap-5 cols2:lg:col-span-1 cols2:lg:col-start-1 cols2:lg:row-start-3`}>
+          {/* Kalenderfokus (HOME_FOCUS=calendar): kalendrarna direkt under klockan, på alla skärmstorlekar. På stor skärm har de minsta höjd för dagens poster (annars pressas de ihop av övriga kort och bara dagraden syns). */}
+          {hasCal && <div className={`${fmode === 'jobb' ? 'order-2 i-fokus rounded-[16px]' : fmode ? 'order-5' : calFocus ? 'order-1' : 'order-5'} flex min-h-0 lg:order-none lg:min-h-[16rem]`}><CalendarWidget collapsible={calFocus ? false : undefined} /></div>}
+          {hasMirror && <div className={`${!fmode && calFocus ? 'order-1' : 'order-5'} flex min-h-0 lg:order-none lg:min-h-[12rem]`}><CalendarWidget src="/api/calendar/mirror" title={mirrorTitle()} id="kalender-spegel" collapsible={calFocus ? false : undefined} compact /></div>}
+        </div>
+
+        {/* HÄRNÄST: pendling och kalender. */}
+        {wide && (
+          <div className="contents lg:col-span-8 lg:col-start-5 lg:row-start-3 lg:flex lg:flex-col lg:gap-5 cols2:lg:col-span-1 cols2:lg:col-start-2 cols2:lg:row-start-3">
+            {travel}
+          </div>
+        )}
+        <div className={`contents lg:col-span-4 lg:col-start-5 ${wide ? 'lg:row-start-4' : 'lg:row-start-3'} lg:flex lg:min-h-0 lg:flex-col lg:gap-5 2xl:col-span-5 cols2:lg:col-span-1 cols2:2xl:col-span-1 cols2:lg:col-start-2 ${wide ? 'cols2:lg:row-start-4' : 'cols2:lg:row-start-3 cols2:lg:row-span-2'}`}>
+          {!wide && travel}
           <Card tint="hav" title={`Ute${outSource ? ` · ${outSource}` : ''}`} icon="thermo" href="/vader"
             label={`Ute ${outTemp != null ? fmtTemp(outTemp) : ''}${sky ? `, ${sky.label.toLowerCase()}` : ''}${hint ? `. ${hint.text}` : ''}. Visa väderprognosen.`} className="order-4 lg:order-none lg:shrink-0">
             <div className="flex items-center gap-3">
@@ -971,7 +990,7 @@ export default async function HomePage() {
         </div>
 
         {/* HEMMET (höger): platta rader i ett kort. Avvikelser lyfts överst och får egen yta; det normala är dämpat. */}
-        <div className="contents lg:col-span-4 lg:col-start-9 lg:row-start-3 lg:flex lg:min-h-0 lg:flex-col lg:gap-5 2xl:col-span-3 2xl:col-start-10 cols2:2xl:col-span-1 cols2:lg:col-span-1 cols2:lg:col-start-1 cols2:lg:row-start-4">
+        <div className={`contents lg:col-span-4 lg:col-start-9 ${wide ? 'lg:row-start-4' : 'lg:row-start-3'} lg:flex lg:min-h-0 lg:flex-col lg:gap-5 2xl:col-span-3 2xl:col-start-10 cols2:2xl:col-span-1 cols2:lg:col-span-1 cols2:lg:col-start-1 cols2:lg:row-start-4`}>
           <Card tint="linne" className={`${ord('hemma', 'order-6')} lg:order-none lg:max-h-full lg:self-stretch lg:py-3 cols2:lg:max-h-none`} title="Hemmet" icon="home">
             <div className="scroll-x flex min-h-0 flex-col overflow-y-auto" style={{ '--row-h': rows.length > 6 ? '3.25rem' : '3.5rem' } as React.CSSProperties}>
               {rows.map((r) => r.node)}
