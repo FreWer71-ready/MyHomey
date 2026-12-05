@@ -138,7 +138,7 @@ function Row({ icon, label, value, unit, detail, color, href, extra, state }: {
       </span>
       {extra}
       <span className="flex min-w-[5.75rem] shrink-0 flex-col items-end leading-none whitespace-nowrap">
-        <span className={`${state ? 'text-[1.75rem] font-bold' : 'text-[1.375rem] font-semibold'} tracking-tight tabular-nums`} style={tone ? { color: tone } : undefined}>{value}</span>
+        <span className="text-[1.875rem] font-bold tracking-tight tabular-nums" style={tone ? { color: tone } : undefined}>{value}</span>
         {unit && <span className="mt-1 text-[0.8125rem] text-mute">{unit}</span>}
       </span>
       {href && <span className="chev shrink-0 text-[1.25rem] text-mute" aria-hidden="true">›</span>}
@@ -605,21 +605,25 @@ export default async function HomePage() {
   if (net) {
     const bad = net.state === 'down'; const slow = net.state === 'slow';
     add('net', bad ? 2 : slow ? 1 : 0, <Row key="net" icon="wifi" label="Internet" href="/larm#natverk" state={bad ? 'bad' : slow ? 'warn' : undefined}
-      value={bad ? 'Nere' : net.state === 'ok' ? <Okay>Online</Okay> : slow ? 'Långsamt' : '–'}
-      detail={[
-        net.state === 'unknown' ? 'Status okänd' : null,
-        !bad && net.latency != null ? `${Math.round(net.latency)} ms` : null,
-        net.downMbit != null ? `↓ ${Math.round(net.downMbit)} / ↑ ${Math.round(net.upMbit ?? 0)} Mbit` : null,
-        net.isp,
-      ].filter(Boolean).join(' · ') || undefined} />);
+      value={bad ? 'Nere' : net.clients != null ? net.clients : net.state === 'ok' ? <Okay>Online</Okay> : slow ? 'Långsamt' : '–'}
+      unit={!bad && net.clients != null ? 'enheter' : undefined}
+      detail={!bad && net.clients != null
+        // Antal anslutna enheter som värde; status och svarstid kort i raden under.
+        ? [net.state === 'ok' ? 'Online' : slow ? 'Långsamt' : 'Status okänd', net.latency != null ? `${Math.round(net.latency)} ms` : null].filter(Boolean).join(' · ')
+        : [net.state === 'unknown' ? 'Status okänd' : null, !bad && net.latency != null ? `${Math.round(net.latency)} ms` : null].filter(Boolean).join(' · ') || undefined} />);
   }
-  if (h.lightsTotal > 0) add('lights', 0, <Row key="lights" icon="bulb" label="Belysning" href="/lampor" value={`${h.lightsOn} / ${h.lightsTotal}`} unit="tända" />);
+  if (h.lightsTotal > 0) {
+    // Ljusläget just nu: rummen som lyser (flest tända först), resten bakom "+N".
+    const lit = h.rooms.filter((r) => r.lightsOn > 0).sort((a, b) => b.lightsOn - a.lightsOn);
+    add('lights', 0, <Row key="lights" icon={lit.length ? 'bulb' : 'bulbOff'} label="Belysning" href="/lampor" value={`${h.lightsOn} / ${h.lightsTotal}`} unit="tända"
+      detail={lit.length ? `${lit.slice(0, 2).map((r) => r.name).join(', ')}${lit.length > 2 ? ` +${lit.length - 2}` : ''}` : 'Alla släckta'} />);
+  }
   if (h.powerMeters + h.powerEstimated > 0) {
     add('power', 0, <Row key="power" icon="bolt" label="Effekt nu" href="/energi?vy=forbrukning"
       value={h.powerW >= 1000 ? num(h.powerW / 1000, 2) : num(h.powerW, h.powerW < 100 ? 1 : 0)} unit={h.powerW >= 1000 ? 'kW' : 'W'}
       detail={kwh > 0 ? `${num(kwh, 1)} kWh · ${num(kr, 0)} kr idag` : undefined} extra={<Sparkline points={powerLine} />} />);
   }
-  if (luxBest) add('lux', 0, <Row key="lux" icon="sun" label={`Ljusnivå · ${luxBest.name}`} href="/temperatur" value={fmtLux(luxBest.lux!)} unit="lux" detail={luxLabel(luxBest.lux!)} />);
+  if (luxBest) add('lux', 0, <Row key="lux" icon="sun" label={`Ljusnivå · ${luxBest.name}`} href="/historik?m=lux" value={fmtLux(luxBest.lux!)} unit="lux" detail={luxLabel(luxBest.lux!)} />);
   if (st.elpris !== false && price.now && fixed) {
     // Fast pris: rörligt nu (inkl. moms) jämfört med det fasta.
     const cheaper = price.now.ore * VAT < fixed;
