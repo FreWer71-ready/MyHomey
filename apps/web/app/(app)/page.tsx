@@ -558,7 +558,6 @@ export default async function HomePage() {
   const yearAgo = await yearAgoP;
   const snabbval = quickShown.length > 0 && (
     <section aria-label="Snabbval" data-live="" data-tint="terrakotta" className={`surface fixed inset-x-3 bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] z-10 md:right-4 md:bottom-4 md:left-[5rem] flex min-w-0 flex-row items-center gap-2 !border-white/[0.14] p-2 !shadow-[0_-8px_24px_rgb(0_0_0/0.4),inset_0_1px_0_rgb(255_255_255/0.04)] lg:mt-5 lg:gap-4 lg:p-3 lg:px-5`}>
-      <h2 className="hidden items-center gap-2.5 px-1 text-[1.125rem] font-semibold text-dim md:flex md:shrink-0"><Icon name="star" size={22} />Snabbval</h2>
       <div className="min-w-0 grow"><ActionTiles items={quickShown} layout="bar" /></div>
       <Link href="/favoriter" aria-label="Alla kontroller" title="Alla kontroller" className="btn min-h-12 shrink-0 text-[1rem] lg:min-h-14 !size-[60px] !min-h-0 flex-col !gap-1 !p-1">
         {/* Ikonknapp med rutnät (bara ikon, alla skärmar). Står alltid sist. */}
@@ -593,12 +592,14 @@ export default async function HomePage() {
   const rows: HRow[] = [];
   const add = (key: string, lvl: 0 | 1 | 2, node: React.ReactNode) => rows.push({ key, lvl, node });
   if (tempAvg != null) {
-    const worst = odd.some((r) => r.temp! >= COMFORT.high + 2 || r.temp! < COMFORT.low - 2) ? 2 : odd.length ? 1 : 0;
+    // Rött bara när något måste göras (frostrisk under 10°, över 32°); annars är avvikande rum bärnsten (t.ex. ett varmt förråd).
+    const alarm = (t: number) => t >= 32 || t < 10;
+    const worst = odd.some((r) => alarm(r.temp!)) ? 2 : odd.length ? 1 : 0;
     add('temp', worst, <Row key="temp" icon="thermo" label="Inomhus" href="/temperatur" value={num(Math.round(tempAvg * 10) / 10)} unit="°C snitt" state={worst === 2 ? 'bad' : worst === 1 ? 'warn' : undefined}
       detail={odd.length ? (
         <span className="font-semibold">
           {odd.slice(0, 3).map((r, i) => (
-            <span key={r.id} style={{ color: r.temp! >= COMFORT.high + 2 || r.temp! < COMFORT.low - 2 ? C.bad : C.warn }}>{i ? ' · ' : ''}{r.name} {fmtTemp(r.temp)}</span>
+            <span key={r.id} style={{ color: alarm(r.temp!) ? C.bad : C.warn }}>{i ? ' · ' : ''}{r.name} {fmtTemp(r.temp)}</span>
           ))}
         </span>
       ) : `Alla rum ${COMFORT.low}–${COMFORT.high}°`} />);
@@ -944,7 +945,7 @@ export default async function HomePage() {
 
         {/* HÄRNÄST: pendling och kalender. */}
         {wide && (
-          <div className="contents lg:col-span-8 lg:col-start-5 lg:row-start-3 lg:flex lg:flex-col lg:gap-5 cols2:lg:col-span-1 cols2:lg:col-start-2 cols2:lg:row-start-3">
+          <div className="contents lg:col-span-8 lg:col-start-5 lg:row-start-3 lg:flex lg:flex-col lg:gap-5 lg:*:!max-h-none cols2:lg:col-span-1 cols2:lg:col-start-2 cols2:lg:row-start-3">
             {travel}
           </div>
         )}
@@ -1022,7 +1023,7 @@ export default async function HomePage() {
 
       {/* SNABBVAL: fast underst ovanpå innehållet i alla dashboards (utanför HomeShells förskjutna ram, `footer`, eftersom
           transform och skrollrutor bryter både sticky och fixed), med luft under sidan. Bara det mest använda, resten på Styrning. */}
-      {snabbval && <div aria-hidden="true" className="h-24 lg:h-20" />}
+      {snabbval && <div aria-hidden="true" className="h-24 md:h-28" />}
       </>
     </HomeShell>
   );
