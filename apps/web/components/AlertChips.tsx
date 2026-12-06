@@ -9,6 +9,7 @@ export type Alert = { id: string; level: 'yellow' | 'orange' | 'red'; icon: Icon
 
 const RANK = { red: 0, orange: 1, yellow: 2 } as const;
 const NAME = { yellow: 'Gul varning', orange: 'Orange varning', red: 'Röd varning' } as const;
+/** Pulserar lugnt (`.larm-puls`, av vid "minska rörelse"): den dominerande varningens ikon, och text och ikon för röda larm. */
 /** Bara en varning dominerar: röd = kräver åtgärd, gul/orange = agera snart (bärnsten). Övriga är dämpad information. */
 const DOMINANT = {
   red: 'border-[#F85149]/70 bg-[#F85149]/15 shadow-[inset_3px_0_0_#F85149]',
@@ -40,9 +41,9 @@ export function AlertChips({ alerts, actions }: { alerts: Alert[]; actions?: Rea
     <AlertBar actions={actions}>
       <Link href={first.href} role="alert" aria-label={`${NAME[first.level]}: ${first.text}${first.detail ? `, ${first.detail}` : ''}. Visa detaljer.`}
         className={`alert-in row-hit flex min-h-12 min-w-0 items-center gap-3 rounded-xl border px-3 py-1.5 max-lg:w-full ${DOMINANT[first.level]}`}>
-        <span aria-hidden="true" className={first.level === 'red' ? 'text-danger' : 'text-sun'}>{ico(first, 26)}</span>
+        <span aria-hidden="true" className={`larm-puls ${first.level === 'red' ? 'text-danger' : 'text-sun'}`}>{ico(first, 26)}</span>
         <span className="flex min-w-0 flex-col leading-tight lg:flex-row lg:items-baseline lg:gap-3">
-          <span className="text-[1.1875rem] font-bold whitespace-nowrap">{first.text}</span>
+          <span className={`text-[1.1875rem] font-bold whitespace-nowrap ${first.level === 'red' ? 'larm-puls' : ''}`}>{first.text}</span>
           {first.detail && <span className="truncate text-[0.9375rem] text-fg/80">{first.detail}</span>}
         </span>
         <span aria-hidden="true" className="chev ml-auto pl-1 text-[1.25rem] leading-none text-dim">›</span>
@@ -50,7 +51,7 @@ export function AlertChips({ alerts, actions }: { alerts: Alert[]; actions?: Rea
       {second && (
         <Link href={second.href} aria-label={`${NAME[second.level]}: ${second.text}${second.detail ? `, ${second.detail}` : ''}. Visa detaljer.`}
           className="row-hit flex min-h-12 min-w-0 items-center gap-2.5 rounded-xl px-2 text-dim">
-          <span aria-hidden="true">{ico(second, 22)}</span>
+          <span aria-hidden="true" className={second.level === 'red' ? 'larm-puls text-danger' : ''}>{ico(second, 22)}</span>
           <span className="flex min-w-0 flex-col leading-tight lg:flex-row lg:items-baseline lg:gap-2">
             <span className="text-[1rem] font-semibold whitespace-nowrap text-fg/90">{second.text}</span>
             {second.detail && <span className="truncate text-[0.9375rem]">{second.detail}</span>}
@@ -67,7 +68,7 @@ export function AlertChips({ alerts, actions }: { alerts: Alert[]; actions?: Rea
           {more.map((a) => (
             <li key={a.id}>
               <Link href={a.href} className="row-hit flex min-h-11 items-center gap-2.5 rounded-lg px-2 text-dim">
-                <span aria-hidden="true">{ico(a, 20)}</span>
+                <span aria-hidden="true" className={a.level === 'red' ? 'larm-puls text-danger' : ''}>{ico(a, 20)}</span>
                 <span className="text-[1rem] font-semibold text-fg/90">{a.text}</span>
                 {a.detail && <span className="truncate text-[0.9375rem]">{a.detail}</span>}
               </Link>
