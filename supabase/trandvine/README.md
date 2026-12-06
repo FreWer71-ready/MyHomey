@@ -1,9 +1,6 @@
-# Trandvine → MyHomey
+# Trandvine (eget Supabase-projekt `vpmvqipfrpmageillexg`)
 
-Körs i **Trandvine-projektet** (eget Supabase-projekt), inte i dashboardens.
-Triggern `myhomey_push_cellar` på `bottles` skickar en sammanfattning av källaren till
-edge-funktionen `wine-ingest` när en flaska läggs till, ändras eller tas bort.
-
-- Delad hemlighet: Vault `myhomey_wine_secret` (Trandvine) = Vault `wine_secret` (dashboarden).
-- Bara konton i listan i funktionen skickas (i dag frewer71@gmail.com).
-- SQL: se migrationen `myhomey_cellar_push` i Trandvine-projektet.
+Triggerfunktionen `public.myhomey_push_cellar()` i Trandvines databas skickar vinkällaren till `wine-ingest` här (pg_net, `x-wine-secret`),
+bara för Fredriks konto. Sedan V1.33.0 skickas även flasklistan (`bottles`: id, namn, producent, årgång, druvor, färg, antal, drickfönster),
+som sparas i `wine_cellar.bottles` och visas på sidan Vinkällaren (`/vin`). Migrationen `myhomey_push_cellar_bottles` ligger i Trandvines
+databas (inte i någon av repona); ändras funktionen, gör det med `create or replace` och behåll fälten ovan.

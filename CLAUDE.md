@@ -112,6 +112,10 @@ Svara och skriv på svenska (kommentarer, UI-text, commit-meddelanden).
 - **iPhone (Siris röst):** Genvägar-appen: "Hämta innehåll från URL" (`https://<dashboard>/<basePath>/api/briefing`, metod GET, rubrik `Authorization: Bearer <nyckel>`) → "Läs text högt"/"Visa resultat" (Siri läser resultatet när genvägen körs med rösten). Kan kopplas till automation, t.ex. när väckarklockan stoppas. **Android/surfplattor:** samma adress med Tasker (HTTP-förfrågan + "Säg"), HTTP Shortcuts, Fully Kiosk Browser (JavaScript-gränssnittets `textToSpeech`) eller ett Homey-flöde som läser upp på en Nest Hub; ren text är gjord för det.
 - Steg därefter vid behov: neural röst.
 
+## Vinkällaren (V1.33.0)
+- Sidan **Vinkällaren** (`/vin`): flaskorna i källaren grupperade på färg (Röda, Vita, Bubbel, Rosé, Övriga) med namn, antal (×N), årgång, druvor och producent, "Drick nu"/"Passerad" efter drickfönstret (`lib/wine.ts`, testad). Varje rad länkar till vinappen för detaljer (`https://wine.trand.se/bottle/<id>`, ny flik). Raden Vinkällaren i Hemmet-kortet leder hit när listan finns, annars till vinappen.
+- Källa: Trandvines trigger `myhomey_push_cellar` skickar listan (`bottles`) till `wine-ingest`, som sparar den i `wine_cellar.bottles` (se `supabase/trandvine/README.md`). Listan uppdateras när källaren ändras i vinappen.
+
 ## Spelas nu
 - Visas som en dämpad rad under klockan (V1.30.0): neutral yta, ingen färgplatta eller rörlig bakgrund; bara brickan "Spelar" bär status.
 - Från Chromecast-enheterna i Homey (`nowPlaying` i `lib/media.ts`). Google TV syns bara med Cast-sessioner: appar som Telia och TV4 (vanliga Android-appar) syns inte, och då ligger ofta en gammal Spotify-session kvar som "Spotify"/"Spotify". Poster där titeln bara är appens namn (titel = artist, inget album) visas därför inte (V1.26.6). Samsung-TV:n (SmartThings i Homey) har bara på/av och knappar, ingen info om vad som visas.
@@ -132,7 +136,7 @@ Svara och skriv på svenska (kommentarer, UI-text, commit-meddelanden).
 - `BirthdayOverlay` (i layouten) visar "Grattis / på födelsedagen" med namnet i gult under, med fyrverkerier, konfetti, blommor och champagne i cirka 5 s (avslutas med ett finalsalvo av fyrverkerier) vid varje full omladdning under dagen, inte vid sidbyte eller automatisk uppdatering. Tryck stänger direkt. Utan `BIRTHDAYS` visas inget.
 
 ## Version
-- **Semantisk version `V<stor>.<mindre>.<fix>`, utan PR-nummer** (nu V1.32.0). Ett enda ställe: `const version` i `next.config.ts` (visas via `lib/version.ts` ovanför huset i sidomenyn, i mobilen smått och centrerat under menyraden, V1.26.8: "V1.32.0").
+- **Semantisk version `V<stor>.<mindre>.<fix>`, utan PR-nummer** (nu V1.33.0). Ett enda ställe: `const version` i `next.config.ts` (visas via `lib/version.ts` ovanför huset i sidomenyn, i mobilen smått och centrerat under menyraden, V1.26.8: "V1.33.0").
 - **Claude höjer versionen i varje ändring, före commit** (samma PR som ändringen): **fix** (tredje siffran, +1) = buggar och små rättelser; **mindre** (andra siffran +1, fix nollas) = mindre omdisponering och justeringar i befintlig funktion; **stor** (första siffran +1, övriga nollas) = stora ändringar och nya funktioner med stor påverkan. Vid tveksamhet: välj den lägre nivån och säg vilken som valdes i svaret. Rena dokumentationsändringar (bara CLAUDE.md) höjer inte versionen. **Vid publicering anges den nya versionen (inte PR-numret) i commit- och PR-rubriken (`… (V1.3.0)`) och i svaret till användaren.**
 
 ## Prestanda
