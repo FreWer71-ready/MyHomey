@@ -870,7 +870,7 @@ export default async function HomePage() {
                 <Clock show="time" className={`${KPI_VAL} text-sun`} />
                 <span className="flex min-w-0 flex-col leading-tight">
                   <Clock show="date" className="truncate text-[1rem] font-semibold first-letter:uppercase" />
-                  {names && <span className="truncate text-[0.9375rem] text-dim">Namnsdag <span className="text-sun">{names}</span></span>}
+                  {names && <span className="truncate text-[0.9375rem] text-sun" title={`Namnsdag: ${names}`}>{names}</span>}
                 </span>
               </div>
               {kpis.map((k) => (
