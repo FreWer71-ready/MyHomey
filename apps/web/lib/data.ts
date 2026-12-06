@@ -18,6 +18,7 @@ import { buildLocate, type Item, type LocCap, type Member } from './locate';
 import { extractHits, toItems, type MuniItem } from './municipal';
 import { usableHit, type GeoHit } from './trip';
 import { buildSeries, METRICS, PERIODS, STALE_CHECKED, type MetricKey, type PeriodKey, type Row, type Series } from './history';
+import type { WineBottle } from './wine';
 
 /** Lokalt demoläge (bara `next dev`): läser JSON i stället för Supabase. */
 export const DEMO = process.env.NODE_ENV === 'development' ? process.env.DEMO_DATA : undefined;
@@ -330,7 +331,7 @@ async function loadHueScenesFresh(): Promise<{ connected: boolean; scenes: HueSc
   return { connected: !!data.connected, scenes: (data.scenes ?? []) as HueScene[] };
 }
 
-export type WineCellar = { total: number; by_color: Record<string, number>; latest: { name?: string; producer?: string; year?: number } | null; updated_at: string };
+export type WineCellar = { total: number; by_color: Record<string, number>; latest: { name?: string; producer?: string; year?: number } | null; bottles?: WineBottle[] | null; updated_at: string };
 
 /** Vilka Historik-vyer som har data för hushållet. Flikar utan data visas inte. */
 export type HistoryAvail = { caps: Set<string>; trips: boolean; road: boolean };
@@ -348,9 +349,15 @@ export const loadHistoryAvail = cache(loadHistoryAvailFresh);
 
 /** Vinkällaren (från Trandvine via wine-ingest). Null om hushållet inte har någon källare kopplad. */
 async function loadWineFresh(): Promise<WineCellar | null> {
-  if (DEMO) return { total: 27, by_color: { red: 21, white: 4, sparkling: 2 }, latest: { name: 'Amarone della Valpolicella Classico', producer: 'Zenato', year: 2020 }, updated_at: new Date().toISOString() };
+  if (DEMO) return { total: 27, by_color: { red: 21, white: 4, sparkling: 2 }, latest: { name: 'Amarone della Valpolicella Classico', producer: 'Zenato', year: 2020 }, updated_at: new Date().toISOString(),
+    bottles: [
+      { id: 'd1', name: 'Amarone della Valpolicella Classico', producer: 'Zenato', year: 2020, grapes: ['Corvina', 'Rondinella'], color: 'red', q: 2, ready: true },
+      { id: 'd2', name: '150+1 Barbera', producer: 'Casali del Barone', year: 2024, grapes: ['Barbera'], color: 'red', q: 1 },
+      { id: 'd3', name: 'Chablis Premier Cru', producer: 'William Fèvre', year: 2021, grapes: ['Chardonnay'], color: 'white', q: 1, ready: true },
+      { id: 'd4', name: 'Prosecco Brut', producer: 'Tesco', year: 2025, grapes: ['Glera'], color: 'sparkling', q: 2 },
+    ] };
   const sb = await createClient();
-  const { data } = await sb.from('wine_cellar').select('total,by_color,latest,updated_at').maybeSingle();
+  const { data } = await sb.from('wine_cellar').select('total,by_color,latest,bottles,updated_at').maybeSingle();
   return (data as WineCellar | null) ?? null;
 }
 

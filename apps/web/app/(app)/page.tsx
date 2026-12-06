@@ -661,7 +661,7 @@ export default async function HomePage() {
       detail={`Fast ${Math.round(fixed)} öre · rörligt ${Math.round(Math.abs(price.now.ore * VAT - fixed))} öre ${cheaper ? 'billigare' : 'dyrare'}`} />);
   }
   if (wine) {
-    add('wine', 0, <Row key="wine" icon="wine" label="Vinkällaren" href="https://wine.trand.se" value={wine.total} unit="flaskor"
+    add('wine', 0, <Row key="wine" icon="wine" label="Vinkällaren" href={wine.bottles?.length ? '/vin' : 'https://wine.trand.se'} value={wine.total} unit="flaskor"
       detail={['red', 'white', 'sparkling', 'rose'].filter((c) => wine.by_color[c]).map((c) => `${wine.by_color[c]} ${({ red: 'röda', white: 'vita', sparkling: 'bubbel', rose: 'rosé' } as Record<string, string>)[c]}`).join(' · ')} />);
   }
   rows.sort((x, y) => y.lvl - x.lvl);
