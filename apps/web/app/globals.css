@@ -324,6 +324,10 @@ a.next-action:hover, .surface a:hover .next-action { background: rgb(216 161 58 
 /* Avvikelse i Hemmet: raden får egen yta och färgad vänsterkant, normalt förblir platt. */
 .row-warn { background: rgb(216 161 58 / 0.08); box-shadow: inset 3px 0 0 var(--color-sun); }
 .row-bad { background: rgb(248 81 73 / 0.12); box-shadow: inset 3px 0 0 var(--color-danger); }
+/* V1.34.0: värdet på en röd rad (öppet fönster, internet nere, frostrisk) pulserar lugnt för att synas på avstånd. Statusrörelse, av vid "minska rörelse". */
+@keyframes larm-puls { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+.larm-puls { animation: larm-puls 1.6s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .larm-puls { animation: none; } }
 @keyframes alert-in { from { opacity: 0; transform: translateY(-4px); } }
 .alert-in { animation: alert-in 220ms ease-out both; }
 @media (prefers-reduced-motion: reduce) { .alert-in { animation: none; } a.surface, .row-hit, .btn, .next-action { transition: none; } }

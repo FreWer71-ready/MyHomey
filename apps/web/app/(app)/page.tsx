@@ -142,7 +142,7 @@ function Row({ icon, label, value, unit, detail, color, href, extra, state }: {
       </span>
       {extra}
       <span className="flex min-w-[5.75rem] shrink-0 flex-col items-end leading-none whitespace-nowrap">
-        <span className="text-[1.875rem] font-bold tracking-tight tabular-nums" style={tone ? { color: tone } : undefined}>{value}</span>
+        <span className={`text-[1.875rem] font-bold tracking-tight tabular-nums ${state === 'bad' ? 'larm-puls' : ''}`} style={tone ? { color: tone } : undefined}>{value}</span>
         {unit && <span className="mt-1 text-[0.8125rem] text-mute">{unit}</span>}
       </span>
       {href && <span className="chev shrink-0 text-[1.25rem] text-mute" aria-hidden="true">›</span>}
@@ -628,7 +628,7 @@ export default async function HomePage() {
       ) : `Alla rum ${COMFORT.low}–${COMFORT.high}°`} />);
   }
   if (h.openings.length > 0) {
-    add('open', open.length ? 1 : 0, <Row key="open" icon={open.length ? 'shieldAlert' : 'shield'} label="Dörrar & fönster" href="/dorrar" state={open.length ? 'warn' : undefined}
+    add('open', open.length ? 2 : 0, <Row key="open" icon={open.length ? 'shieldAlert' : 'shield'} label="Dörrar & fönster" href="/dorrar" state={open.length ? 'bad' : undefined}
       detail={open.length ? open.map((o) => o.name).join(', ') : undefined}
       value={open.length ? open.length : <Okay>Alla stängda</Okay>} unit={open.length ? 'öppna' : undefined} />);
   }
