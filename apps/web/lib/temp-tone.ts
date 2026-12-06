@@ -14,3 +14,6 @@ export const tempColor = (t: number, where: 'ute' | 'inne') => {
   const k = tempTone(t, where);
   return k === 'cold' ? TEMP_COLD : k === 'warm' ? TEMP_WARM : undefined;
 };
+
+/** Larm (V1.35.0): temperaturer som kräver åtgärd. Ute under −15° eller från 30°, inne under 10° (frostrisk) eller från 32°. */
+export const tempAlarm = (t: number, where: 'ute' | 'inne') => (where === 'ute' ? t < -15 || t >= 30 : t < 10 || t >= 32);

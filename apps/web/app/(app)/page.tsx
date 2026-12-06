@@ -8,7 +8,7 @@ import { buildQuickList } from '@/lib/quick';
 import { loadPick } from '@/lib/pick-source';
 import { FOCUS_MEMO_COOKIE, FOCUS_MEMO_S, focusMemoValue, holdFocus, homeFocus, LEAVE_SOON_MIN, parseFocusMemo, type HomeFocus } from '@/lib/home-focus';
 import { FocusMemo } from '@/components/FocusMemo';
-import { tempColor } from '@/lib/temp-tone';
+import { tempAlarm, tempColor } from '@/lib/temp-tone';
 import { loadSettings } from '@/lib/settings-source';
 import { pickQuick, showPerson } from '@/lib/settings';
 import { fmtLux, luxLabel } from '@/lib/lux';
@@ -587,19 +587,19 @@ export default async function HomePage() {
   // hälsningskortet. Hemma/annars: ute, inne, nästa händelse. Resa: framme, nästa steg, nästa händelse. Jobbet: nästa händelse,
   // väder, gå hem. Nyckeltal utan data visas inte.
   const kpiOn = process.env.HOME_KPI === '1';
-  type Kpi = { key: string; value: string; label: React.ReactNode; aria: string; href: string; color?: string };
+  type Kpi = { key: string; value: string; label: React.ReactNode; aria: string; href: string; color?: string; alarm?: boolean };
   let kpis: Kpi[] = [];
   if (kpiOn) {
     const evDay = nextUp?.start != null ? (dayOf(nextUp.start) === dayOf(now) ? '' : dayOf(nextUp.start) === addDays(dayOf(now), 1) ? ' · imorgon' : ` · ${dayInfo(dayOf(nextUp.start), now).main.toLowerCase()}`) : '';
     const ev: Kpi | null = nextUp?.start != null ? { key: 'ev', value: hhmm(nextUp.start), label: `${shortTitle(nextUp.title)}${evDay}`, aria: `Nästa händelse: ${shortTitle(nextUp.title)}${evDay} klockan ${hhmm(nextUp.start)}`, href: '/kalender' } : null;
-    const ute: Kpi | null = outTemp != null ? { key: 'ute', value: fmtTemp(outTemp), label: sky ? `Ute · ${sky.label.toLowerCase()}` : 'Ute', aria: `Ute ${fmtTemp(outTemp)}${sky ? `, ${sky.label.toLowerCase()}` : ''}`, href: '/vader', color: tempColor(outTemp, 'ute') } : null;
-    const inne: Kpi | null = tempAvg != null ? { key: 'inne', value: fmtTemp(Math.round(tempAvg * 10) / 10), label: 'Inne · snitt', aria: `Inne ${fmtTemp(Math.round(tempAvg * 10) / 10)} i snitt`, href: '/temperatur', color: tempColor(tempAvg, 'inne') } : null;
+    const ute: Kpi | null = outTemp != null ? { key: 'ute', value: fmtTemp(outTemp), label: sky ? `Ute · ${sky.label.toLowerCase()}` : 'Ute', aria: `Ute ${fmtTemp(outTemp)}${sky ? `, ${sky.label.toLowerCase()}` : ''}`, href: '/vader', color: tempColor(outTemp, 'ute'), alarm: tempAlarm(outTemp, 'ute') } : null;
+    const inne: Kpi | null = tempAvg != null ? { key: 'inne', value: fmtTemp(Math.round(tempAvg * 10) / 10), label: 'Inne · snitt', aria: `Inne ${fmtTemp(Math.round(tempAvg * 10) / 10)} i snitt`, href: '/temperatur', color: tempColor(tempAvg, 'inne'), alarm: tempAlarm(tempAvg, 'inne') } : null;
     const arr = focus && focusLive ? focus.arr : ridden ? goalTime : nextTransit ? nextTransit.arr : homeGoal ? homeGoal.eta.arrive : null;
     const homeBound = focus && focusLive ? false : ridden ? !riddenToWork : nextTransit ? dir === 'home' : !!homeGoal?.home;
     const eta: Kpi | null = arr != null ? { key: 'eta', value: hhmm(arr), label: homeBound ? 'Hemma' : 'Framme', aria: `${homeBound ? 'Hemma' : 'Framme'} klockan ${hhmm(arr)}`, href: '/pendling' } : null;
     const stepText = stepLeg ? (stepLeg.kind === 'walk' ? `Gå till ${stepLeg.to}` : `${stepLeg.label} → ${stepLeg.to}`) : '';
-    const step: Kpi | null = stepLeg ? { key: 'steg', value: hhmm(stepLeg.dep), label: stepText, aria: `Nästa steg klockan ${hhmm(stepLeg.dep)}: ${stepText}`, href: '/pendling' } : null;
-    const hem: Kpi | null = transitHome && nextTransit ? { key: 'hem', value: hhmm(nextTransit.dep), label: <>Gå hem <LeaveIn dep={nextTransit.dep} serverNow={now} variant="in" /></>, aria: `Gå hem klockan ${hhmm(nextTransit.dep)}`, href: '/pendling' } : null;
+    const step: Kpi | null = stepLeg ? { key: 'steg', value: hhmm(stepLeg.dep), label: stepText, aria: `Nästa steg klockan ${hhmm(stepLeg.dep)}: ${stepText}`, href: '/pendling', alarm: !ridden && stepIdx === 0 && stepLeg.dep < now - 60_000 } : null;
+    const hem: Kpi | null = transitHome && nextTransit ? { key: 'hem', value: hhmm(nextTransit.dep), label: <>Gå hem <LeaveIn dep={nextTransit.dep} serverNow={now} variant="in" /></>, aria: `Gå hem klockan ${hhmm(nextTransit.dep)}`, href: '/pendling', alarm: nextTransit.dep < now - 60_000 } : null;
     kpis = (fmode === 'resa' ? [eta, step, ev] : fmode === 'jobb' ? [ev, ute, hem] : [ute, inne, ev]).filter((k): k is Kpi => !!k);
   }
 
@@ -875,8 +875,8 @@ export default async function HomePage() {
                 </span>
               </div>
               {kpis.map((k) => (
-                <Link key={k.key} href={k.href} aria-label={k.aria} className="surface @container flex min-w-0 flex-col justify-between gap-2 px-4 py-3 lg:px-5 lg:py-4">
-                  <span className={KPI_VAL} style={k.color ? { color: k.color } : undefined}>{k.value}</span>
+                <Link key={k.key} href={k.href} aria-label={k.aria} className={`surface @container ${k.alarm ? 'row-bad' : ''} flex min-w-0 flex-col justify-between gap-2 px-4 py-3 lg:px-5 lg:py-4`}>
+                  <span className={`${KPI_VAL} ${k.alarm ? 'larm-puls' : ''}`} style={k.alarm ? { color: C.bad } : k.color ? { color: k.color } : undefined}>{k.value}</span>
                   <span className="truncate text-[1rem] leading-tight text-dim">{k.label}</span>
                 </Link>
               ))}
