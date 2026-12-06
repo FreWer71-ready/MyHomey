@@ -87,6 +87,8 @@ const COMFORT = { low: 18, high: 26 };
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /** Pendling/helgtrafik: höjd efter innehåll men högst halva kolumnen; kalendern tar resten. */
+/** Nyckeltalens siffror (HOME_KPI): lika stora som klockan, efter rutans bredd. */
+const KPI_VAL = 'block whitespace-nowrap text-[length:min(5.5rem,28cqw)] leading-[0.95] font-bold tracking-tight tabular-nums';
 const COMMUTE_H = 'lg:max-h-[calc(50%-0.75rem)]';
 
 /** Kortets färgplatta (bara när HOME_COLORS är satt, se `data-farger` i globals.css). */
@@ -580,6 +582,26 @@ export default async function HomePage() {
       ? { href: '/kalender', title: shortTitle(nextUp.title), when: `${dayOf(nextUp.start) === dayOf(now) ? 'idag' : dayOf(nextUp.start) === addDays(dayOf(now), 1) ? 'imorgon' : dayInfo(dayOf(nextUp.start), now).main.toLowerCase()} ${hhmm(nextUp.start)}` }
       : null;
 
+  // Nyckeltal på översta raden (HOME_KPI=1, Fredrik; V1.31.0): samma stil som klockan, valda efter läget (fmode), ersätter
+  // hälsningskortet. Hemma/annars: ute, inne, nästa händelse. Resa: framme, nästa steg, nästa händelse. Jobbet: nästa händelse,
+  // väder, gå hem. Nyckeltal utan data visas inte.
+  const kpiOn = process.env.HOME_KPI === '1';
+  type Kpi = { key: string; value: string; label: React.ReactNode; aria: string; href: string };
+  let kpis: Kpi[] = [];
+  if (kpiOn) {
+    const evDay = nextUp?.start != null ? (dayOf(nextUp.start) === dayOf(now) ? '' : dayOf(nextUp.start) === addDays(dayOf(now), 1) ? ' · imorgon' : ` · ${dayInfo(dayOf(nextUp.start), now).main.toLowerCase()}`) : '';
+    const ev: Kpi | null = nextUp?.start != null ? { key: 'ev', value: hhmm(nextUp.start), label: `${shortTitle(nextUp.title)}${evDay}`, aria: `Nästa händelse: ${shortTitle(nextUp.title)}${evDay} klockan ${hhmm(nextUp.start)}`, href: '/kalender' } : null;
+    const ute: Kpi | null = outTemp != null ? { key: 'ute', value: fmtTemp(outTemp), label: sky ? `Ute · ${sky.label.toLowerCase()}` : 'Ute', aria: `Ute ${fmtTemp(outTemp)}${sky ? `, ${sky.label.toLowerCase()}` : ''}`, href: '/vader' } : null;
+    const inne: Kpi | null = tempAvg != null ? { key: 'inne', value: fmtTemp(Math.round(tempAvg * 10) / 10), label: 'Inne · snitt', aria: `Inne ${fmtTemp(Math.round(tempAvg * 10) / 10)} i snitt`, href: '/temperatur' } : null;
+    const arr = focus && focusLive ? focus.arr : ridden ? goalTime : nextTransit ? nextTransit.arr : homeGoal ? homeGoal.eta.arrive : null;
+    const homeBound = focus && focusLive ? false : ridden ? !riddenToWork : nextTransit ? dir === 'home' : !!homeGoal?.home;
+    const eta: Kpi | null = arr != null ? { key: 'eta', value: hhmm(arr), label: homeBound ? 'Hemma' : 'Framme', aria: `${homeBound ? 'Hemma' : 'Framme'} klockan ${hhmm(arr)}`, href: '/pendling' } : null;
+    const stepText = stepLeg ? (stepLeg.kind === 'walk' ? `Gå till ${stepLeg.to}` : `${stepLeg.label} → ${stepLeg.to}`) : '';
+    const step: Kpi | null = stepLeg ? { key: 'steg', value: hhmm(stepLeg.dep), label: stepText, aria: `Nästa steg klockan ${hhmm(stepLeg.dep)}: ${stepText}`, href: '/pendling' } : null;
+    const hem: Kpi | null = transitHome && nextTransit ? { key: 'hem', value: hhmm(nextTransit.dep), label: <>Gå hem <LeaveIn dep={nextTransit.dep} serverNow={now} variant="in" /></>, aria: `Gå hem klockan ${hhmm(nextTransit.dep)}`, href: '/pendling' } : null;
+    kpis = (fmode === 'resa' ? [eta, step, ev] : fmode === 'jobb' ? [ev, ute, hem] : [ute, inne, ev]).filter((k): k is Kpi => !!k);
+  }
+
   // Elpris: dygnets timmar som staplar (idag, Stockholmstid).
   const priceLevelText = price.level?.label ?? null;
   const dayMs = startOfDayStockholm(now);
@@ -838,27 +860,51 @@ export default async function HomePage() {
       {/* Läge Stor (cols2): två kolumner – NU och HEMMET till vänster, HÄRNÄST till höger; sidan får scrolla. */}
       <div className={`flex flex-col gap-4 md:grid md:grid-cols-2 md:items-start lg:min-h-[calc(100dvh-2rem-5.9rem)] lg:grid-cols-12 ${wide ? 'lg:grid-rows-[auto_auto_auto_1fr]' : 'lg:grid-rows-[auto_auto_1fr]'} lg:items-stretch lg:gap-5 cols2:lg:h-auto cols2:lg:grid-cols-2 cols2:lg:grid-rows-[auto_auto_auto_1fr] cols2:lg:items-start`}>
         {/* NU: klocka, datum, namnsdag (accentfärg bara här). */}
-        <header className="order-1 flex flex-wrap items-end gap-x-4 gap-y-1 md:col-span-2 lg:order-none lg:col-span-4 lg:col-start-1 lg:row-start-1 lg:flex-row lg:flex-wrap lg:items-end lg:gap-x-4 lg:gap-y-2 lg:self-start cols2:lg:col-span-1 cols2:lg:row-start-1 cols2:lg:flex-row cols2:lg:items-end">
-          <h1 className="sr-only">Hemma</h1>
-          {/* Stor skärm: klockraden och Spelar nu lika höga som varningsplattorna (4,5 rem + 0,5 rem mellanrum), så de linjerar. */}
-          <Clock show="time" className={`${calFocus ? 'max-lg:!text-[4.125rem] ' : ''}text-[4.75rem] leading-[0.9] font-bold tracking-tight text-sun tabular-nums lg:flex lg:h-[4.5rem] lg:items-end lg:text-[5.5rem] lg:leading-[0.75]`} />
-          {/* Kalenderfokus på mobil: utetemperaturen uppe till höger bredvid klockan (på stor skärm i högerkolumnen). */}
-          {calFocus && outTemp != null && (
-            <Link href="/vader" aria-label={`Ute ${fmtTemp(outTemp)}. Visa väderprognosen.`}
-              className="ml-auto text-[4.125rem] leading-[0.9] font-bold tracking-tight text-white tabular-nums lg:hidden">{fmtTemp(outTemp)}</Link>
-          )}
-          <span className={`flex flex-col pb-1 leading-tight ${calFocus ? 'max-lg:w-full' : ''}`}>
-            <Clock show="date" className="text-[1.125rem] font-semibold first-letter:uppercase" />
-            {names && <span className="text-[1rem] text-dim">Namnsdag <span className="text-sun">{names}</span></span>}
-          </span>
-          {/* Spelar nu under klockan: fyller ytan och låter varningarna ligga högst upp i mitten. */}
-          <div className="min-w-0 basis-full overflow-hidden">
-            {playing.length > 0 && <NowPlayingStrip items={playing} />}
-          </div>
-        </header>
+        {kpiOn ? (
+          // NYCKELTAL (HOME_KPI=1, V1.31.0): klockan och tre nyckeltal i lika stora rutor över hela bredden; siffrorna lika stora som
+          // klockan och skalade efter rutans bredd (cqw), högst 5,5 rem. Närvaron ligger då bredvid varningarna.
+          <header className="order-1 flex min-w-0 flex-col gap-3 md:col-span-2 lg:order-none lg:col-span-12 lg:row-start-1 lg:gap-4 cols2:lg:col-span-2 cols2:lg:row-start-1">
+            <h1 className="sr-only">Hemma</h1>
+            <div className={`grid grid-cols-2 gap-3 lg:gap-5 ${['md:grid-cols-1', 'md:grid-cols-2', 'md:grid-cols-3', 'md:grid-cols-4'][kpis.length]}`}>
+              <div className={`surface @container flex ${kpis.length % 2 === 0 ? 'max-md:col-span-2' : ''} min-w-0 flex-col justify-between gap-2 px-4 py-3 lg:px-5 lg:py-4`}>
+                <Clock show="time" className={`${KPI_VAL} text-sun`} />
+                <span className="flex min-w-0 flex-col leading-tight">
+                  <Clock show="date" className="truncate text-[1rem] font-semibold first-letter:uppercase" />
+                  {names && <span className="truncate text-[0.9375rem] text-dim">Namnsdag <span className="text-sun">{names}</span></span>}
+                </span>
+              </div>
+              {kpis.map((k) => (
+                <Link key={k.key} href={k.href} aria-label={k.aria} className="surface @container flex min-w-0 flex-col justify-between gap-2 px-4 py-3 lg:px-5 lg:py-4">
+                  <span className={KPI_VAL}>{k.value}</span>
+                  <span className="truncate text-[1rem] leading-tight text-dim">{k.label}</span>
+                </Link>
+              ))}
+            </div>
+            {playing.length > 0 && <div className="min-w-0 overflow-hidden"><NowPlayingStrip items={playing} /></div>}
+          </header>
+        ) : (
+          <header className="order-1 flex flex-wrap items-end gap-x-4 gap-y-1 md:col-span-2 lg:order-none lg:col-span-4 lg:col-start-1 lg:row-start-1 lg:flex-row lg:flex-wrap lg:items-end lg:gap-x-4 lg:gap-y-2 lg:self-start cols2:lg:col-span-1 cols2:lg:row-start-1 cols2:lg:flex-row cols2:lg:items-end">
+            <h1 className="sr-only">Hemma</h1>
+            {/* Stor skärm: klockraden och Spelar nu lika höga som varningsplattorna (4,5 rem + 0,5 rem mellanrum), så de linjerar. */}
+            <Clock show="time" className={`${calFocus ? 'max-lg:!text-[4.125rem] ' : ''}text-[4.75rem] leading-[0.9] font-bold tracking-tight text-sun tabular-nums lg:flex lg:h-[4.5rem] lg:items-end lg:text-[5.5rem] lg:leading-[0.75]`} />
+            {/* Kalenderfokus på mobil: utetemperaturen uppe till höger bredvid klockan (på stor skärm i högerkolumnen). */}
+            {calFocus && outTemp != null && (
+              <Link href="/vader" aria-label={`Ute ${fmtTemp(outTemp)}. Visa väderprognosen.`}
+                className="ml-auto text-[4.125rem] leading-[0.9] font-bold tracking-tight text-white tabular-nums lg:hidden">{fmtTemp(outTemp)}</Link>
+            )}
+            <span className={`flex flex-col pb-1 leading-tight ${calFocus ? 'max-lg:w-full' : ''}`}>
+              <Clock show="date" className="text-[1.125rem] font-semibold first-letter:uppercase" />
+              {names && <span className="text-[1rem] text-dim">Namnsdag <span className="text-sun">{names}</span></span>}
+            </span>
+            {/* Spelar nu under klockan: fyller ytan och låter varningarna ligga högst upp i mitten. */}
+            <div className="min-w-0 basis-full overflow-hidden">
+              {playing.length > 0 && <NowPlayingStrip items={playing} />}
+            </div>
+          </header>
+        )}
 
         {/* HÄLSNING + NÄSTA STEG (mitten, rad 1): en enhet som i wireframen. Namn: Fredrik / Svensson (Ulrikas dashboard). */}
-        {(greetName || nextStep) && (() => {
+        {!kpiOn && (greetName || nextStep) && (() => {
           const inner = (
             <>
               {greetName && <span className="text-[1.875rem] leading-tight font-bold">{greeting}, {greetName}</span>}
@@ -876,7 +922,7 @@ export default async function HomePage() {
         })()}
 
         {/* VARNINGAR: en kompakt rad över hela bredden. Den viktigaste dominerar (bärnsten/röd), övriga dämpas, resten bakom "+N". */}
-        <section aria-label="Varningar" className="order-2 min-w-0 md:col-span-2 lg:order-none lg:col-span-12 lg:row-start-2 cols2:lg:col-span-2 cols2:lg:row-start-2">
+        <section aria-label="Varningar" className={`order-2 min-w-0 md:col-span-2 lg:order-none ${kpiOn ? 'lg:col-span-8' : 'lg:col-span-12'} lg:row-start-2 cols2:lg:col-span-2 cols2:lg:row-start-2`}>
           {/* Läs upp rapport (webbläsarens röst, startar vid tryck) och Hitta mobilen (ntfy) till höger i raden; tomma utan talsyntes. */}
           {(() => {
             const actions = (
@@ -900,7 +946,7 @@ export default async function HomePage() {
 
         {/* NÄRVARO (höger, egen yta): vem är hemma, var de andra är. Källa (Life360/Smart Presence) visas på Hitta. */}
         {(people.length > 0 || (calFocus && outTemp != null)) && (
-          <div className="order-2 min-w-0 md:col-span-2 lg:order-none lg:col-span-4 lg:col-start-9 lg:row-start-1 lg:self-start 2xl:col-span-3 2xl:col-start-10 cols2:lg:col-span-1 cols2:2xl:col-span-1 cols2:lg:col-start-2 cols2:lg:row-start-1 flex flex-col gap-3">
+          <div className={`order-2 min-w-0 md:col-span-2 lg:order-none ${kpiOn ? 'lg:col-span-4 lg:col-start-9 lg:row-start-2 lg:self-center' : 'lg:col-span-4 lg:col-start-9 lg:row-start-1 lg:self-start 2xl:col-span-3 2xl:col-start-10'} cols2:lg:col-span-1 cols2:2xl:col-span-1 cols2:lg:col-start-2 cols2:lg:row-start-1 flex flex-col gap-3`}>
           {/* Kalenderfokus (Ulrika): utetemperaturen stort överst till höger, i klockans storlek men vit. */}
           {calFocus && outTemp != null && (
             <Link href="/vader" aria-label={`Ute ${fmtTemp(outTemp)}. Visa väderprognosen.`}
