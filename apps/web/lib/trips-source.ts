@@ -1,6 +1,10 @@
 import 'server-only';
 import { createClient } from './supabase/server';
-import { loadCommute } from './data';
+import { loadCommute, loadLocate, PLACE } from './data';
+import { doorTimes, DOOR_MAX_MIN } from './door.ts';
+import { positionHistory } from './onboard-source';
+import { positionDevices } from './onboard.ts';
+import { transitGoal } from './transit-source';
 import { ROUTE_KM, delayOf, fromRow, outcome, plausibleTrips, type Ann, type Trip, isMovingo, type Ticket, type TripSource } from './trips.ts';
 
 // Sparar tåg man varit på (vid "Jag är på tåget") och fyller i faktisk ankomst efteråt. Allt går via användarens
@@ -55,8 +59,36 @@ export async function settleTrips(now = Date.now()): Promise<void> {
 }
 
 /** Alla sparade resor, nyast först (efter att färdiga resor fyllts i). */
+/**
+ * Dörr till dörr för pendlingsresor (Eskilstuna C ↔ Stockholm C): när man lämnade hemmet/jobbet och var framme,
+ * ur positionshistoriken runt tåget (`doorTimes`). Bara klockslagen sparas. Varje resa prövas en gång när
+ * historiken är komplett (90 min efter ankomst), högst 5 per anrop och 30 dagar bakåt. Fel ignoreras.
+ */
+export async function settleDoor(now = Date.now()): Promise<void> {
+  try {
+    const work = transitGoal()?.at;
+    if (!work) return;
+    const sb = await createClient();
+    const { data } = await sb.from('train_trips').select('ident,dep,arr,actual_arr,from_sig,to_sig').eq('door_checked', false).eq('hidden', false)
+      .in('from_sig', ['Et', 'Cst']).lt('arr', iso(now - DOOR_MAX_MIN * 60_000)).gt('arr', iso(now - 30 * 86400_000)).order('arr', { ascending: false }).limit(5);
+    if (!data?.length) return;
+    const locate = await loadLocate();
+    const devices = positionDevices(locate.members, locate.items, process.env.HOUSEHOLD ?? '');
+    for (const r of data) {
+      const dep = Date.parse(r.dep as string), arr = Date.parse((r.actual_arr ?? r.arr) as string), toWork = r.from_sig === 'Et';
+      const pos = devices.length ? await positionHistory(devices, dep - 12 * 3600_000, arr + DOOR_MAX_MIN * 60_000) : [];
+      const d = doorTimes(pos, toWork ? PLACE : work, toWork ? work : PLACE, dep);
+      await sb.from('train_trips').update({ door_checked: true, door_from: d ? iso(d.from) : null, door_to: d ? iso(d.to) : null })
+        .eq('ident', r.ident).eq('dep', r.dep);
+    }
+  } catch {
+    // Tomt: rutan visas när det finns mätta resor.
+  }
+}
+
 export async function loadTrips(): Promise<Trip[]> {
   await settleTrips();
+  await settleDoor();
   try {
     const sb = await createClient();
     const { data } = await sb.from('train_trips').select('*').eq('hidden', false).order('dep', { ascending: false }).limit(2000);

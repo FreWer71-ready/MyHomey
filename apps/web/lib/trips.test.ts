@@ -143,3 +143,10 @@ test('plausibleTrips: två tåg i samma riktning efter varandra räknas inte bå
   const late = t(h(19, 0), h(20, 10), 'Cst', 'Et', 'user');
   assert.deepEqual(plausibleTrips([home, late]), [home, late]); // hann tillbaka emellan
 });
+
+test('doorStats: snitt för mätta pendlingsresor, per riktning', async () => {
+  const { doorStats } = await import('./trips.ts');
+  const b = { ident: '1', dep: 0, arr: 0, product: null, km: 109, actualArr: null, delayMin: null, canceled: false, settled: true, claim: 'none' } as Trip;
+  const r = doorStats([{ ...b, from: 'Et', to: 'Cst', doorMin: 90 }, { ...b, from: 'Et', to: 'Cst', doorMin: 100 }, { ...b, from: 'Cst', to: 'Et', doorMin: 80 }, { ...b, from: 'Cst', to: 'Et', doorMin: null }]);
+  assert.deepEqual(r, { doorKnown: 3, doorAvg: 90, doorOut: 95, doorHome: 80 });
+});
