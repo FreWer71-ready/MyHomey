@@ -185,3 +185,26 @@ export function withLive(trips: Trip[], trains: Train[]): Trip[] {
     return { ...t, live: { delay, canceled: m.canceled, arrEst: t.arr + delay * 60_000 } };
   });
 }
+
+const RANK: Record<TripSource, number> = { user: 0, gps: 1, guess: 2 };
+/** Minsta tid efter ankomst innan man kan åka samma sträcka igen (man måste ta sig tillbaka först). */
+export const SAME_DIR_GAP_MIN = 60;
+
+/**
+ * Tar bort omöjliga resor: två tåg i samma riktning efter varandra (nästa avgår före förra ankomsten
+ * + `SAME_DIR_GAP_MIN`) kan inte båda stämma. Kvar blir den säkraste (bekräftad före GPS före gissad),
+ * vid lika den tidigare. Ordningen i listan behålls.
+ */
+export function plausibleTrips<T extends Pick<Trip, 'dep' | 'arr' | 'from' | 'to' | 'source'>>(trips: T[]): T[] {
+  const drop = new Set<T>();
+  let prev: T | null = null;
+  for (const t of [...trips].sort((a, b) => a.dep - b.dep)) {
+    if (prev && prev.from === t.from && prev.to === t.to && t.dep < prev.arr + SAME_DIR_GAP_MIN * 60_000) {
+      const better = RANK[t.source ?? 'user'] < RANK[prev.source ?? 'user'];
+      if (better) { drop.add(prev); prev = t; } else drop.add(t);
+      continue;
+    }
+    prev = t;
+  }
+  return trips.filter((t) => !drop.has(t));
+}

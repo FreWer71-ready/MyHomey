@@ -1,7 +1,7 @@
 import 'server-only';
 import { createClient } from './supabase/server';
 import { loadCommute } from './data';
-import { ROUTE_KM, delayOf, fromRow, outcome, type Ann, type Trip, isMovingo, type Ticket, type TripSource } from './trips.ts';
+import { ROUTE_KM, delayOf, fromRow, outcome, plausibleTrips, type Ann, type Trip, isMovingo, type Ticket, type TripSource } from './trips.ts';
 
 // Sparar tåg man varit på (vid "Jag är på tåget") och fyller i faktisk ankomst efteråt. Allt går via användarens
 // inloggning och hushållets RLS. Trafikverket ger ankomsttider bara ett par timmar bakåt, så resor fylls i
@@ -60,7 +60,8 @@ export async function loadTrips(): Promise<Trip[]> {
   try {
     const sb = await createClient();
     const { data } = await sb.from('train_trips').select('*').eq('hidden', false).order('dep', { ascending: false }).limit(2000);
-    return (data ?? []).map((r) => fromRow(r as never));
+    // Två tåg i samma riktning efter varandra kan inte båda stämma: bara den säkraste tas med (statistik, ersättning, lista).
+    return plausibleTrips((data ?? []).map((r) => fromRow(r as never)));
   } catch {
     return [];
   }
@@ -80,8 +81,16 @@ export async function saveTrip(t: { ident: string; dep: number; arr: number | nu
   if (t.arr == null) return;
   try {
     const sb = await createClient();
+    const from = toWork ? 'Et' : 'Cst', to = toWork ? 'Cst' : 'Et';
+    // Finns redan ett tåg i samma riktning strax före eller efter sparas inte en gissning som inte kan stämma.
+    const { data: near } = await sb.from('train_trips').select('ident,dep,arr,source').eq('from_sig', from).eq('hidden', false)
+      .gt('dep', iso(t.dep - 4 * 3600_000)).lt('dep', iso(t.arr + 2 * 3600_000));
+    const others = (near ?? []).filter((r) => r.ident !== t.ident)
+      .map((r) => ({ dep: Date.parse(r.dep as string), arr: Date.parse(r.arr as string), from, to, source: r.source as TripSource }));
+    const me = { dep: t.dep, arr: t.arr, from, to, source };
+    if (others.length && !plausibleTrips([...others, me]).includes(me)) return;
     await sb.from('train_trips').upsert(
-      { ident: t.ident, dep: iso(t.dep), arr: iso(t.arr), from_sig: toWork ? 'Et' : 'Cst', to_sig: toWork ? 'Cst' : 'Et', product: t.product, km: ROUTE_KM, source },
+      { ident: t.ident, dep: iso(t.dep), arr: iso(t.arr), from_sig: from, to_sig: to, product: t.product, km: ROUTE_KM, source },
       { onConflict: 'household_id,ident,dep', ignoreDuplicates: true },
     );
   } catch { /* nästa sidvisning försöker igen */ }
