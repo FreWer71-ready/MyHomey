@@ -10,6 +10,8 @@ export const isRange = (r: string | undefined): r is RangeKey => !!r && r in RAN
 
 const date = (ms: number) => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Stockholm', weekday: 'short', day: 'numeric', month: 'short' }).format(ms);
 const dur = (min: number) => (min >= 60 ? `${Math.floor(min / 60)} h ${Math.round(min % 60)} min` : `${Math.round(min)} min`);
+/** Kort tid för smala rutor: "1:25". */
+const hm = (min: number) => { const r = Math.round(min); return `${Math.floor(r / 60)}:${String(r % 60).padStart(2, '0')}`; };
 const num = (v: number, d = 1) => v.toLocaleString('sv-SE', { maximumFractionDigits: d });
 const chip = (on: boolean) => `pill ${on ? 'on' : ''}`;
 
@@ -83,6 +85,13 @@ export function TrainHistory({ trips, range, ticket }: { trips: Trip[]; range: R
             <Tile label="Medelförsening">{x.known ? `${num(x.avg)} min` : '–'}</Tile>
             <Tile label="Total försening">{x.known ? dur(x.total) : '–'}</Tile>
             <Tile label="Inställda">{x.canceled}</Tile>
+            {/* Dörr till dörr: bara när det finns mätta pendlingsresor (snitt; till jobbet / hem när båda finns). */}
+            {x.doorKnown > 0 && x.doorAvg != null && (
+              <Tile label={x.doorOut != null && x.doorHome != null ? 'Dörr till dörr · jobb / hem' : 'Dörr till dörr'}
+                aria={`Dörr till dörr i snitt ${dur(x.doorAvg)}${x.doorOut != null && x.doorHome != null ? `, till jobbet ${dur(x.doorOut)}, hem ${dur(x.doorHome)}` : ''}`}>
+                {x.doorOut != null && x.doorHome != null ? <>{hm(x.doorOut)}<span className="text-dim">/</span>{hm(x.doorHome)}</> : hm(x.doorAvg)}
+              </Tile>
+            )}
           </div>
         </section>
       ))}

@@ -23,14 +23,16 @@ export async function detectTrain(pos: Pos | null, now = Date.now(), allowed?: S
 }
 
 /** Positionshistorik sedan `since` (tabellen readings): visar att man var vid stationen även när man har lämnat den. */
-export async function positionHistory(devices: { id: string; src: Pos['src'] }[], since: number): Promise<Pos[]> {
+export async function positionHistory(devices: { id: string; src: Pos['src'] }[], since: number, until?: number): Promise<Pos[]> {
   if (!devices.length) return [];
   try {
     const sb = await createClient();
-    const { data } = await sb.from('readings').select('device_id,capability_id,ts,value')
+    let q = sb.from('readings').select('device_id,capability_id,ts,value')
       .in('device_id', devices.map((d) => d.id))
       .in('capability_id', ['life360_latitude', 'life360_longitude', 'measure_latitude', 'measure_longitude'])
-      .gte('ts', new Date(since).toISOString()).order('ts', { ascending: true }).limit(1000);
+      .gte('ts', new Date(since).toISOString());
+    if (until != null) q = q.lte('ts', new Date(until).toISOString());
+    const { data } = await q.order('ts', { ascending: true }).limit(1000);
     return pairReadings((data ?? []) as never, devices);
   } catch {
     return [];
