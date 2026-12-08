@@ -3,7 +3,8 @@ import { createClient } from './supabase/server';
 import { loadCommute, loadLocate, PLACE } from './data';
 import { doorTimes, DOOR_MAX_MIN } from './door.ts';
 import { positionHistory } from './onboard-source';
-import { positionDevices } from './onboard.ts';
+import { positionDevices, TERMINALS } from './onboard.ts';
+import { matchRide, rideFrom, type RideTrain } from './ride.ts';
 import { transitGoal } from './transit-source';
 import { ROUTE_KM, delayOf, fromRow, outcome, plausibleTrips, type Ann, type Trip, isMovingo, type Ticket, type TripSource } from './trips.ts';
 
@@ -64,12 +65,33 @@ export async function settleTrips(now = Date.now()): Promise<void> {
  * ur positionshistoriken runt tåget (`doorTimes`). Bara klockslagen sparas. Varje resa prövas en gång när
  * historiken är komplett (90 min efter ankomst), högst 5 per anrop och 30 dagar bakåt. Fel ignoreras.
  */
+type Ann2 = { AdvertisedTrainIdent?: string; AdvertisedTimeAtLocation?: string; EstimatedTimeAtLocation?: string; TimeAtLocation?: string;
+  Canceled?: boolean; ProductInformation?: { Description?: string }[] };
+
+/** Rätt tåg ur positionen: avgångarna runt tiden man lämnade stationen (`trafik` { rides }) matchas mot resan (`matchRide`). */
+async function rideFix(sb: Awaited<ReturnType<typeof createClient>>, pos: Parameters<typeof rideFrom>[0], from: 'Et' | 'Cst') {
+  const [a, b] = from === 'Et' ? [TERMINALS[0], TERMINALS[1]] : [TERMINALS[1], TERMINALS[0]];
+  const ride = rideFrom(pos, a, b);
+  if (!ride) return null;
+  const { data } = await sb.functions.invoke('trafik', { body: { rides: { from, at: iso(ride.lastNear) } } });
+  if (!data?.departures) return null;
+  const t = (x: Ann2) => Date.parse((x.TimeAtLocation ?? x.EstimatedTimeAtLocation ?? x.AdvertisedTimeAtLocation)!);
+  const arrs = new Map<string, Ann2>();
+  for (const x of (data.arrivals ?? []) as Ann2[]) if (x.AdvertisedTrainIdent && x.AdvertisedTimeAtLocation) arrs.set(x.AdvertisedTrainIdent, x);
+  const list: (RideTrain & { product?: string; plan: number | null })[] = (data.departures as Ann2[]).filter((x) => x.AdvertisedTrainIdent && x.AdvertisedTimeAtLocation)
+    .map((x) => ({ ident: x.AdvertisedTrainIdent!, dep: Date.parse(x.AdvertisedTimeAtLocation!), actual: t(x),
+      arr: arrs.has(x.AdvertisedTrainIdent!) ? t(arrs.get(x.AdvertisedTrainIdent!)!) : null,
+      plan: arrs.has(x.AdvertisedTrainIdent!) ? Date.parse(arrs.get(x.AdvertisedTrainIdent!)!.AdvertisedTimeAtLocation!) : null, canceled: x.Canceled, product: x.ProductInformation?.[0]?.Description }));
+  const m = matchRide(ride, list);
+  return m ? (m as RideTrain & { product?: string; plan: number | null }) : null;
+}
+
 export async function settleDoor(now = Date.now()): Promise<void> {
   try {
     const work = transitGoal()?.at;
     if (!work) return;
     const sb = await createClient();
-    const { data } = await sb.from('train_trips').select('ident,dep,arr,actual_arr,from_sig,to_sig').eq('door_checked', false).eq('hidden', false)
+    const { data } = await sb.from('train_trips').select('ident,dep,arr,actual_arr,from_sig,to_sig,source,product').eq('door_checked', false).eq('hidden', false)
       .in('from_sig', ['Et', 'Cst']).lt('arr', iso(now - DOOR_MAX_MIN * 60_000)).gt('arr', iso(now - 30 * 86400_000)).order('arr', { ascending: false }).limit(5);
     if (!data?.length) return;
     const locate = await loadLocate();
@@ -78,8 +100,19 @@ export async function settleDoor(now = Date.now()): Promise<void> {
       const dep = Date.parse(r.dep as string), arr = Date.parse((r.actual_arr ?? r.arr) as string), toWork = r.from_sig === 'Et';
       const pos = devices.length ? await positionHistory(devices, dep - 12 * 3600_000, arr + DOOR_MAX_MIN * 60_000) : [];
       const d = doorTimes(pos, toWork ? PLACE : work, toWork ? work : PLACE, dep);
-      await sb.from('train_trips').update({ door_checked: true, door_from: d ? iso(d.from) : null, door_to: d ? iso(d.to) : null })
-        .eq('ident', r.ident).eq('dep', r.dep);
+      const door = { door_checked: true, door_from: d ? iso(d.from) : null, door_to: d ? iso(d.to) : null };
+      // Gissat tåg: positionen visar när man lämnade stationen och kom fram, då byts det mot tåget som faktiskt gick då.
+      const right = r.source === 'user' ? null : await rideFix(sb, pos.filter((p) => p.ts >= dep - 3 * 3600_000), r.from_sig as 'Et' | 'Cst');
+      if (right && (right.ident !== r.ident || Math.abs(right.dep - dep) > 60_000)) {
+        await sb.from('train_trips').update({ hidden: true, door_checked: true }).eq('ident', r.ident).eq('dep', r.dep);
+        await sb.from('train_trips').upsert(
+          { ident: right.ident, dep: iso(right.dep), arr: iso(right.plan ?? right.arr ?? right.actual), from_sig: r.from_sig, to_sig: r.to_sig,
+            product: right.product ?? r.product, km: ROUTE_KM, source: 'gps', hidden: false, settled: false, ...door },
+          { onConflict: 'household_id,ident,dep' },
+        );
+        continue;
+      }
+      await sb.from('train_trips').update(door).eq('ident', r.ident).eq('dep', r.dep);
     }
   } catch {
     // Tomt: rutan visas när det finns mätta resor.
