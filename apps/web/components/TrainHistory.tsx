@@ -161,10 +161,12 @@ export function TrainHistory({ trips, range, ticket }: { trips: Trip[]; range: R
         <section aria-label="Resor" className="flex flex-col gap-1.5 rounded-[1.5rem] glass p-3">
           <h2 className="text-xl font-extrabold">Resor</h2>
           <ul className="flex flex-col gap-1">
-            {inRange.slice(0, 40).map((t) => {
+            {inRange.slice(0, 40).map((t, i, list) => {
               const b = delayBadge(t);
+              // Hårfin linje mellan dagarna, som i kalenderkorten (7 % vit).
+              const newDay = i > 0 && date(list[i - 1].dep) !== date(t.dep);
               return (
-                <li key={`${t.ident}-${t.dep}`} className="flex min-w-0 items-center gap-2 py-0.5">
+                <li key={`${t.ident}-${t.dep}`} className={`flex min-w-0 items-center gap-2 py-0.5 ${newDay ? 'mt-1 border-t border-white/[0.07] pt-1.5' : ''}`}>
                   <span className="w-[4.25rem] shrink-0 text-[0.9375rem] font-bold">{date(t.dep)}</span>
                   {/* Avgång och tågnummer överst (syns alltid), sträckan under. */}
                   <span className="flex min-w-0 grow flex-col leading-tight">
