@@ -1,3 +1,4 @@
+import { guessTrain } from '@/lib/ride';
 import { notFound } from 'next/navigation';
 import { cookies } from 'next/headers';
 import { FOCUS_COOKIE, parseFocus } from '@/lib/focus-trip';
@@ -8,7 +9,7 @@ import { Icon, type IconName } from '@/components/Icon';
 import { loadCommute, loadLocate, PLACE } from '@/lib/data';
 import { goalEta, origin } from '@/lib/goal';
 import { loadOnward, loadTransit, transitConfigured, transitGoal, transitSearchable } from '@/lib/transit-source';
-import { allPositions, earliestAt, freshestPosition, inferTrain, pickRun, positionDevices, TERMINALS } from '@/lib/onboard';
+import { allPositions, earliestAt, freshestPosition, pickRun, positionDevices, TERMINALS } from '@/lib/onboard';
 import { detectTrain, loadConfirmed, positionHistory } from '@/lib/onboard-source';
 import { TransitTripCard } from '@/components/TransitTrip';
 import { OngoingTrip } from '@/components/OngoingTrip';
@@ -178,8 +179,8 @@ export default async function CommutePage() {
   const focus = parseFocus((await cookies()).get(FOCUS_COOKIE)?.value, nowMs);
   const confirmed = c?.trains ? await loadConfirmed(nowMs) : null;
   let onTrain = confirmed ? { train: confirmed.ident, dist: 0, src: 'user' as const } : c?.trains && !focus ? await detectTrain(freshestPosition(locate.members, locate.items, me), nowMs, new Set(dirTrains.map((t) => t.ident))) : null;
-  // Ingen ny position sedan perrongen strax före en avgång: troligen på det tåget.
-  const guessed = !onTrain && !focus && c?.trains ? inferTrain([...allPositions(locate.members, locate.items, me, nowMs, 2 * 3600_000), ...await positionHistory(positionDevices(locate.members, locate.items, me), nowMs - 2 * 3600_000)], TERMINALS[d0 === 'out' ? 0 : 1], dirTrains, nowMs) : null;
+  // Positionen visar resan (lämnade stationen, framme): det tåget. Annars: ingen ny position sedan perrongen strax före en avgång, troligen på det tåget.
+  const guessed = !onTrain && !focus && c?.trains ? guessTrain([...allPositions(locate.members, locate.items, me, nowMs, 2 * 3600_000), ...await positionHistory(positionDevices(locate.members, locate.items, me), nowMs - 2 * 3600_000)], TERMINALS[d0 === 'out' ? 0 : 1], TERMINALS[d0 === 'out' ? 1 : 0], dirTrains, nowMs) : null;
   if (guessed) onTrain = { train: guessed, dist: 0, src: 'life360' };
   const pool = [...rtTrains, ...(c?.recent?.out ?? []), ...(c?.recent?.home ?? [])];
   const run = confirmed ? pool.find((t) => t.ident === confirmed.ident && t.dep === confirmed.dep) ?? pickRun(pool, confirmed.ident, nowMs)

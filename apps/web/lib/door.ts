@@ -3,7 +3,7 @@ import { km, type LatLon } from './trip.ts';
 
 const MIN = 60_000;
 /** Inom så här många km från hemmet/jobbet räknas man vara där. */
-export const DOOR_KM = 0.4;
+export const DOOR_KM = 0.2;
 /** Längsta tid från dörren till tåget och från tåget till dörren. */
 export const DOOR_MAX_MIN = 90;
 

@@ -3,6 +3,7 @@
 // Med { train: "950" }: tågets alla passager (även driftplatser mellan stationerna) och stationsnamn.
 // Med { area: [minLon, minLat, maxLon, maxLat] }: vägärenden inom rutan (helgtrafik och resor från kalendern).
 // Med { near: [lon, lat] }: tåg (GPS) nära en position, för tågläget.
+// Med { rides: { from, at } }: avgångar (med faktisk tid) och ankomster runt en tid, för att hitta rätt tåg i efterhand.
 // Pendlingens avgångar tas med från 2 h bakåt (avgångna sorteras bort i webben; behövs för "troligen på tåget").
 // Anropas av webben med användarens JWT (eller x-cron-secret vid test). Nyckeln ligger i Vault (trafikverket_api_key).
 // Svarar med Trafikverkets rådata i nedbantad form; tolkningen görs i webben (lib/commute.ts).
@@ -140,6 +141,37 @@ Deno.serve(async (req) => {
   <INCLUDE>Deviation</INCLUDE>
 </QUERY>`);
       const body = { situations: r.Situation ?? [], fetched: new Date().toISOString() };
+      if (areas.size > 50) areas.clear();
+      areas.set(k, { at: Date.now(), body });
+      return json(body);
+    }
+    // Tåg som gått en viss tid: { rides: { from: "Cst" | "Et", at: ISO } } → avgångar från `from` mot andra änden
+    // ±3 h runt `at` med faktisk avgång, och ankomsterna vid andra änden. För att hitta rätt tåg ur positionen i efterhand.
+    if (p.rides && typeof p.rides === "object") {
+      const from = p.rides.from === A ? A : p.rides.from === B ? B : null;
+      const at = typeof p.rides.at === "string" ? Date.parse(p.rides.at) : NaN;
+      if (!from || isNaN(at)) return json({ error: "ogiltig resa" }, 400);
+      const to = from === A ? B : A;
+      const k = `r:${from}:${Math.round(at / 600_000)}`;
+      const hit = areas.get(k);
+      if (hit && Date.now() - hit.at < 300_000) return json(hit.body);
+      const lo = new Date(at - 3 * 3600_000).toISOString(), hi = new Date(at + 3 * 3600_000).toISOString();
+      const [dep, arr] = await query(`
+<QUERY objecttype="TrainAnnouncement" schemaversion="1.9" limit="80" orderby="AdvertisedTimeAtLocation">
+  <FILTER><AND>
+    <EQ name="ActivityType" value="Avgang"/><EQ name="LocationSignature" value="${from}"/><EQ name="Advertised" value="true"/>
+    <GT name="AdvertisedTimeAtLocation" value="${lo}"/><LT name="AdvertisedTimeAtLocation" value="${hi}"/>
+    <OR><EQ name="ToLocation.LocationName" value="${to}"/><EQ name="ViaToLocation.LocationName" value="${to}"/></OR>
+  </AND></FILTER>${TRAIN_FIELDS}
+</QUERY>
+<QUERY objecttype="TrainAnnouncement" schemaversion="1.9" limit="120">
+  <FILTER><AND>
+    <EQ name="ActivityType" value="Ankomst"/><EQ name="LocationSignature" value="${to}"/>
+    <GT name="AdvertisedTimeAtLocation" value="${lo}"/><LT name="AdvertisedTimeAtLocation" value="${new Date(at + 5 * 3600_000).toISOString()}"/>
+  </AND></FILTER>
+  <INCLUDE>AdvertisedTrainIdent</INCLUDE><INCLUDE>AdvertisedTimeAtLocation</INCLUDE><INCLUDE>EstimatedTimeAtLocation</INCLUDE><INCLUDE>TimeAtLocation</INCLUDE>
+</QUERY>`);
+      const body = { departures: dep.TrainAnnouncement ?? [], arrivals: arr.TrainAnnouncement ?? [] };
       if (areas.size > 50) areas.clear();
       areas.set(k, { at: Date.now(), body });
       return json(body);

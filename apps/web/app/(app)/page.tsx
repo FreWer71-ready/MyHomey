@@ -1,3 +1,4 @@
+import { guessTrain } from '@/lib/ride';
 import Link from 'next/link';
 import { TrendArrow } from '@/components/TrendArrow';
 import { Clock } from '@/components/Clock';
@@ -27,7 +28,7 @@ import type { TransitLeg } from '@/lib/transit';
 import { HourStrip } from '@/components/HourStrip';
 import { PingPhoneButton } from '@/components/PingPhoneButton';
 import { pingableNames } from '@/app/actions/ping';
-import { allPositions, earliestAt, freshestPosition, inferTrain, pickRun, positionDevices, TERMINALS } from '@/lib/onboard';
+import { allPositions, earliestAt, freshestPosition, pickRun, positionDevices, TERMINALS } from '@/lib/onboard';
 import { detectTrain, loadConfirmed, positionHistory } from '@/lib/onboard-source';
 import { RoadImpact } from '@/components/RoadImpact';
 import { calendarConfigured, loadCalendarServer } from '@/lib/calendar-source';
@@ -392,9 +393,9 @@ export default async function HomePage() {
   // Användarens bekräftelse ("Jag är på tåget") går före positionen.
   const confirmed = commute?.trains ? await confirmedP : null;
   let onTrain = confirmed ? { train: confirmed.ident, dist: 0, src: 'user' as const } : commute?.trains && !focus ? await detectTrain(freshestPosition(locate.members, locate.items, me, now), now, new Set(dirTrains.map((t) => t.ident))) : null;
-  // Ingen ny position sedan perrongen strax före en avgång: troligen på det tåget.
+  // Positionen visar resan (lämnade stationen, framme): det tåget. Annars: ingen ny position sedan perrongen strax före en avgång, troligen på det tåget.
   // Dagens resa går före tågläget: pendlingståget söks eller gissas inte då (bara ett bekräftat tåg).
-  const guessed = !onTrain && !focus && commute?.trains ? inferTrain([...allPositions(locate.members, locate.items, me, now, 2 * 3600_000), ...await positionP], TERMINALS[dir === 'out' ? 0 : 1], dirTrains, now) : null;
+  const guessed = !onTrain && !focus && commute?.trains ? guessTrain([...allPositions(locate.members, locate.items, me, now, 2 * 3600_000), ...await positionP], TERMINALS[dir === 'out' ? 0 : 1], TERMINALS[dir === 'out' ? 1 : 0], dirTrains, now) : null;
   sw.mark('tagslage');
   if (guessed) onTrain = { train: guessed, dist: 0, src: 'life360' };
   const allTrains = commute ? [...commute.out, ...commute.home, ...commute.all, ...(commute.recent?.out ?? []), ...(commute.recent?.home ?? [])] : [];
