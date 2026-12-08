@@ -31,7 +31,7 @@ function delayBadge(t: Trip): { text: string; color: string | null } {
 const route = (t: Trip) => `${station(t.from)} → ${station(t.to)}`;
 
 /** En statistikruta: etikett överst, värdet stort. `aria` ersätter värdet för skärmläsare (t.ex. "7/3/1"). */
-function Tile({ label, aria, toggle, children }: { label: string; aria?: string; toggle?: string; children: React.ReactNode }) {
+export function Tile({ label, aria, toggle, children }: { label: string; aria?: string; toggle?: string; children: React.ReactNode }) {
   // `toggle`: rutan är en knapp (dold kryssruta) som visar/döljer extra rader i listan (CSS `:has`, ingen JS).
   const Box = toggle ? 'label' : 'div';
   return (

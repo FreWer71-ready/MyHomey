@@ -334,16 +334,17 @@ async function loadHueScenesFresh(): Promise<{ connected: boolean; scenes: HueSc
 export type WineCellar = { total: number; by_color: Record<string, number>; latest: { name?: string; producer?: string; year?: number } | null; bottles?: WineBottle[] | null; updated_at: string };
 
 /** Vilka Historik-vyer som har data för hushållet. Flikar utan data visas inte. */
-export type HistoryAvail = { caps: Set<string>; trips: boolean; road: boolean };
+export type HistoryAvail = { caps: Set<string>; trips: boolean; road: boolean; flights: boolean };
 async function loadHistoryAvailFresh(): Promise<HistoryAvail> {
-  if (DEMO) return { caps: new Set(['measure_temperature', 'measure_humidity', 'measure_power', 'meter_power', 'measure_luminance', 'onoff', 'alarm_motion']), trips: true, road: true };
+  if (DEMO) return { caps: new Set(['measure_temperature', 'measure_humidity', 'measure_power', 'meter_power', 'measure_luminance', 'onoff', 'alarm_motion']), trips: true, road: true, flights: false };
   const sb = await createClient();
-  const [caps, trips, road] = await Promise.all([
+  const [caps, trips, road, flights] = await Promise.all([
     sb.from('capability_state').select('capability_id'),
     sb.from('train_trips').select('ident', { count: 'exact', head: true }).eq('hidden', false), // tabellen har ingen kolumn id (nyckel: household_id, ident, dep)
     loadRoadHistory('429', '24h').catch(() => []),
+    sb.from('flights').select('id', { count: 'exact', head: true }).eq('hidden', false),
   ]);
-  return { caps: new Set((caps.data ?? []).map((c) => c.capability_id as string)), trips: (trips.count ?? 0) > 0, road: road.length > 0 };
+  return { caps: new Set((caps.data ?? []).map((c) => c.capability_id as string)), trips: (trips.count ?? 0) > 0, road: road.length > 0, flights: (flights.count ?? 0) > 0 };
 }
 export const loadHistoryAvail = cache(loadHistoryAvailFresh);
 
