@@ -16,6 +16,11 @@ const chip = (on: boolean) => `pill ${on ? 'on' : ''}`;
 /** Försening som kort text och färg: grön i tid, gul från 5 min, röd från 20 min, grå när den inte är känd. */
 function delayBadge(t: Trip): { text: string; color: string | null } {
   if (t.canceled) return { text: 'Inställt', color: TONE_COLOR.bad };
+  if (t.delayMin == null && t.live) {
+    const d = t.live.delay;
+    if (t.live.canceled) return { text: 'Inställt', color: TONE_COLOR.bad };
+    return { text: d >= 1 ? `+${d} min` : 'I tid', color: d >= CLAIM_MIN ? TONE_COLOR.bad : d >= DELAYED_MIN ? TONE_COLOR.warn : TONE_COLOR.ok };
+  }
   if (t.delayMin == null) return { text: t.settled ? 'Okänd' : 'Väntar', color: null };
   if (t.delayMin >= CLAIM_MIN) return { text: `+${t.delayMin} min`, color: TONE_COLOR.bad };
   if (t.delayMin >= DELAYED_MIN) return { text: `+${t.delayMin} min`, color: TONE_COLOR.warn };
@@ -164,7 +169,7 @@ export function TrainHistory({ trips, range, ticket }: { trips: Trip[]; range: R
                   {/* Avgång och tågnummer överst (syns alltid), sträckan under. */}
                   <span className="flex min-w-0 grow flex-col leading-tight">
                     <span className="text-[0.9375rem] font-semibold tabular-nums">{hhmm(t.dep)} · {t.product ?? 'Tåg'} {t.ident}</span>
-                    <span className="truncate text-[0.875rem] text-dim">{route(t)}{t.source === 'guess' ? ' · gissad' : t.source === 'gps' ? ' · via GPS' : ''}</span>
+                    <span className="truncate text-[0.875rem] text-dim">{route(t)}{t.source === 'guess' ? ' · gissad' : t.source === 'gps' ? ' · via GPS' : ''}{t.live && !t.live.canceled ? (t.live.arrEst > Date.now() ? ` · på väg, framme ca ${hhmm(t.live.arrEst)}` : ` · framme ca ${hhmm(t.live.arrEst)}, stäms av`) : ''}</span>
                   </span>
                   <span className="shrink-0 text-[0.9375rem] font-bold tabular-nums" style={b.color ? { color: b.color } : undefined}>{b.text}</span>
                   <DeleteTrip ident={t.ident} dep={t.dep} />

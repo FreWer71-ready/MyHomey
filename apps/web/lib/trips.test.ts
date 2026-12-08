@@ -118,3 +118,14 @@ test('stats: pendling (Eskilstuna–Stockholm) skiljs från totalen', () => {
   assert.equal(isCommute({ from: 'Et', to: 'Cst' }), true);
   assert.equal(isCommute({ from: 'Eskilstuna C', to: 'Linköping C' }), false);
 });
+
+test('withLive: ej avstämd resa får försening och beräknad ankomst ur trafiken', async () => {
+  const { withLive } = await import('./trips.ts');
+  const dep = Date.parse('2026-12-08T16:28:00+01:00'), arr = dep + 71 * 60_000;
+  const base = { ident: '10923', dep, arr, from: 'Cst', to: 'Et', product: null, km: 109, actualArr: null, delayMin: null, canceled: false, claim: 'none' } as Trip;
+  const train = { id: 'x', ident: '10923', dep: dep + 60_000, est: null, delay: 4, canceled: false, track: null, dest: 'Eskilstuna C', arr, notes: [], product: null };
+  const [a, b, c] = withLive([{ ...base, settled: false }, { ...base, settled: true }, { ...base, ident: '955', settled: false }], [train]);
+  assert.deepEqual(a.live, { delay: 4, canceled: false, arrEst: arr + 4 * 60_000 });
+  assert.equal(b.live, undefined);
+  assert.equal(c.live, undefined);
+});
