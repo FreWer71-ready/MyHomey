@@ -3,7 +3,10 @@ import { HistoryChart } from '@/components/HistoryChart';
 import { Icon, type IconName } from '@/components/Icon';
 import { LightTimeline } from '@/components/LightTimeline';
 import { ScrollActive } from '@/components/ScrollActive';
+import { FlightHistory } from '@/components/FlightHistory';
 import { TrainHistory, isRange } from '@/components/TrainHistory';
+import { loadFlights, settleFlights } from '@/lib/flights-source';
+import { withDeadline } from '@/lib/timing';
 import { loadTrips, settleTrips, ticket } from '@/lib/trips-source';
 import { withLive } from '@/lib/trips';
 
@@ -14,7 +17,7 @@ import {
 
 export const dynamic = 'force-dynamic';
 
-type View = MetricKey | 'lights' | 'presence' | 'wine' | 'road' | 'train';
+type View = MetricKey | 'lights' | 'presence' | 'wine' | 'road' | 'train' | 'flight';
 const VIEWS: { key: View; label: string; icon: IconName }[] = [
   { key: 'temp', label: METRICS.temp.label, icon: 'thermo' },
   { key: 'hum', label: 'Fukt', icon: 'drop' },
@@ -25,6 +28,7 @@ const VIEWS: { key: View; label: string; icon: IconName }[] = [
   { key: 'presence', label: 'Närvaro', icon: 'home' },
   { key: 'road', label: 'Vägväder', icon: 'road' },
   { key: 'train', label: 'Tåg', icon: 'train' },
+  { key: 'flight', label: 'Flyg', icon: 'plane' },
   { key: 'wine', label: 'Vinkällare', icon: 'wine' },
 ];
 // Trafikverkets vägväderstationer längs pendlingen (samma som på Pendling).
@@ -74,14 +78,17 @@ export default async function HistoryPage({
   searchParams,
 }: { searchParams: Promise<{ m?: string; p?: string; s?: string; r?: string }> }) {
   const { m, p, s: sel, r } = await searchParams;
-  const wanted: View = m === 'lights' || m === 'presence' || m === 'wine' || m === 'road' || m === 'train' ? m : isMetric(m) ? m : 'temp';
+  const wanted: View = m === 'lights' || m === 'presence' || m === 'wine' || m === 'road' || m === 'train' || m === 'flight' ? m : isMetric(m) ? m : 'temp';
   const period: PeriodKey = isPeriod(p) ? p : '24h';
   // Flikar utan data för hushållet visas inte. Kommer data in dyker fliken upp av sig själv.
+  // Flyg: leta nya flyg (kalender, position) vid varje besök, så att fliken dyker upp av sig själv. På Flyg väntar sidan
+  // på det; annars högst 1,5 s (resten fortsätter i bakgrunden, och nästa besök tar vid där genomsökningen slutade).
+  await (m === 'flight' ? settleFlights() : withDeadline(settleFlights(), 1500, undefined));
   const [wine, avail] = await Promise.all([loadWine(), loadHistoryAvail()]);
   const has = (v: View) => v === 'temp' ? avail.caps.has('measure_temperature') : v === 'hum' ? avail.caps.has('measure_humidity') : v === 'lux' ? avail.caps.has('measure_luminance')
     : v === 'power' ? avail.caps.has('measure_power') || avail.caps.has('measure_power.homey') : v === 'energy' ? avail.caps.has('meter_power')
     : v === 'lights' ? avail.caps.has('onoff') : v === 'presence' ? avail.caps.has('alarm_motion')
-    : v === 'wine' ? !!wine : v === 'train' ? avail.trips : avail.road;
+    : v === 'wine' ? !!wine : v === 'train' ? avail.trips : v === 'flight' ? avail.flights : avail.road;
   const views = VIEWS.filter((v) => has(v.key));
   if (!views.length) {
     return (
@@ -92,7 +99,7 @@ export default async function HistoryPage({
     );
   }
   const view: View = views.some((v) => v.key === wanted) ? wanted : views[0].key;
-  const metric: MetricKey = view === 'lights' || view === 'presence' || view === 'wine' || view === 'road' || view === 'train' ? 'temp' : view;
+  const metric: MetricKey = view === 'lights' || view === 'presence' || view === 'wine' || view === 'road' || view === 'train' || view === 'flight' ? 'temp' : view;
   const cfg = METRICS[metric];
   const winePts = view === 'wine' ? await loadWineHistory() : ([] as [number, number][]);
   const roadStation = ROAD_STATIONS.some(([id]) => id === sel) ? sel! : '429';
@@ -103,7 +110,8 @@ export default async function HistoryPage({
     const [list, c] = await Promise.all([loadTrips(), loadCommute().catch(() => null)]);
     return c ? withLive(list, [...c.out, ...c.home, ...(c.recent?.out ?? []), ...(c.recent?.home ?? [])]) : list;
   })() : [];
-  const [series, timeline] = view === 'wine' || view === 'road' || view === 'train'
+  const flights = view === 'flight' ? await loadFlights() : [];
+  const [series, timeline] = view === 'wine' || view === 'road' || view === 'train' || view === 'flight'
     ? [[], null]
     : view === 'lights' || view === 'presence'
       ? [[], await (view === 'presence' ? loadPresenceTimeline(period) : loadLightTimeline(period))]
@@ -123,7 +131,7 @@ export default async function HistoryPage({
       <ScrollActive />
       <header className="flex flex-col gap-2 md:flex-row md:flex-wrap md:items-center md:justify-between md:gap-3">
         <h1 className="text-[2rem] leading-tight font-extrabold tracking-tight">Historik</h1>
-        {view !== 'wine' && view !== 'train' && <nav aria-label="Period" className={scrollRow}>
+        {view !== 'wine' && view !== 'train' && view !== 'flight' && <nav aria-label="Period" className={scrollRow}>
           {(Object.keys(PERIODS) as PeriodKey[]).map((k) => (
             <Link key={k} href={href(view, k, sel)} aria-current={k === period ? 'page' : undefined} className={chip(k === period)}>
               {PERIODS[k].label}
@@ -196,6 +204,7 @@ export default async function HistoryPage({
         </section>
       )}
 
+      {view === 'flight' && <FlightHistory flights={flights} range={isRange(r) ? r : '365d'} />}
       {view === 'train' && <TrainHistory trips={trips} range={isRange(r) ? r : '30d'} ticket={ticket()} />}
 
       {view === 'road' && (
@@ -209,7 +218,7 @@ export default async function HistoryPage({
         </>
       )}
 
-      {!timeline && view !== 'wine' && view !== 'road' && view !== 'train' && (
+      {!timeline && view !== 'wine' && view !== 'road' && view !== 'train' && view !== 'flight' && (
         <section className="rounded-[1.5rem] glass p-3">
           {chartSeries.length ? (
             <HistoryChart
