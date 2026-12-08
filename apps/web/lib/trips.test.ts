@@ -129,3 +129,17 @@ test('withLive: ej avstämd resa får försening och beräknad ankomst ur trafik
   assert.equal(b.live, undefined);
   assert.equal(c.live, undefined);
 });
+
+test('plausibleTrips: två tåg i samma riktning efter varandra räknas inte båda', async () => {
+  const { plausibleTrips } = await import('./trips.ts');
+  const h = (hh: number, mm = 0) => Date.parse(`2026-12-08T${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}:00+01:00`);
+  const t = (dep: number, arr: number, from: string, to: string, source: 'user' | 'gps' | 'guess') => ({ dep, arr, from, to, source });
+  const a = t(h(16, 28), h(17, 39), 'Cst', 'Et', 'guess'), b = t(h(16, 51), h(17, 56), 'Cst', 'Et', 'guess');
+  assert.deepEqual(plausibleTrips([b, a]), [a]); // lika säkra: den tidigare
+  const c = t(h(16, 51), h(17, 56), 'Cst', 'Et', 'user');
+  assert.deepEqual(plausibleTrips([a, c]), [c]); // bekräftad går före gissad
+  const back = t(h(7, 0), h(8, 10), 'Et', 'Cst', 'user'), home = t(h(16, 28), h(17, 39), 'Cst', 'Et', 'user');
+  assert.deepEqual(plausibleTrips([back, home]), [back, home]); // olika riktning
+  const late = t(h(19, 0), h(20, 10), 'Cst', 'Et', 'user');
+  assert.deepEqual(plausibleTrips([home, late]), [home, late]); // hann tillbaka emellan
+});
