@@ -4,9 +4,10 @@ import { Icon, type IconName } from '@/components/Icon';
 import { LightTimeline } from '@/components/LightTimeline';
 import { ScrollActive } from '@/components/ScrollActive';
 import { TrainHistory, isRange } from '@/components/TrainHistory';
-import { loadTrips, ticket } from '@/lib/trips-source';
+import { loadTrips, settleTrips, ticket } from '@/lib/trips-source';
+import { withLive } from '@/lib/trips';
 
-import { loadHistory, loadHistoryAvail, loadLightTimeline, loadPresenceTimeline, loadRoadHistory, loadWine, loadWineHistory, type RoadHistRow } from '@/lib/data';
+import { loadCommute, loadHistory, loadHistoryAvail, loadLightTimeline, loadPresenceTimeline, loadRoadHistory, loadWine, loadWineHistory, type RoadHistRow } from '@/lib/data';
 import {
   METRICS, PERIODS, fmtUpdated, fmtValue, isMetric, isPeriod, sumSeries, type MetricKey, type PeriodKey,
 } from '@/lib/history';
@@ -96,7 +97,12 @@ export default async function HistoryPage({
   const winePts = view === 'wine' ? await loadWineHistory() : ([] as [number, number][]);
   const roadStation = ROAD_STATIONS.some(([id]) => id === sel) ? sel! : '429';
   const roadRows = view === 'road' ? await loadRoadHistory(roadStation, period) : [];
-  const trips = view === 'train' ? await loadTrips() : [];
+  // Tåg: stäm av ankomna resor först (annars bara på Pendling), och visa pågående resors läge ur trafiken.
+  const trips = view === 'train' ? await (async () => {
+    await settleTrips();
+    const [list, c] = await Promise.all([loadTrips(), loadCommute().catch(() => null)]);
+    return c ? withLive(list, [...c.out, ...c.home, ...(c.recent?.out ?? []), ...(c.recent?.home ?? [])]) : list;
+  })() : [];
   const [series, timeline] = view === 'wine' || view === 'road' || view === 'train'
     ? [[], null]
     : view === 'lights' || view === 'presence'

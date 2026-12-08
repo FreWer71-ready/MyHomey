@@ -1,6 +1,6 @@
 // Tågresor jag varit på: statistik (resor, mil, förseningar) och ersättningslista. Ren logik (testas i trips.test.ts);
 // hämtning och sparande i trips-source.ts.
-import { station } from './commute.ts';
+import { station, type Train } from './commute.ts';
 
 /** Spårvägen Eskilstuna C – Stockholm C i km. */
 export const ROUTE_KM = 109;
@@ -17,6 +17,7 @@ export type Trip = {
   ident: string; dep: number; arr: number; from: string; to: string; product: string | null; km: number;
   actualArr: number | null; delayMin: number | null; canceled: boolean; settled: boolean; claim: Claim;
   /** Hur resan hittades: bekräftad av användaren, tågets GPS eller gissad ur positionen. */ source?: TripSource;
+  /** Inte avstämd än: aktuell försening och beräknad ankomst ur trafikläget (`withLive`). */ live?: { delay: number; canceled: boolean; arrEst: number };
 };
 export type TripSource = 'user' | 'gps' | 'guess';
 type Row = {
@@ -169,4 +170,18 @@ export function compensation(t: Trip, ticket: Ticket): { pct: number; kr: number
   const pct = compPct(t.delayMin ?? 0);
   const kr = ticket.price != null && pct > 0 ? Math.round((ticket.price / MOVINGO_DAYS[ticket.type]) * (pct / 100)) : null;
   return { pct, kr };
+}
+
+/**
+ * Resor som inte är avstämda (pågår eller väntar på Trafikverket) får aktuell försening och beräknad ankomst
+ * ur pendlingens tåg (samma tågnummer, avgång inom 30 min). Övriga lämnas orörda.
+ */
+export function withLive(trips: Trip[], trains: Train[]): Trip[] {
+  return trips.map((t) => {
+    if (t.settled) return t;
+    const m = trains.find((x) => x.ident === t.ident && Math.abs(x.dep - t.dep) < 30 * 60_000);
+    if (!m) return t;
+    const delay = Math.max(0, m.delay);
+    return { ...t, live: { delay, canceled: m.canceled, arrEst: t.arr + delay * 60_000 } };
+  });
 }
