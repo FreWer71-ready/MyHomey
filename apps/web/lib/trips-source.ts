@@ -25,6 +25,9 @@ export async function logTrip(ident: string, dep: number): Promise<void> {
     { ident, dep: iso(dep), arr: iso(t.arr!), from_sig: out ? 'Et' : 'Cst', to_sig: out ? 'Cst' : 'Et', product: t.product, km: ROUTE_KM, source: 'user', hidden: false },
     { onConflict: 'household_id,ident,dep' },
   );
+  // Man åker ett tåg i taget: gissade tåg (position/GPS) som överlappar det bekräftade döljs i historiken.
+  await sb.from('train_trips').update({ hidden: true }).in('source', ['guess', 'gps']).neq('ident', ident)
+    .lt('dep', iso(t.arr!)).gt('arr', iso(dep));
 }
 
 /** Tar bort en resa som inte har avgått (man tryckte "Inte på tåget" i tid). */
