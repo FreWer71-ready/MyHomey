@@ -31,12 +31,15 @@ function delayBadge(t: Trip): { text: string; color: string | null } {
 const route = (t: Trip) => `${station(t.from)} → ${station(t.to)}`;
 
 /** En statistikruta: etikett överst, värdet stort. `aria` ersätter värdet för skärmläsare (t.ex. "7/3/1"). */
-function Tile({ label, aria, children }: { label: string; aria?: string; children: React.ReactNode }) {
+function Tile({ label, aria, toggle, children }: { label: string; aria?: string; toggle?: string; children: React.ReactNode }) {
+  // `toggle`: rutan är en knapp (dold kryssruta) som visar/döljer extra rader i listan (CSS `:has`, ingen JS).
+  const Box = toggle ? 'label' : 'div';
   return (
-    <div className="flex min-w-0 flex-col rounded-[1.25rem] glass px-3 py-2">
+    <Box className={`flex min-w-0 flex-col rounded-[1.25rem] glass px-3 py-2 ${toggle ? 'cursor-pointer has-[:checked]:bg-white/10 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-sun' : ''}`}>
+      {toggle && <input type="checkbox" className={`${toggle} sr-only`} aria-label={`Visa ${label.toLowerCase()} per resa`} />}
       <span className="truncate text-[0.875rem] font-bold text-dim">{label}</span>
       {aria ? <><span className="sr-only">{aria}</span><span aria-hidden className="truncate text-2xl leading-tight font-extrabold tabular-nums">{children}</span></> : <span className="truncate text-2xl leading-tight font-extrabold tabular-nums">{children}</span>}
-    </div>
+    </Box>
   );
 }
 
@@ -85,9 +88,9 @@ export function TrainHistory({ trips, range, ticket }: { trips: Trip[]; range: R
             <Tile label="Medelförsening">{x.known ? `${num(x.avg)} min` : '–'}</Tile>
             <Tile label="Total försening">{x.known ? dur(x.total) : '–'}</Tile>
             <Tile label="Inställda">{x.canceled}</Tile>
-            {/* Dörr till dörr: bara när det finns mätta pendlingsresor (snitt; till jobbet / hem när båda finns). */}
+            {/* Dörr till dörr: bara när det finns mätta pendlingsresor (snitt; till jobbet / hem när båda finns). Tryck visar tiden per resa i listan. */}
             {x.doorKnown > 0 && x.doorAvg != null && (
-              <Tile label={x.doorOut != null && x.doorHome != null ? 'Dörr till dörr · jobb / hem' : 'Dörr till dörr'}
+              <Tile toggle="visa-dorr" label={x.doorOut != null && x.doorHome != null ? 'Dörr till dörr · jobb / hem' : 'Dörr till dörr'}
                 aria={`Dörr till dörr i snitt ${dur(x.doorAvg)}${x.doorOut != null && x.doorHome != null ? `, till jobbet ${dur(x.doorOut)}, hem ${dur(x.doorHome)}` : ''}`}>
                 {x.doorOut != null && x.doorHome != null ? <>{hm(x.doorOut)}<span className="text-dim">/</span>{hm(x.doorHome)}</> : hm(x.doorAvg)}
               </Tile>
@@ -182,6 +185,7 @@ export function TrainHistory({ trips, range, ticket }: { trips: Trip[]; range: R
                   <span className="flex min-w-0 grow flex-col leading-tight">
                     <span className="text-[0.9375rem] font-semibold tabular-nums">{hhmm(t.dep)} · {t.product ?? 'Tåg'} {t.ident}</span>
                     <span className="truncate text-[0.875rem] text-dim">{route(t)}{t.source === 'guess' ? ' · gissad' : t.source === 'gps' ? ' · via GPS' : ''}{t.live && !t.live.canceled ? (t.live.arrEst > Date.now() ? ` · på väg, framme ca ${hhmm(t.live.arrEst)}` : ` · framme ca ${hhmm(t.live.arrEst)}, stäms av`) : ''}</span>
+                    {t.doorMin != null && <span className="dorr-rad hidden text-[0.8125rem] text-mute tabular-nums">Dörr till dörr {hm(t.doorMin)}</span>}
                   </span>
                   <span className="shrink-0 text-[0.9375rem] font-bold tabular-nums" style={b.color ? { color: b.color } : undefined}>{b.text}</span>
                   <DeleteTrip ident={t.ident} dep={t.dep} />

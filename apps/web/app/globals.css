@@ -405,3 +405,6 @@ html[data-pendling-val] .dolj-vid-val { display: none; }
 
 /* Hem: kortet i fokus efter läget (resa, jobbet, hemma; lib/home-focus.ts). Ram innanför kanten (klipps inte av kolumnerna). */
 .i-fokus { outline: 2px solid rgb(232 179 71 / 0.7); outline-offset: -2px; border-radius: 16px; }
+
+/* Historik → Tåg: tryck på rutan Dörr till dörr visar tiden per resa (V1.38.1). */
+body:has(.visa-dorr:checked) .dorr-rad { display: block; }
