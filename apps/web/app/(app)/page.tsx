@@ -774,7 +774,7 @@ export default async function HomePage() {
                   )}
                   {!arrived && <div className={onward.length > 0 ? "border-t border-line pt-3" : ""}><RiddenTrain t={ridden} guessed={!!guessed} confirmed={!!confirmed} /></div>}
                   {/* Om tågläget har fel: kommande avgångar inom en timme (minst nästa). */}
-                  {/* Inte bekräftat (gissat): alla avgångar ±20 min i aktuell riktning, bekräfta rätt tåg med ett tryck. */}
+                  {/* Inte bekräftat (gissat): tåg på väg (även tidigare) och avgångar inom 20 min i aktuell riktning, bekräfta rätt tåg med ett tryck. */}
                   {guessed && !arrived && <NearDepartures trains={nearDepartures([commute?.recent?.[dir] ?? [], commute?.[dir] ?? []], now)} now={now} guessed={ridden.ident} className="border-t border-line pt-3" />}
                   {!guessed && !arrived && nextHour.length > 0 && (
                     <div className="flex flex-col gap-1.5 border-t border-line pt-3">
