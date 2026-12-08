@@ -164,10 +164,11 @@ export function TrainHistory({ trips, range, ticket }: { trips: Trip[]; range: R
             {inRange.slice(0, 40).map((t, i, list) => {
               const b = delayBadge(t);
               // Hårfin linje mellan dagarna, som i kalenderkorten (7 % vit).
-              const newDay = i > 0 && date(list[i - 1].dep) !== date(t.dep);
+              const firstOfDay = i === 0 || date(list[i - 1].dep) !== date(t.dep), newDay = i > 0 && firstOfDay;
               return (
                 <li key={`${t.ident}-${t.dep}`} className={`flex min-w-0 items-center gap-2 py-0.5 ${newDay ? 'mt-1 border-t border-white/[0.07] pt-1.5' : ''}`}>
-                  <span className="w-[4.25rem] shrink-0 text-[0.9375rem] font-bold">{date(t.dep)}</span>
+                  {/* Datumet bara på dagens första rad; tomt fält håller kolumnen. */}
+                  <span className="w-[4.25rem] shrink-0 text-[0.9375rem] font-bold">{firstOfDay ? date(t.dep) : ''}</span>
                   {/* Avgång och tågnummer överst (syns alltid), sträckan under. */}
                   <span className="flex min-w-0 grow flex-col leading-tight">
                     <span className="text-[0.9375rem] font-semibold tabular-nums">{hhmm(t.dep)} · {t.product ?? 'Tåg'} {t.ident}</span>
