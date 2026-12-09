@@ -56,7 +56,8 @@ import { nextLegIndex } from '@/lib/transit-view';
 import { weatherAlerts } from '@/components/WarningBanners';
 import { humidityWarnings, rainWarning } from '@/lib/alerts';
 import { stopwatch } from '@/lib/timing';
-import { geocode, loadArea, loadCommute, loadLocate, loadMunicipal, loadPolice, loadFlows, loadVariables, PLACE, loadHistory, loadHome, loadTvStatuses, loadNameDay, loadNet, loadNowPlaying, loadPrices, loadWarnings, loadWeather, loadWine } from '@/lib/data';
+import { geocode, loadArea, loadCommute, loadLocate, loadMunicipal, loadPolice, loadFlows, loadVariables, PLACE, loadHistory, loadHome, loadHomeySeen, loadTvStatuses, loadNameDay, loadNet, loadNowPlaying, loadPrices, loadWarnings, loadWeather, loadWine } from '@/lib/data';
+import { homeySilence, silentFor } from '@/lib/homey-alive';
 import { joinNames } from '@/lib/days';
 import { compass } from '@/lib/home';
 import { type RoadGroup, commuteAlerts, direction, groupRoad, shortPlace, slip, trainTone } from '@/lib/commute';
@@ -174,6 +175,7 @@ export default async function HomePage() {
   const tvP = sw.lap('tv', loadTvStatuses().catch(() => []));
   const locateP = sw.lap('plats', loadLocate().catch(() => ({ members: [], items: [] })));
   const policeP = sw.lap('polis', loadPolice().catch(() => []));
+  const homeySeenP = loadHomeySeen();
   // Vädret samma dag för ett år sedan (anekdot i Ute-kortet); väntar inte på något annat.
   const settingsP = sw.lap('installningar', loadSettings());
   // Vald avgång (hushållets, samma på alla enheter).
@@ -517,6 +519,8 @@ export default async function HomePage() {
       id: a.id, icon: a.kind === 'train' ? 'train' : 'road', text: a.title, detail: a.detail, href: '/pendling',
       level: a.tone === 'bad' ? 'red' : a.kind === 'road' ? 'orange' : 'yellow',
     })),
+    // Homey tyst i 30 min eller mer: positioner, närvaro och värden står still (tågresor hittas inte).
+    ...((s) => s ? [{ id: `homey-${s.since}`, level: 'red', icon: '!', text: 'Homey skickar ingen data', detail: `sedan ${hhmm(s.since)} · ${silentFor(s.min)}`, href: '/larm' } as Alert] : [])(homeySilence(await homeySeenP, now)),
     ...(net?.state === 'down' ? [{ id: 'net', level: 'red', icon: 'wifi', text: 'Internet nere', detail: net.isp ?? undefined, href: '/larm#natverk' } as Alert] : []),
     ...(rain ? [{ id: 'rain', level: 'orange', icon: 'rain', text: `Regn kl ${hhmm(rain.at)}`, detail: `Stäng ${rain.windows.map((w) => w.name).join(', ')}`, href: '/larm' } as Alert] : []),
     // Polisen i närheten: allvarligt och färskt (senaste 3 h), högst en platta.

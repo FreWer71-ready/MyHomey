@@ -14,20 +14,27 @@ export type Ride = { lastNear: number; firstAway: number; arrivedAt: number | nu
  * som är mer än 2 km bort och närmare målet. Framme: första positionen vid `to` därefter (≤ 600 m), annars null.
  */
 export function rideFrom(pos: Pos[], from: LatLon, to: LatLon): Ride | null {
+  return ridesBetween(pos, from, to).at(-1) ?? null;
+}
+
+/** Alla resor från `from` till `to` i positionerna (som `rideFrom`), framme inom 3 h efter avfärden. */
+export function ridesBetween(pos: Pos[], from: LatLon, to: LatLon): Ride[] {
   const ps = [...pos].sort((a, b) => a.ts - b.ts);
   const span = km(from, to);
-  let near: number | null = null, ride: Ride | null = null;
+  const out: Ride[] = [];
+  let near: number | null = null;
   for (const p of ps) {
     const d = km(p.at, from);
     if (d <= AT_STATION_KM) near = p.ts;
-    else if (near != null && d > AWAY_KM && km(p.at, to) < span) {
-      ride = { lastNear: near, firstAway: p.ts, arrivedAt: null };
+    // Tåget går strax efter sista positionen vid stationen: längre glapp än 30 min är inte samma avfärd.
+    else if (near != null && d > AWAY_KM && km(p.at, to) < span && p.ts - near <= 30 * MIN) {
+      const firstAway = p.ts;
+      const at = ps.find((q) => q.ts > firstAway && q.ts - firstAway < 3 * 60 * MIN && km(q.at, to) <= AT_STATION_KM);
+      out.push({ lastNear: near, firstAway, arrivedAt: at?.ts ?? null });
       near = null;
     }
   }
-  if (!ride) return null;
-  const at = ps.find((p) => p.ts > ride!.firstAway && km(p.at, to) <= AT_STATION_KM);
-  return { ...ride, arrivedAt: at?.ts ?? null };
+  return out;
 }
 
 export type RideTrain = { ident: string; dep: number; actual: number; arr: number | null; canceled?: boolean };

@@ -4,7 +4,8 @@ import { loadCommute, loadLocate, PLACE } from './data';
 import { doorTimes, DOOR_MAX_MIN } from './door.ts';
 import { positionHistory } from './onboard-source';
 import { positionDevices, TERMINALS } from './onboard.ts';
-import { matchRide, rideFrom, type RideTrain } from './ride.ts';
+import { matchRide, rideFrom, ridesBetween, type Ride, type RideTrain } from './ride.ts';
+import type { LatLon } from './trip.ts';
 import { transitGoal } from './transit-source';
 import { ROUTE_KM, delayOf, fromRow, outcome, plausibleTrips, type Ann, type Trip, isMovingo, type Ticket, type TripSource } from './trips.ts';
 
@@ -68,11 +69,15 @@ export async function settleTrips(now = Date.now()): Promise<void> {
 type Ann2 = { AdvertisedTrainIdent?: string; AdvertisedTimeAtLocation?: string; EstimatedTimeAtLocation?: string; TimeAtLocation?: string;
   Canceled?: boolean; ProductInformation?: { Description?: string }[] };
 
+const ends = (from: 'Et' | 'Cst') => (from === 'Et' ? [TERMINALS[0], TERMINALS[1]] : [TERMINALS[1], TERMINALS[0]]) as [LatLon, LatLon];
+
 /** Rätt tåg ur positionen: avgångarna runt tiden man lämnade stationen (`trafik` { rides }) matchas mot resan (`matchRide`). */
 async function rideFix(sb: Awaited<ReturnType<typeof createClient>>, pos: Parameters<typeof rideFrom>[0], from: 'Et' | 'Cst') {
-  const [a, b] = from === 'Et' ? [TERMINALS[0], TERMINALS[1]] : [TERMINALS[1], TERMINALS[0]];
-  const ride = rideFrom(pos, a, b);
-  if (!ride) return null;
+  const ride = rideFrom(pos, ...ends(from));
+  return ride ? trainForRide(sb, ride, from) : null;
+}
+
+async function trainForRide(sb: Awaited<ReturnType<typeof createClient>>, ride: Ride, from: 'Et' | 'Cst') {
   const { data } = await sb.functions.invoke('trafik', { body: { rides: { from, at: iso(ride.lastNear) } } });
   if (!data?.departures) return null;
   const t = (x: Ann2) => Date.parse((x.TimeAtLocation ?? x.EstimatedTimeAtLocation ?? x.AdvertisedTimeAtLocation)!);
@@ -119,7 +124,45 @@ export async function settleDoor(now = Date.now()): Promise<void> {
   }
 }
 
+/**
+ * Pendlingsresor ur positionen i efterhand (även när ingen sida var öppen under resan): resorna Eskilstuna C ↔ Stockholm C
+ * senaste ~2 dygnen (`ridesBetween`, framme minst 10 min sedan) som saknar sparad resa (även dold) får tåget som gick då
+ * (`trainForRide`) och sparas som `gps`; `settleTrips` stämmer sedan av förseningen. Högst 2 nya per anrop. Fel ignoreras.
+ */
+export async function settleRides(now = Date.now()): Promise<void> {
+  try {
+    const locate = await loadLocate();
+    const devices = positionDevices(locate.members, locate.items, process.env.HOUSEHOLD ?? '');
+    if (!devices.length) return;
+    const pos = await positionHistory(devices, now - 40 * 3600_000);
+    const rides = (['Et', 'Cst'] as const).flatMap((from) => ridesBetween(pos, ...ends(from)).map((r) => ({ r, from })))
+      .filter(({ r }) => r.arrivedAt != null && r.arrivedAt < now - 10 * 60_000);
+    if (!rides.length) return;
+    const sb = await createClient();
+    const { data } = await sb.from('train_trips').select('dep,from_sig').in('from_sig', ['Et', 'Cst']).gt('dep', iso(now - 48 * 3600_000));
+    const saved = (data ?? []).map((x) => ({ dep: Date.parse(x.dep as string), from: x.from_sig as string }));
+    let added = 0;
+    for (const { r, from } of rides) {
+      if (added >= 2) break;
+      // Redan sparad (bekräftad, gissad eller dold "Fel tåg"): rör inte.
+      if (saved.some((x) => x.from === from && x.dep >= r.lastNear - 45 * 60_000 && x.dep <= r.firstAway + 15 * 60_000)) continue;
+      const t = await trainForRide(sb, r, from);
+      if (!t) continue;
+      await sb.from('train_trips').upsert(
+        { ident: t.ident, dep: iso(t.dep), arr: iso(t.plan ?? t.arr ?? t.actual), from_sig: from, to_sig: from === 'Et' ? 'Cst' : 'Et',
+          product: t.product ?? null, km: ROUTE_KM, source: 'gps', hidden: false, settled: false },
+        { onConflict: 'household_id,ident,dep', ignoreDuplicates: true },
+      );
+      saved.push({ dep: t.dep, from });
+      added++;
+    }
+  } catch {
+    // Tomt: resan saknas bara i historiken.
+  }
+}
+
 export async function loadTrips(): Promise<Trip[]> {
+  await settleRides();
   await settleTrips();
   await settleDoor();
   try {

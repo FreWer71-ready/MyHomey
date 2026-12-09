@@ -672,6 +672,20 @@ function withHomeAt(c: Commute | null): Commute | null {
 
 // Per förfrågan (React cache): layout och sida som läser samma data hämtar den bara en gång.
 export const loadHome = cache(loadHomeFresh);
+
+/** Senaste värdet från en Homey-enhet (driver `homey:…`), eller null om hushållet saknar Homey. */
+export const loadHomeySeen = cache(async (): Promise<number | null> => {
+  if (DEMO) return null;
+  try {
+    const sb = await createClient();
+    const { data } = await sb.from('capability_state').select('last_updated, devices!inner(driver_id)')
+      .like('devices.driver_id', 'homey:%').order('last_updated', { ascending: false }).limit(1);
+    const t = data?.[0]?.last_updated as string | undefined;
+    return t ? Date.parse(t) : null;
+  } catch {
+    return null;
+  }
+});
 export const loadWeather = cache(loadWeatherFresh);
 export const loadNet = cache(loadNetFresh);
 export const loadCommute = cache(loadCommuteFresh);
