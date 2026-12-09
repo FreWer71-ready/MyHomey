@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { matchRide, rideFrom } from './ride.ts';
+import { matchRide, rideFrom, ridesBetween } from './ride.ts';
 import type { Pos } from './onboard.ts';
 
 const cst = { lat: 59.330136, lon: 18.058151 }, et = { lat: 59.369482, lon: 16.505193 };
@@ -24,4 +24,12 @@ test('rätt tåg: avgång vid avfärden och ankomst som stämmer, inte de gissad
 test('ingen avfärd: står kvar vid stationen eller rör sig åt fel håll', () => {
   assert.equal(rideFrom([p(0, 59.330, 18.058), p(10, 59.331, 18.059)], cst, et), null);
   assert.equal(rideFrom([p(0, 59.330, 18.058), p(10, 59.40, 18.10)], cst, et), null);
+});
+
+test('ridesBetween: morgon och kväll samma dag, bara resorna åt rätt håll', () => {
+  // Morgon Eskilstuna C → Stockholm C (06:55–07:52), kväll tillbaka (pos ovan).
+  const morning = [p(-500, 59.370, 16.506), p(-488, 59.36, 16.55), p(-430, 59.330, 18.058)];
+  const all = [...morning, ...pos];
+  assert.deepEqual(ridesBetween(all, cst, et), [{ lastNear: m(58), firstAway: m(59), arrivedAt: m(115) }]);
+  assert.deepEqual(ridesBetween(all, et, cst), [{ lastNear: m(-500), firstAway: m(-488), arrivedAt: m(-430) }]);
 });
