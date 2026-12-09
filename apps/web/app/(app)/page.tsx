@@ -78,10 +78,9 @@ export const dynamic = 'force-dynamic';
 const C = { ok: '#3FB950', warn: '#E3A008', bad: '#F85149', mute: '#8B98A5' } as const;
 /** Närvaro: rund bricka med initialen. Grön = hemma, blå = borta (känd plats), grå = borta i över två dygn. */
 function Avatar({ name, tone }: { name: string; tone: 'home' | 'away' | 'stale' }) {
-  const st = tone === 'home' ? { background: C.ok, color: '#101318' }
-    : tone === 'away' ? { background: 'rgba(88,166,255,0.16)', color: '#79B8FF', boxShadow: 'inset 0 0 0 2px #58A6FF' }
-    : { background: '#1D222A', color: C.mute, boxShadow: `inset 0 0 0 2px rgba(139,152,165,0.45)` };
-  return <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-full text-[0.9375rem] font-bold" style={st}>{name.trim().charAt(0).toUpperCase()}</span>;
+  // Bara ring och initial (V1.41.0): grön = hemma, blå = borta med plats, grå = borta 2+ dygn.
+  const c = tone === 'home' ? C.ok : tone === 'away' ? '#58A6FF' : 'rgba(139,152,165,0.55)';
+  return <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full text-[1rem] font-bold" style={{ boxShadow: `inset 0 0 0 2px ${c}`, color: tone === 'stale' ? C.mute : c }}>{name.trim().charAt(0).toUpperCase()}</span>;
 }
 const num = (v: number, d = 1) => v.toLocaleString('sv-SE', { maximumFractionDigits: d });
 /** Rum utanför det här spannet räknas som avvikelse och lyfts fram. */
@@ -962,26 +961,27 @@ export default async function HomePage() {
           )}
           {people.length > 0 && (
           <Link href="/hitta" aria-label="Närvaro – visa var alla är">
-            <ul aria-label="Närvaro" className="grid grid-cols-2 gap-x-4 gap-y-2">
-              {fresh.map((p) => {
+            {/* Bara ringar med initial (namnet för skärmläsare och i title); de borta med ort bredvid. Ryms på två rader. */}
+            <ul aria-label="Närvaro" className="flex flex-wrap items-center gap-x-3 gap-y-2">
+              {[...fresh].sort((a, b) => Number(b.present) - Number(a.present)).map((p) => {
                 const m = !p.present ? where(p.name) : undefined;
                 const w = m && !m.home ? [whereText(m), awayKm(m)].filter(Boolean).join(' · ') || null : null;
                 const ago = !p.present && !w && p.since ? seenAgo(p.since) : null;
+                const extra = w ?? ago;
                 return (
-                  <li key={p.id} className={`flex min-w-0 items-center gap-2.5 text-[1.125rem] ${w || ago ? 'col-span-2' : ''}`} title={p.present ? `${p.name} är hemma` : `${p.name} är borta`}>
+                  <li key={p.id} className={`flex min-w-0 items-center gap-1.5 ${extra ? 'max-w-full' : ''}`} title={p.present ? `${p.name} är hemma` : `${p.name} är borta${extra ? `, ${extra}` : ''}`}>
                     <Avatar name={p.name} tone={p.present ? 'home' : 'away'} />
-                    <span className={`shrink-0 ${p.present ? 'font-semibold' : ''}`}>{p.name}</span>
-                    {w && <span className="truncate text-[1rem] text-dim">{w}</span>}
-                    {ago && <span className="truncate text-[0.9375rem] text-dim italic">{ago}</span>}
+                    <span className="sr-only">{p.name} {p.present ? 'hemma' : 'borta'}</span>
+                    {extra && <span className={`truncate text-[0.9375rem] text-dim ${ago ? 'italic' : ''}`}>{extra}</span>}
                   </li>
                 );
               })}
-              {stale.length > 0 && (
-                <li className="col-span-2 flex min-w-0 items-center gap-2.5 text-[1rem] text-mute" title="Borta i mer än två dygn">
-                  <span className="flex shrink-0 -space-x-2">{stale.map((p) => <Avatar key={p.id} name={p.name} tone="stale" />)}</span>
-                  <span className="truncate">{stale.map((p) => p.name).join(', ')} · borta 2+ dygn</span>
+              {stale.map((p) => (
+                <li key={p.id} className="flex shrink-0" title={`${p.name} är borta i mer än två dygn`}>
+                  <Avatar name={p.name} tone="stale" />
+                  <span className="sr-only">{p.name} borta 2+ dygn</span>
                 </li>
-              )}
+              ))}
             </ul>
           </Link>
           )}
