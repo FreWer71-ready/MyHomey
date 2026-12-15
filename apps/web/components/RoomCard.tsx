@@ -14,11 +14,14 @@ const iconOf = (b: RoomButton): IconName => (b.kind === 'scene' ? SCENE_ICON[b.s
  * Rumskortets knapprad (Styrning): tre ikonknappar utan text (fullt namn i aria-label/title) och pilen till detaljerna på
  * samma rad. Knapparna väljs per rum under "Ändra knappar" (rumsscener, rummets moods/Hue-scener och favoritflöden).
  */
-export function RoomCard({ zoneId, room, buttons, options, children }: {
+export function RoomCard({ zoneId, room, buttons, options, children, alwaysOpen }: {
   zoneId: string; room: string; buttons: RoomButton[]; options: RoomButton[]; children?: React.ReactNode;
+  /** Detaljerna alltid synliga, utan pilen (används i rumsbladet på Styrning). */
+  alwaysOpen?: boolean;
 }) {
   const router = useRouter();
-  const [open, setOpen] = useState(false);
+  const [openState, setOpen] = useState(false);
+  const open = alwaysOpen || openState;
   const [edit, setEdit] = useState<RoomButton[] | null>(null);
   const [state, setState] = useState<{ key: string; status: 'busy' | 'ok' | 'error'; msg?: string } | null>(null);
   const [busy, start] = useTransition();
@@ -62,10 +65,10 @@ export function RoomCard({ zoneId, room, buttons, options, children }: {
           </button>
         ))}
         <span className="grow" />
-        <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label={`${open ? 'Dölj' : 'Visa'} detaljer för ${room}`}
+        {!alwaysOpen && <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label={`${open ? 'Dölj' : 'Visa'} detaljer för ${room}`}
           className="flex size-12 shrink-0 items-center justify-center rounded-[0.875rem] text-dim hover:bg-white/[0.06]">
           <span aria-hidden="true" className={`text-[1.5rem] leading-none transition-transform ${open ? 'rotate-90' : ''}`}>›</span>
-        </button>
+        </button>}
       </div>
       {state?.status === 'error' && <p role="alert" className="text-[0.875rem] font-semibold text-danger">{state.msg ?? 'Det gick inte'}</p>}
       {open && (
