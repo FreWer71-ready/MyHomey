@@ -16,6 +16,7 @@ import { TrendArrow } from '@/components/TrendArrow';
 import { loadFlows, loadHome, loadHueScenes, loadNowPlaying, loadTv } from '@/lib/data';
 import { fmtPercent, fmtTemp } from '@/lib/scale';
 import { sameRoom } from '@/lib/home';
+import { tempAge } from '@/lib/temp-age';
 import { LightExtras, RoomDimmer, SensorRow } from '@/components/HueControls';
 
 export const dynamic = 'force-dynamic';
@@ -29,6 +30,7 @@ export default async function FavoritesPage({ searchParams }: { searchParams: Pr
   const { hue: hueResult } = await searchParams;
   const [h, flows, hue, tv, np, st] = await Promise.all([loadHome(), loadFlows(), loadHueScenes(), loadTv(), loadNowPlaying(), loadSettings()]);
   const hueMode = process.env.CONTROL === 'hue';
+  const now = Date.now();
 
   // Hue-hushåll: alla scener (synkade som moods) räknas som favoriter. Homey: de markerade favoriterna.
   const favMoods = hueMode
@@ -133,7 +135,14 @@ export default async function FavoritesPage({ searchParams }: { searchParams: Pr
           <RoomDimTile id={r.id} name={r.name} icon={r.icon}
             lights={r.lights.map((l) => ({ id: l.id, on: l.on, dim: l.dim, canDim: l.can.dim }))}
             meta={<>
-              {r.temp != null && <span className="font-bold text-fg tabular-nums">{fmtTemp(r.temp)}<TrendArrow trend={r.tempTrend} /></span>}
+              {r.temp != null && (() => {
+                const age = tempAge(r.tempAt, now);
+                return age.show && (
+                  <span className={`tabular-nums ${age.dim ? 'text-dim' : 'font-bold text-fg'}`}>
+                    {fmtTemp(r.temp)}<TrendArrow trend={age.dim ? null : r.tempTrend} />{age.label && <span className="text-[0.75rem] font-normal"> · {age.label}</span>}
+                  </span>
+                );
+              })()}
               {r.humidity != null && <span className="flex items-center gap-0.5 tabular-nums"><Icon name="drop" size={12} />{fmtPercent(r.humidity)}</span>}
             </>}>
             <RoomCard alwaysOpen={!hueMode} zoneId={r.id} room={r.name} buttons={st.roomButtons?.[r.id] ?? (r.lights.length > 0 ? DEFAULT_ROOM_BUTTONS : [])}

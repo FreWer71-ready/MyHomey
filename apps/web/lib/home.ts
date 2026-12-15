@@ -35,6 +35,8 @@ export type Room = {
   tempTrend: Trend;
   /** Rummet har temperatursensorer men inga värden från de senaste TEMP_MAX_DAYS dagarna. */
   tempStale: boolean;
+  /** När det färskaste temperaturvärdet i rummet senast ändrades (ISO), om Homey anger det. */
+  tempAt: string | null;
   humidity: number | null;
   /** Fukttrend senaste timmen (minst TREND_HUMIDITY procentenheter). */
   humidityTrend: Trend;
@@ -165,6 +167,8 @@ export function buildHome(
     const d = avg(ds.map((x) => trends[key(x.id)]).filter((v): v is number => typeof v === 'number'));
     return d == null || Math.abs(d) < limit ? null : d > 0 ? 'up' : 'down';
   };
+  /** Det senaste av flera tidsstämplar (ISO), eller null. */
+  const newest = (ts: (string | undefined)[]) => ts.filter((t): t is string => !!t).sort().at(-1) ?? null;
   const hasTemp = (ds: Device[]) => ds.some((d) => cap(d, 'measure_temperature')?.value_num != null);
 
   const active = devices.filter((d) => d.available);
@@ -196,6 +200,7 @@ export function buildHome(
         // Bara riktiga sensorer: uttag och lampor mäter sin egen värme.
         temp: avg(temps(ds.filter((d) => d.class === 'sensor'))),
         tempTrend: trendOf(ds.filter((d) => d.class === 'sensor' && fresh(cap(d, 'measure_temperature'))), TREND_INDOOR),
+        tempAt: newest(ds.filter((d) => d.class === 'sensor' && fresh(cap(d, 'measure_temperature'))).map((d) => cap(d, 'measure_temperature')?.last_updated)),
         tempStale: hasTemp(ds.filter((d) => d.class === 'sensor')) && !temps(ds.filter((d) => d.class === 'sensor')).length,
         humidity: HUMIDITY_ROOMS.test(name) ? avg(nums(ds, 'measure_humidity')) : null,
         humidityTrend: HUMIDITY_ROOMS.test(name) ? trendOf(ds.filter((d) => cap(d, 'measure_humidity')), TREND_HUMIDITY, (id) => `h:${id}`) : null,
@@ -309,9 +314,12 @@ export function buildHome(
 
 /**
  * Hör Hue-rummet till Homey-zonen? Samma namn, eller zonen är ett par som börjar med Hue-namnet
- * ("Fredrik" → "Fredrik & Ulrika").
+ * ("Fredrik" → "Fredrik & Ulrika"), eller Hue-rummet har zonens namn inom parentes ("Kontor (Wilmer)" → "Wilmer",
+ * "Walkingcloset (Molly)" → "Molly").
  */
 export function sameRoom(hueRoom: string | null | undefined, zone: string): boolean {
   const h = (hueRoom ?? '').trim().toLowerCase(), z = zone.trim().toLowerCase();
-  return !!h && (h === z || z.startsWith(`${h} & `) || z.startsWith(`${h} och `));
+  if (!h || !z) return false;
+  const inParens = /\(([^()]+)\)$/.exec(h)?.[1].trim();
+  return h === z || z.startsWith(`${h} & `) || z.startsWith(`${h} och `) || inParens === z;
 }

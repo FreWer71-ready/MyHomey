@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildHome, iconFor, type Cap, type Device, type Zone } from './home.ts';
+import { buildHome, iconFor, sameRoom, type Cap, type Device, type Zone } from './home.ts';
 import { heatColor, fmtTemp } from './scale.ts';
 
 const zones: Zone[] = [
@@ -114,7 +114,7 @@ test('regnvarning kräver nederbörd och öppet fönster', async () => {
 
 test('fuktvarning från 70 %', async () => {
   const { humidityWarnings } = await import('./alerts.ts');
-  const r = (name: string, humidity: number | null) => ({ id: name, name, icon: 'drop' as const, temp: 22, tempTrend: null, tempStale: false, humidity, humidityTrend: null, lux: null, lights: [], lightsOn: 0, sensors: [], moods: [], deviceCount: 1 });
+  const r = (name: string, humidity: number | null) => ({ id: name, name, icon: 'drop' as const, temp: 22, tempTrend: null, tempStale: false, tempAt: null, humidity, humidityTrend: null, lux: null, lights: [], lightsOn: 0, sensors: [], moods: [], deviceCount: 1 });
   assert.deepEqual(humidityWarnings([r('Badrum', 74), r('Toa', 55), r('Kök', null)]).map((x) => x.name), ['Badrum']);
 });
 
@@ -250,4 +250,25 @@ test('fukttrend: badrum med stigande fukt senaste timmen', () => {
   assert.equal(room({ 'h:s': -5 }).humidityTrend, 'down');
   assert.equal(room({ 'h:s': 1 }).humidityTrend, null);
   assert.equal(room({ s: 12 }).humidityTrend, null); // temperaturens trend påverkar inte fukten
+});
+
+test('sameRoom: Hue-rum med zonens namn inom parentes hör till zonen', () => {
+  assert.equal(sameRoom('Kontor (Wilmer)', 'Wilmer '), true);
+  assert.equal(sameRoom('Walkingcloset (Molly)', 'Molly'), true);
+  assert.equal(sameRoom('Kontor (Wilmer)', 'Molly'), false);
+  assert.equal(sameRoom('Kontor (Wilmer)', 'Kontor'), false);
+  assert.equal(sameRoom('Fredrik', 'Fredrik & Ulrika'), true);
+  assert.equal(sameRoom(null, 'Molly'), false);
+});
+
+test('tempAt är det senaste av färska sensorers tidsstämplar', () => {
+  const now = Date.parse('2026-12-15T12:00:00Z');
+  const zones = [{ id: 'h', name: 'Hem', parent_id: null }, { id: 'z', name: 'Kök', parent_id: 'h' }];
+  const devices = [
+    { id: 'a', name: 'A', zone_id: 'z', class: 'sensor', available: true },
+    { id: 'b', name: 'B', zone_id: 'z', class: 'sensor', available: true },
+  ];
+  const cap = (device_id: string, v: number, last_updated: string) => ({ device_id, capability_id: 'measure_temperature', value_num: v, value_bool: null, last_updated });
+  const home = buildHome(zones, devices, [cap('a', 20, '2026-12-15T07:00:00Z'), cap('b', 22, '2026-12-15T10:30:00Z')], [], now);
+  assert.equal(home.rooms[0].tempAt, '2026-12-15T10:30:00Z');
 });
