@@ -16,7 +16,9 @@ const MODES: { id: RoomMode; label: string }[] = [
   { id: 'slackta', label: 'Släckta' },
 ];
 
-export function StyrningRooms({ rooms }: { rooms: StyrningRoom[] }) {
+/** `kort` = som förut (Hue); `ruta` = små rutor två i bredd med sök och filter på en rad (Homey). */
+export function StyrningRooms({ rooms, variant = 'kort' }: { rooms: StyrningRoom[]; variant?: 'kort' | 'ruta' }) {
+  const ruta = variant === 'ruta';
   const [query, setQuery] = useState('');
   const [mode, setMode] = useState<RoomMode>('alla');
   const [litFirst, setLitFirst] = useState(false);
@@ -39,7 +41,23 @@ export function StyrningRooms({ rooms }: { rooms: StyrningRoom[] }) {
 
   return (
     <div className="flex flex-col gap-3">
-      {filterable && (
+      {filterable && ruta && (
+        <div>
+          <div role="group" aria-label="Sök och visa rum" className="scroll-x flex items-center gap-2 overflow-x-auto">
+            <label className="shrink-0">
+              <span className="sr-only">Sök rum</span>
+              <input type="search" inputMode="search" enterKeyHint="search" autoComplete="off" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Sök"
+                className="min-h-11 w-28 rounded-full border border-line bg-card px-4 text-[1rem] text-fg placeholder:text-mute" />
+            </label>
+            {MODES.map((m) => (
+              <button key={m.id} type="button" aria-pressed={mode === m.id} onClick={() => setMode(m.id)} className={`pill min-h-11 shrink-0 ${mode === m.id ? 'on' : ''}`}>
+                {m.label} ({counts[m.id]})
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+      {filterable && !ruta && (
         <div className="sticky top-0 z-10 -mx-1 flex flex-col gap-2 bg-ground/90 px-1 py-2 backdrop-blur">
           <label className="relative block">
             <span className="sr-only">Sök rum</span>
@@ -75,7 +93,7 @@ export function StyrningRooms({ rooms }: { rooms: StyrningRoom[] }) {
       )}
 
       {shown.length > 0 ? (
-        <section aria-label="Rum" className="grid items-start gap-4 md:grid-cols-2 lg:gap-6 xl:grid-cols-3">
+        <section aria-label="Rum" className={ruta ? 'grid grid-cols-2 items-start gap-2 md:grid-cols-3 xl:grid-cols-4' : 'grid items-start gap-4 md:grid-cols-2 lg:gap-6 xl:grid-cols-3'}>
           {shown.map((r) => <div key={r.id} id={`rum-kort-${r.id}`} className="scroll-mt-[9.5rem]">{r.node}</div>)}
         </section>
       ) : (

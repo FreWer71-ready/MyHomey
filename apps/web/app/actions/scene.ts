@@ -96,6 +96,13 @@ export async function runLight(deviceId: string, c: LightCommand): Promise<Resul
   return command(tag, { type: 'light', device_id: deviceId, payload: c });
 }
 
+/** Samma kommando till flera lampor (ett rum eller hela huset), t.ex. av/på eller ljusstyrka. */
+export async function runLights(deviceIds: string[], c: LightCommand): Promise<Result> {
+  if (!deviceIds.length || deviceIds.length > 60) return { ok: false, error: 'Inga lampor' };
+  const all = await Promise.all(deviceIds.map((id) => runLight(id, c)));
+  return all.find((r) => !r.ok) ?? { ok: true };
+}
+
 /** Starta ett Homey-flow (vanligt eller avancerat). */
 export async function runFlow(flowId: string, advanced: boolean): Promise<Result> {
   if (!/^[\w-]{1,64}$/.test(flowId)) return { ok: false, error: 'Ogiltigt flow' };
