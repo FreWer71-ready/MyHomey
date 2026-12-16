@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { dedupeWorkouts, doseState, summarizeMeds, mean, plausible, sanePass, fmtDelta, isoWeek, fmtDuration, fmtPace, movingAvg, parseRange, sportKind, sportName, spark, sv, trend, weekStart, weekly, type Pt, type Workout } from './health.ts';
+import { dedupeWorkouts, doseState, summarizeMeds, withoutToday, mean, plausible, sanePass, fmtDelta, isoWeek, fmtDuration, fmtPace, movingAvg, parseRange, sportKind, sportName, spark, sv, trend, weekStart, weekly, type Pt, type Workout } from './health.ts';
 
 const D = 86_400_000;
 const t0 = Date.parse('2026-12-01T12:00:00Z');
@@ -139,4 +139,10 @@ test('läkemedel: dosstatus och sjudagarssammanfattning', () => {
   assert.equal(r.length, 1);
   assert.deepEqual(r[0].dots.slice(-3), ['miss', 'ok', 'part']);
   assert.equal(r[0].today, 'part'); assert.equal(r[0].taken, 2); assert.equal(r[0].planned, 3); assert.equal(r[0].label, '1 tablett');
+});
+
+test('withoutToday: idag tas bort utom sömn', () => {
+  const now = Date.parse('2026-12-16T12:00:00Z'), pt = (day: string, v: number) => ({ t: Date.parse(`${day}T12:00:00Z`), v });
+  const r = withoutToday({ steps: [pt('2026-12-15', 9000), pt('2026-12-16', 800)], sleep_h: [pt('2026-12-16', 7)] }, now);
+  assert.deepEqual(r.steps.map((p) => p.v), [9000]); assert.deepEqual(r.sleep_h.map((p) => p.v), [7]);
 });

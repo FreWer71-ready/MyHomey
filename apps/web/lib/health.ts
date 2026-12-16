@@ -1,9 +1,10 @@
 // Hälsosidan (/halsa): ren logik för trender, kurvor och formatering. Testad i health.test.ts.
 
 export type Pt = { t: number; v: number };
-export type Range = 7 | 30 | 90 | 365;
+export type Range = 1 | 7 | 30 | 90 | 365;
 
 export const RANGES: { d: Range; label: string }[] = [
+  { d: 1, label: 'Nu' },
   { d: 7, label: '7 d' },
   { d: 30, label: '30 d' },
   { d: 90, label: '90 d' },
@@ -12,7 +13,7 @@ export const RANGES: { d: Range; label: string }[] = [
 
 export function parseRange(s: string | undefined): Range {
   const n = Number(s);
-  return n === 7 || n === 30 || n === 90 || n === 365 ? n : 30;
+  return n === 1 || n === 7 || n === 30 || n === 90 || n === 365 ? n : 30;
 }
 
 const DAY = 86_400_000;
@@ -243,4 +244,13 @@ export function summarizeMeds(doses: MedDose[], now: number, days = 7): MedSumma
     out.push({ name, label, today: dots[days - 1], dots, taken, planned });
   }
   return out.sort((a, b) => a.name.localeCompare(b.name, 'sv'));
+}
+
+/** Dygnsvärden för idag är ofullständiga (steg, energi m.m.) och tas bort ur diagram och snitt. Sömn undantas: nattens värde hör till dagens datum och är komplett. */
+const KEEP_TODAY = new Set(['sleep_h', 'sleep_deep_h', 'sleep_rem_h', 'sleep_core_h', 'sleep_awake_h']);
+export function withoutToday<T extends string>(daily: Record<T, Pt[]>, now: number): Record<T, Pt[]> {
+  const today = stockholmDay(now);
+  const out = {} as Record<T, Pt[]>;
+  for (const k of Object.keys(daily) as T[]) out[k] = KEEP_TODAY.has(k) ? daily[k] : daily[k].filter((p) => stockholmDay(p.t) !== today);
+  return out;
 }
