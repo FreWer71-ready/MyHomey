@@ -1,5 +1,6 @@
-import Avatar3D from '@/components/Avatar3D';
-import { arcPoint, fmtDay, fmtDelta, gaugeFraction, sv, spark, trend, type Pt } from '@/lib/health';
+import Avatar3D, { type Anchor } from '@/components/Avatar3D';
+import Link from 'next/link';
+import { fmtDelta, spark, trend, type Pt } from '@/lib/health';
 
 // Byggstenar för hälsosidan (/halsa): kurva, förändringsbricka och nyckeltalsruta. Serverkomponenter, rena SVG/HTML.
 
@@ -41,56 +42,7 @@ export function Delta({ pts, d = 1, unit = '', eps = 0, label }: { pts: Pt[]; d?
   );
 }
 
-/** Nyckeltalsruta: etikett, stort tal med enhet, förändring och liten kurva. */
-export function Kpi({ label, value, unit, pts, color, id, d = 1, eps = 0, note }: {
-  label: string; value: string | null; unit: string; pts: Pt[]; color: string; id: string; d?: number; eps?: number; note?: string;
-}) {
-  if (value === null) return null;
-  return (
-    <section className="h-card flex flex-col gap-2.5" aria-label={label}>
-      <h3 className="h-label">{label}</h3>
-      <p className="h-num h-mid">{value}<span className="h-unit">{unit}</span></p>
-      <div className="flex flex-wrap items-center gap-2"><Delta pts={pts} d={d} unit={unit} eps={eps} />{note && <span className="h-muted text-[0.8125rem] font-semibold">{note}</span>}</div>
-      <Curve pts={pts} color={color} id={id} w={240} h={72} thin />
-    </section>
-  );
-}
-
-export const lastDay = (pts: Pt[]) => (pts.length ? fmtDay(pts[pts.length - 1].t) : '');
-export const fmt1 = (v: number | null | undefined, d = 1) => (v == null ? null : sv(v, d));
-
-/** Mätare: halvcirkel som visar var värdet ligger mellan periodens lägsta och högsta. Innehållet hamnar i mitten. */
-export function Gauge({ value, min, max, id, children, lo, hi }: { value: number; min: number; max: number; id: string; children: React.ReactNode; lo: string; hi: string }) {
-  const f = gaugeFraction(value, min, max);
-  const k = arcPoint(f, 120, 120, 100);
-  const arc = 'M20 120 A100 100 0 0 1 220 120';
-  const ticks = Array.from({ length: 31 }, (_, i) => {
-    const a = arcPoint(i / 30, 120, 120, 82), b = arcPoint(i / 30, 120, 120, i % 5 === 0 ? 74 : 78);
-    return <line key={i} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="rgb(255 255 255 / 0.22)" strokeWidth={1} />;
-  });
-  return (
-    <div className="relative mx-auto w-full max-w-[17rem]" style={{ aspectRatio: '240 / 150' }}>
-      <svg viewBox="0 0 240 150" className="absolute inset-0 size-full overflow-visible" aria-hidden="true">
-        <defs>
-          <linearGradient id={`${id}-g`} gradientUnits="userSpaceOnUse" x1="20" y1="0" x2="220" y2="0">
-            <stop offset="0%" stopColor="#FFB060" /><stop offset="100%" stopColor="#FF5A1F" />
-          </linearGradient>
-          <filter id={`${id}-b`} x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="5" /></filter>
-        </defs>
-        {ticks}
-        <path d={arc} fill="none" stroke="rgb(255 255 255 / 0.1)" strokeWidth={10} strokeLinecap="round" />
-        <path d={arc} pathLength={1} strokeDasharray={`${Math.max(f, 0.001)} 2`} fill="none" stroke="#FF7A1A" strokeWidth={12} strokeLinecap="round" opacity={0.55} filter={`url(#${id}-b)`} />
-        <path d={arc} pathLength={1} strokeDasharray={`${Math.max(f, 0.001)} 2`} fill="none" stroke={`url(#${id}-g)`} strokeWidth={10} strokeLinecap="round" />
-        <circle cx={k.x} cy={k.y} r={9} fill="#FFF3E6" stroke="#FF7A1A" strokeWidth={4} />
-        <text x="20" y="144" fontSize="11" fontWeight="600" fill="#A99D91" textAnchor="middle">{lo}</text>
-        <text x="220" y="144" fontSize="11" fontWeight="600" fill="#A99D91" textAnchor="middle">{hi}</text>
-      </svg>
-      <div className="absolute inset-x-0 bottom-[16%] flex flex-col items-center">{children}</div>
-    </div>
-  );
-}
-
-export type HudItem = { key: string; label: string; value: string; unit: string; sub?: string; side: 'l' | 'r'; y: number; hx: number; hy: number };
+export type HudItem = { key: string; label: string; value: string; unit: string; sub?: string; side: 'l' | 'r'; y: number; hx: number; hy: number; a: Anchor['p']; href?: string };
 
 // Kroppen byggs av enkla former. Armar och ben är tjocka linjer med runda ändar. Samma former ritas två gånger:
 // först som kontur (något tjockare), sedan som fyllning, så att armar och bål smälter ihop till en silhuett.
@@ -115,7 +67,7 @@ function Shapes({ paint, grow = 0 }: { paint: string; grow?: number }) {
 }
 
 /** Kroppen i mitten med pulserande mätpunkter, streck ut till nyckeltalen på sidorna. Rutor utan data utelämnas av anroparen. */
-export function BodyHud({ items }: { items: HudItem[] }) {
+export function BodyHud({ items, selected }: { items: HudItem[]; selected?: string }) {
   return (
     <div className="h-hud-wrap">
     <div className="h-hud" role="group" aria-label="Kroppen">
@@ -157,16 +109,22 @@ export function BodyHud({ items }: { items: HudItem[] }) {
         })}
         </g>
       </svg>
-      {items.map((it) => (
-        <div key={it.key} className={`h-hud-chip ${it.side === 'r' ? 'r' : ''}`}
-          style={{ top: `${(it.y / 520) * 100}%`, ...(it.side === 'l' ? { left: 0 } : {}) }}>
-          <p className="h-label" style={{ fontSize: '0.6875rem', letterSpacing: '0.08em' }}>{it.label}</p>
-          <p className="h-num">{it.value}<span className="h-unit">{it.unit}</span></p>
-          {it.sub && <p className="h-muted text-[0.75rem] font-semibold leading-tight">{it.sub}</p>}
-        </div>
-      ))}
+      {items.map((it) => {
+        const inner = (
+          <>
+            <p className="h-label" style={{ fontSize: '0.6875rem', letterSpacing: '0.08em' }}>{it.label}</p>
+            <p className="h-num">{it.value}<span className="h-unit">{it.unit}</span></p>
+            {it.sub && <p className="h-muted text-[0.75rem] font-semibold leading-tight">{it.sub}</p>}
+          </>
+        );
+        const cls = `h-hud-chip ${it.side === 'r' ? 'r' : ''} ${selected === it.key ? 'on' : ''}`;
+        const style = { top: `${(it.y / 520) * 100}%`, ...(it.side === 'l' ? { left: 0 } : {}) };
+        return it.href
+          ? <Link key={it.key} href={it.href} scroll={false} aria-current={selected === it.key ? 'true' : undefined} className={cls} style={style}>{inner}</Link>
+          : <div key={it.key} className={cls} style={style}>{inner}</div>;
+      })}
     </div>
-    <Avatar3D />
+    <Avatar3D anchors={items.map((it) => ({ key: it.key, side: it.side, y: it.y, p: it.a }))} />
     </div>
   );
 }

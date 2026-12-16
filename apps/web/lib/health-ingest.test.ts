@@ -59,3 +59,11 @@ test('okänd eller tom indata ger tomma listor', () => {
   assert.deepEqual(mapHealthExport(null), { daily: [], workouts: [] });
   assert.deepEqual(mapHealthExport({ data: { metrics: 'x', workouts: 5 } }), { daily: [], workouts: [] });
 });
+
+test('midja: tum och m räknas om till cm', () => {
+  const r = mapHealthExport({ data: { metrics: [{ name: 'waist_circumference', units: 'in', data: [{ date: '2026-12-15 08:00:00 +0100', qty: 38.6 }] }, { name: 'waist_circumference', units: 'cm', data: [{ date: '2026-12-16 08:00:00 +0100', qty: 98 }] }] } });
+  const w = r.daily.filter((d) => d.metric === 'waist_cm');
+  assert.equal(w.length, 2);
+  assert.equal(Math.round(w[0].value), 98);
+  assert.equal(w[1].value, 98);
+});
