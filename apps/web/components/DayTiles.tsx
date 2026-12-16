@@ -1,5 +1,5 @@
 import { Curve } from '@/components/HealthParts';
-import { fmtDay, mean, sv, type Pt } from '@/lib/health';
+import { fmtDay, freshness, mean, sv, type Pt } from '@/lib/health';
 
 // Dygnsmått utan egen plats på kroppen (Apple Hälsa, Withings): rutor med senaste värde och en liten kurva. Bara rutor med data visas.
 export type Tile = { key: string; label: string; pts: Pt[]; unit: string; d: number; color: string; value?: string };
@@ -19,12 +19,13 @@ export function TileGrid({ groups, now, period, latestOnly = false }: { groups: 
               const last = t.pts[t.pts.length - 1];
               const stale = now - last.t > 3 * 86_400_000;
               const avg = mean(t.pts);
+              const fr = freshness(last.t, now);
               return (
                 <li key={t.key} className="h-tile">
                   <p className="h-label !text-[0.6875rem]">{t.label}</p>
-                  <p className="h-num pt-1.5 text-[1.625rem]">{t.value ?? num(last.v, t.d)}{t.unit ? <span className="h-unit">{t.unit}</span> : null}</p>
+                  <p className="h-num pt-1.5 text-[1.625rem]" style={latestOnly && fr.days >= 7 ? { opacity: 0.5 } : undefined}>{t.value ?? num(last.v, t.d)}{t.unit ? <span className="h-unit">{t.unit}</span> : null}</p>
                   <p className="h-muted text-[0.6875rem] font-medium">
-                    {stale ? `senast ${fmtDay(last.t)} · ` : ''}{!latestOnly && t.pts.length >= 2 && avg !== null && t.key !== 'bp' ? `snitt ${num(avg, t.d)}` : ''}
+                    {latestOnly ? <><i aria-hidden className="h-fresh" style={{ background: fr.color }} />{fr.text}</> : stale ? `senast ${fmtDay(last.t)} · ` : ''}{!latestOnly && t.pts.length >= 2 && avg !== null && t.key !== 'bp' ? `snitt ${num(avg, t.d)}` : ''}
                   </p>
                   {!latestOnly && t.pts.length >= 2 && <div className="pt-2"><Curve pts={t.pts} color={t.color} id={`tl-${t.key}`} w={240} h={56} thin dot={false} /></div>}
                 </li>
@@ -47,6 +48,7 @@ const PHASES = [
 export function SleepPhases({ vals, total, period, nights, last, latestOnly = false }: {
   vals: Partial<Record<(typeof PHASES)[number]['k'], number>>; total: number | null; period: string; nights: number; last: { v: number; day: number } | null; latestOnly?: boolean;
 }) {
+  const fr = last ? freshness(last.day, Date.now()) : null;
   const ph = PHASES.filter((p) => (vals[p.k] ?? 0) > 0);
   if (ph.length === 0) return null;
   const sum = ph.reduce((a, p) => a + (vals[p.k] ?? 0), 0);
@@ -59,7 +61,7 @@ export function SleepPhases({ vals, total, period, nights, last, latestOnly = fa
       <div className="mt-3 flex h-3 overflow-hidden rounded-full" role="img" aria-label="Sömnfaser">
         {ph.map((p) => <i key={p.k} style={{ width: `${((vals[p.k] ?? 0) / sum) * 100}%`, background: p.c }} />)}
       </div>
-      <p className="h-muted mt-1 text-[0.875rem]">{latestOnly ? (last ? `natten till ${fmtDay(last.day)}` : '') : `${nights} nätter${last ? ` · senaste natten ${hm(last.v)} (${fmtDay(last.day)})` : ''}`}</p>
+      <p className="h-muted mt-1 text-[0.875rem]">{latestOnly ? (last ? <><i aria-hidden className="h-fresh" style={{ background: fr!.color }} />natten till {fmtDay(last.day)} · {fr!.text}</> : '') : `${nights} nätter${last ? ` · senaste natten ${hm(last.v)} (${fmtDay(last.day)})` : ''}`}</p>
       <ul className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-4">
         {ph.map((p) => (
           <li key={p.k} className="flex items-center gap-2 text-[0.9375rem] font-semibold">

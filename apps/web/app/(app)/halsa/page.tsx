@@ -8,7 +8,7 @@ import { loadBody, loadDaily, loadMeds, loadWorkouts } from '@/lib/health-source
 import { stravaState, syncStrava } from '@/lib/strava-source';
 import { syncDue } from '@/lib/strava-map';
 import { BASE_PATH } from '@/lib/paths';
-import { RANGES, mean, withoutToday, summarizeMeds, latest, movingAvg, parseRange, sv, type Pt } from '@/lib/health';
+import { RANGES, freshness, mean, withoutToday, summarizeMeds, latest, movingAvg, parseRange, sv, type Pt } from '@/lib/health';
 
 export const dynamic = 'force-dynamic';
 
@@ -69,6 +69,12 @@ export default async function HalsaPage({ searchParams }: { searchParams: Promis
   if (basal) hud.push({ key: 'basal', label: 'Energi i vila', value: int(basal.v), unit: '', sub: 'kcal/dygn', side: 'r', y: 240, hx: 228, hy: 232, a: [0.05, 0.98, 0.12], chart: line('Energi i vila', daily.basal_kcal, 'kcal', 0, 5, C.train) });
   if (active) hud.push({ key: 'active', label: 'Aktiva kcal', value: int(active.v), unit: '', side: 'r', y: 270, hx: 236, hy: 262, a: [0.19, 0.78, 0.05], chart: line('Aktiv energi', daily.active_kcal, 'kcal', 0, 10, C.train) });
   if (waterPct !== null) hud.push({ key: 'water', label: 'Kroppsvatten', value: sv(waterPct, 1), unit: '%', side: 'r', y: 290, hx: 240, hy: 300, a: [0.14, 0, 0.06], lv: 'water', tint: BLUE, chart: line('Kroppsvatten', S?.water ?? [], 'kg', 1, 0.05, BLUE) });
+  // "Nu": färg efter hur gammalt senaste värdet är (grönt → gult, grått = ej aktuellt)
+  if (nowMode) {
+    const at: Record<string, number | undefined> = { sleep: sleep?.t, vo2: vo2?.t, weight: weightNow?.t, waist: waist?.t, fat: fatNow?.t, steps: steps?.t, rhr: rhr?.t,
+      muscle: muscleNow?.t, basal: basal?.t, active: active?.t, water: waterNow?.t };
+    for (const h of hud) { const t = at[h.key]; if (t) h.fresh = freshness(t, now); }
+  }
   // Jämn fördelning av måtten på varje sida (2–5 st), uppifrån och ned
   for (const side of ['l', 'r'] as const) {
     const col = hud.filter((h) => h.side === side && !h.flat);
