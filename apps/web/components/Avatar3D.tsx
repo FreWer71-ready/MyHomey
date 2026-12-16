@@ -9,6 +9,8 @@ import { BASE_PATH } from '@/lib/paths';
 // Saknas WebGL visas SVG-kroppen i BodyHud som förut. Stannar när den inte syns.
 const SPEED = (Math.PI * 2) / 28; // rad/s
 const HOLD_MS = 4000;
+/** Armarna vrids från modellens A-pose till rakt ned: vinkel (rad) och hur långt ut från kroppen de hänger (andel av längden). */
+const ARM_TILT = 0.62, ARM_OUT = 0.04;
 const BASE = 0.055; // vågens höjd; kroppen står ovanpå
 const H = 1.77; // kroppens längd (m)
 
@@ -162,6 +164,21 @@ export default function Avatar3D({ anchors = [], weight = null, weightTrend = nu
       // Vätskor: kapas på en höjd (världens y) med små vågor; en ljus rand vid ytan. Nivåerna animeras upp när sidan laddas.
       const time = { value: 0 };
       let profile = DEFAULT_PROFILE; // volymprofil (byts mot modellens egen när GLB laddats)
+      // Ankarpunkterna fästs på modellen: en stråle in mot kroppens axel på punktens höjd ger hudytan, och punkten läggs strax innanför.
+      // Då följer varje prick kroppen hela varvet (även armar) i stället för att hänga fritt i luften vid sidan om.
+      let snapMesh: InstanceType<typeof THREE.Mesh> | null = null;
+      const snapped = new Map<string, [number, number, number]>();
+      const rc = new THREE.Raycaster();
+      const snapPoint = (a: Anchor, y: number): [number, number, number] => {
+        if (!snapMesh) return a.p;
+        const ck = `${a.key}|${a.p[0]},${a.p[2]}|${Math.round(y * 50)}`, hit0 = snapped.get(ck);
+        if (hit0) return hit0;
+        const [x, , z] = a.p, len = Math.hypot(x, z) || 1, dx = len > 0.02 ? x / len : 0, dz = len > 0.02 ? z / len : 1;
+        rc.set(V(dx * 1.6, y, dz * 1.6), V(-dx, 0, -dz));
+        const hit = rc.intersectObject(snapMesh, false)[0];
+        const r: [number, number, number] = hit ? [hit.point.x - dx * 0.02, y, hit.point.z - dz * 0.02] : a.p;
+        snapped.set(ck, r); return r;
+      };
       const layers: { g: Group; k: number; m: Material; order: number }[] = [];
       const liquid = (color: number, glow: number, k: number, order: number, ref: number) => {
         const level = { value: 0 }, slosh = { value: 0 };
@@ -257,29 +274,41 @@ export default function Avatar3D({ anchors = [], weight = null, weightTrend = nu
           const geo = found.geometry.clone();
           geo.applyMatrix4(found.matrixWorld);
           geo.computeBoundingBox();
-          const b0 = geo.boundingBox!, h0 = Math.max(b0.max.y - b0.min.y, 0.01), w0 = b0.max.x - b0.min.x;
-          // T-pose (armspann ≈ längden): sänk armarna kring axlarna
-          if (w0 > h0 * 0.8) {
+          const b0 = geo.boundingBox!, h0 = Math.max(b0.max.y - b0.min.y, 0.01);
+          // Modellen står i A-pose (armarna ca 30° ut från kroppen). Armarna vrids ARM_TILT rad kring axelleden så de hänger rakt ned.
+          // Armens insida avgränsas av en linje från armhålan (kroppens sida går rakt ned, armen lutar ut); vikten mjukas upp i en smal zon.
+          {
             const pos = geo.attributes.position as InstanceType<typeof THREE.BufferAttribute>;
-            const sx = h0 * 0.115, sy = b0.min.y + h0 * 0.82, tilt = 1.35;
+            const nor = geo.attributes.normal as InstanceType<typeof THREE.BufferAttribute> | undefined;
+            const px = h0 * 0.10, py = b0.min.y + h0 * 0.78, ax0 = h0 * 0.095, ay0 = b0.min.y + h0 * 0.72, slope = Math.tan(0.55), soft = h0 * 0.025, off = h0 * ARM_OUT;
+            const ss = (a: number, b: number, v: number) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
             for (let i = 0; i < pos.count; i++) {
               const x = pos.getX(i), y = pos.getY(i), ax = Math.abs(x);
-              const w = Math.min(1, Math.max(0, (ax - sx * 0.85) / (sx * 0.5))) * Math.min(1, Math.max(0, (y - (sy - h0 * 0.12)) / (h0 * 0.05)));
+              const edge = ax0 + Math.max(0, ay0 - y) * slope;
+              const w = ss(edge, edge + soft, ax) * ss(b0.min.y + h0 * 0.46, b0.min.y + h0 * 0.54, y) * (1 - ss(b0.min.y + h0 * 0.80, b0.min.y + h0 * 0.86, y));
               if (w <= 0) continue;
-              const dir = Math.sign(x), dx = ax - sx, dy = y - sy, t = tilt * w;
-              pos.setXYZ(i, dir * (sx + dx * Math.cos(t) + dy * Math.sin(t)), sy - dx * Math.sin(t) + dy * Math.cos(t), pos.getZ(i));
+              const dir = Math.sign(x), dx = ax - px, dy = y - py, t = ARM_TILT * w, c = Math.cos(t), sn = Math.sin(t);
+              pos.setXYZ(i, dir * (px + dx * c + dy * sn + off * w), py - dx * sn + dy * c, pos.getZ(i));
+              if (nor) { const nx = dir * nor.getX(i), ny = nor.getY(i); nor.setXYZ(i, dir * (nx * c + ny * sn), -nx * sn + ny * c, nor.getZ(i)); }
             }
-            geo.computeVertexNormals();
+            pos.needsUpdate = true; if (nor) nor.needsUpdate = true; else geo.computeVertexNormals();
           }
           geo.computeBoundingBox();
           const b1 = geo.boundingBox!, sc = H / Math.max(b1.max.y - b1.min.y, 0.01), c1 = b1.getCenter(V(0, 0, 0));
           geo.translate(-c1.x, -b1.min.y, -c1.z); geo.scale(sc, sc, sc);
+          snapMesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial()); snapMesh.updateMatrixWorld(true); snapped.clear();
           profile = volumeProfile(geo);
           el.closest('.h-hud-wrap')?.setAttribute('data-profile', [0.25, 0.5, 0.75].map((f) => levelFromProfile(profile, f).toFixed(2)).join(','));
           for (const l of layers) {
             l.g.clear();
             el.closest('.h-hud-wrap')?.setAttribute('data-glb', '1');
-            const me = new THREE.Mesh(geo, l.m); me.scale.set(l.k, 1, l.k); me.renderOrder = l.order; l.g.add(me);
+            // Skalet får en djupförpass (ingen färg, bara djup) så att bara den främsta ytan färgas: utan den kunde inre ytor (mun, öron, ögonhålor)
+            // ritas före ytan framför och skimra igenom som en ihålig haka.
+            if (l.m === shell) {
+              const pre = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: true, transparent: true }));
+              pre.scale.set(l.k, 1, l.k); pre.renderOrder = l.order; l.g.add(pre);
+            }
+            const me = new THREE.Mesh(geo, l.m); me.scale.set(l.k, 1, l.k); me.renderOrder = l.m === shell ? l.order + 1 : l.order; l.g.add(me);
           }
         } catch { /* ingen eller trasig modell: enkla kroppen blir kvar */ }
       })();
@@ -337,7 +366,8 @@ export default function Avatar3D({ anchors = [], weight = null, weightTrend = nu
             const a = L.anchors.find((x) => x.key === g.dataset.k);
             if (!a) continue;
             const py = a.lv ? lvl(a.lv === 'water' ? L.waterPct : L.fatPct, e) : a.p[1];
-            tmp.set(a.p[0], py, a.p[2]).applyMatrix4(rig.matrixWorld);
+            const sp = snapPoint(a, py);
+            tmp.set(sp[0], py, sp[2]).applyMatrix4(rig.matrixWorld);
             axis.set(0, py + BASE, 0);
             const behind = tmp.clone().applyMatrix4(camera.matrixWorldInverse).z < axis.applyMatrix4(camera.matrixWorldInverse).z - 0.03;
             tmp.project(camera);
@@ -352,7 +382,7 @@ export default function Avatar3D({ anchors = [], weight = null, weightTrend = nu
               const ring = g.children[1] as SVGElement; ring.style.animation = 'none';
               ring.setAttribute('r', (5 + 11 * env).toFixed(2)); ring.setAttribute('opacity', (0.15 + 0.55 * Math.min(1, env)).toFixed(2));
             }
-            g.setAttribute('opacity', behind ? '0.3' : '1');
+            g.setAttribute('opacity', behind ? '0.45' : '1');
           }
         }
         if (!ready) { ready = true; el.closest('.h-hud-wrap')?.setAttribute('data-3d', '1'); }
