@@ -46,12 +46,12 @@ export default async function HalsaPage({ searchParams }: { searchParams: Promis
 
   // ----- Diagram: visas när man pekar på ett tal vid kroppen (kurva per mått, staplar för träning) -----
   const href = (over: { d?: number }) => `/halsa?d=${over.d ?? days}`;
-  const line = (title: string, pts: Pt[], unit: string, d: number, eps: number, color: string, smooth: Pt[] = []): HudChart | undefined =>
-    pts.length >= 2 ? { title: `${title} · ${period(days)}`, unit, d, eps, color, pts, smooth } : undefined;
+  const line = (title: string, pts: Pt[], unit: string, d: number, eps: number, color: string, smooth: Pt[] = [], asHm = false): HudChart | undefined =>
+    pts.length >= 2 ? { title: `${title} · ${period(days)}`, unit, d, eps, color, pts, smooth, hm: asHm } : undefined;
   const weightSmooth = weight.filter((p) => p.t >= since).length >= 5 ? movingAvg(weight, 7) : [];
   const trainChart: HudChart | undefined = workouts.length > 0
     ? { title: 'Träning · per vecka', unit: byKm ? 'km' : 'h', d: 0, eps: 0.01, color: C.train, bars: weeks.map((w) => ({ label: `v${isoWeek(w.start)}`, v: metric(w) })),
-        note: `${cur.count} pass denna vecka${byKm && cur.seconds > 0 ? ` · ${fmtDuration(cur.seconds)}` : ''} · snitt ${sv(weeks.reduce((a, w) => a + metric(w), 0) / weeks.length, byKm ? 1 : 1)} ${byKm ? 'km' : 'tim'}/vecka` }
+        note: `${cur.count} pass denna vecka${byKm && cur.seconds > 0 ? ` · ${fmtDuration(cur.seconds)}` : ''} · snitt ${byKm ? `${sv(weeks.reduce((a, w) => a + metric(w), 0) / weeks.length, 1)} km` : hm(weeks.reduce((a, w) => a + metric(w), 0) / weeks.length)}/vecka` }
     : undefined;
 
   // ----- Kroppen (hjälten): ett nyckeltal per kroppsdel, bara det som har data -----
@@ -63,16 +63,16 @@ export default async function HalsaPage({ searchParams }: { searchParams: Promis
   const hud: HudItem[] = [];
   // Vänster: sömn (huvudet), midja (+ längd), fett (nivån i benen), steg. Höger: vilopuls, muskler, vatten (nivån), träning.
   // Vikten visas på vågen under kroppen (egen tryckyta); den platta reservkroppen (utan WebGL) får den som vanlig ruta.
-  if (sleep) hud.push({ key: 'sleep', label: 'Sömn', value: hm(sleep.v), unit: 'tim', side: 'l', y: 62, hx: 210, hy: 48, a: [0, 1.68, 0.04], chart: line('Sömn', daily.sleep_h, 'tim', 1, 0.1, C.sleep) });
+  if (sleep) hud.push({ key: 'sleep', label: 'Sömn', value: hm(sleep.v), unit: 'tim', side: 'l', y: 62, hx: 210, hy: 48, a: [0, 1.68, 0.04], chart: line('Sömn', daily.sleep_h, 'tim', 1, 0.1, C.sleep, [], true) });
   if (weightNow) hud.push({ key: 'weight', label: 'Vikt', value: sv(weightNow.v, 1), unit: 'kg', side: 'l', y: 215, hx: 210, hy: 215, flat: true, chart: line('Vikt', weight, 'kg', 1, 0.05, C.body, weightSmooth) });
-  if (waist) hud.push({ key: 'waist', label: 'Midja', value: String(Math.round(waist.v)), unit: 'cm', sub: body?.heightCm ? `Längd\u00a0${body.heightCm}\u00a0cm` : undefined, side: 'l', y: 165, hx: 210, hy: 205, a: [0, 1.06, 0.12], chart: line('Midja', daily.waist_cm, 'cm', 1, 0.2, C.body) });
+  if (waist) hud.push({ key: 'waist', label: 'Midja', value: String(Math.round(waist.v)), unit: 'cm', sub: body?.heightCm ? `Längd\u00a0${body.heightCm}\u00a0cm` : undefined, side: 'l', y: 165, hx: 210, hy: 205, a: [0, 1.0, 0.13], chart: line('Midja', daily.waist_cm, 'cm', 1, 0.2, C.body) });
   else if (body?.heightCm) hud.push({ key: 'height', label: 'Längd', value: String(body.heightCm), unit: 'cm', side: 'l', y: 165, hx: 210, hy: 205, a: [0, 1.0, 0.12] });
-  if (fatPct !== null) hud.push({ key: 'fat', label: 'Fett', value: sv(fatPct, 1), unit: '%', sub: fatMassNow ? `${sv(fatMassNow.v, 1)}\u00a0kg` : undefined, side: 'l', y: 275, hx: 190, hy: 330, a: [-0.1, Math.min(fatPct / 100, 1) * 1.77, 0.07], tint: AMBER, chart: line('Fett', S?.fat ?? [], '%', 1, 0.05, C.body) });
-  if (steps) hud.push({ key: 'steps', label: 'Steg', value: int(steps.v), unit: '', side: 'l', y: 375, hx: 180, hy: 320, a: [-0.1, 0.2, 0.06], chart: line('Steg', daily.steps, '', 0, 50, C.train) });
+  if (fatPct !== null) hud.push({ key: 'fat', label: 'Fett', value: sv(fatPct, 1), unit: '%', sub: fatMassNow ? `${sv(fatMassNow.v, 1)}\u00a0kg` : undefined, side: 'l', y: 275, hx: 190, hy: 330, a: [-0.1, 0, 0.07], lv: 'fat', tint: AMBER, chart: line('Fett', S?.fat ?? [], '%', 1, 0.05, C.body) });
+  if (steps) hud.push({ key: 'steps', label: 'Steg', value: int(steps.v), unit: '', side: 'l', y: 375, hx: 180, hy: 320, a: [-0.09, 0.17, 0.06], chart: line('Steg', daily.steps, '', 0, 50, C.train) });
   if (rhr) hud.push({ key: 'rhr', label: 'Vilopuls', value: String(Math.round(rhr.v)), unit: 'slag', sub: hrv ? `HRV ${Math.round(hrv.v)} ms` : undefined, side: 'r', y: 112, hx: 224, hy: 142, a: [0.06, 1.32, 0.1], chart: line('Vilopuls', daily.resting_hr, 'slag', 0, 0.5, C.heart) });
   if (muscleNow) hud.push({ key: 'muscle', label: 'Muskler', value: sv(muscleNow.v, 1), unit: 'kg', side: 'r', y: 200, hx: 284, hy: 160, a: [0.245, 1.27, 0], chart: line('Muskler', S?.muscle ?? [], 'kg', 1, 0.05, C.body) });
-  if (waterPct !== null) hud.push({ key: 'water', label: 'Kroppsvatten', value: sv(waterPct, 1), unit: '%', side: 'r', y: 290, hx: 240, hy: 300, a: [0.1, Math.min(waterPct / 100, 1) * 1.77, 0.07], tint: BLUE, chart: line('Kroppsvatten', S?.water ?? [], 'kg', 1, 0.05, BLUE) });
-  if (workouts.length > 0) hud.push({ key: 'train', label: 'Träning vecka', value: byKm ? sv(cur.km, cur.km < 100 ? 1 : 0) : fmtDuration(cur.seconds), unit: byKm ? 'km' : 'tim', side: 'r', y: 385, hx: 240, hy: 320, a: [0.1, 0.2, 0.06], chart: trainChart });
+  if (waterPct !== null) hud.push({ key: 'water', label: 'Kroppsvatten', value: sv(waterPct, 1), unit: '%', side: 'r', y: 290, hx: 240, hy: 300, a: [0.14, 0, 0.06], lv: 'water', tint: BLUE, chart: line('Kroppsvatten', S?.water ?? [], 'kg', 1, 0.05, BLUE) });
+  if (workouts.length > 0) hud.push({ key: 'train', label: 'Träning vecka', value: byKm ? sv(cur.km, cur.km < 100 ? 1 : 0) : fmtDuration(cur.seconds), unit: byKm ? 'km' : 'tim', side: 'r', y: 385, hx: 240, hy: 320, a: [0.09, 0.17, 0.06], chart: trainChart });
 
   // ----- Övriga mått (inte knutna till en kroppsdel): grupperade rutor, bara de som har data -----
   const tile = (key: string, label: string, pts: Pt[], unit: string, d: number, color: string, value?: string): Tile | null =>
