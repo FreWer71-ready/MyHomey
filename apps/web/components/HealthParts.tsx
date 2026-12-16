@@ -1,8 +1,10 @@
-import Avatar3D, { type Anchor } from '@/components/Avatar3D';
-import Link from 'next/link';
-import { fmtDelta, spark, trend, type Pt } from '@/lib/health';
+'use client';
 
-// Byggstenar för hälsosidan (/halsa): kurva, förändringsbricka och nyckeltalsruta. Serverkomponenter, rena SVG/HTML.
+import { useEffect, useRef, useState } from 'react';
+import Avatar3D, { type Anchor } from '@/components/Avatar3D';
+import { fmtDay, fmtDelta, spark, trend, type Pt } from '@/lib/health';
+
+// Byggstenar för hälsosidan (/halsa): kurva, förändringsbricka och kroppen med nyckeltal. Trycker/håller man över ett tal visas dess diagram.
 
 /** Kurva med tonad yta. `color` är CSS-färg; `dom` = gemensam skala när flera kurvor ligger i samma ruta. */
 export function Curve({ pts, color, id, w = 600, h = 200, thin = false, dot = true, dom }: {
@@ -42,7 +44,52 @@ export function Delta({ pts, d = 1, unit = '', eps = 0, label }: { pts: Pt[]; d?
   );
 }
 
-export type HudItem = { key: string; label: string; value: string; unit: string; sub?: string; side: 'l' | 'r'; y: number; hx: number; hy: number; a?: Anchor['p']; href?: string; tint?: string; flat?: boolean };
+/** Diagram som visas när man pekar på ett tal: kurva (pts, ev. jämnad smooth) eller staplar (bars). */
+export type HudChart = { title: string; unit: string; d: number; eps: number; color: string; pts?: Pt[]; smooth?: Pt[]; bars?: { label: string; v: number }[]; note?: string };
+export type HudItem = { key: string; label: string; value: string; unit: string; sub?: string; side: 'l' | 'r'; y: number; hx: number; hy: number; a?: Anchor['p']; chart?: HudChart; tint?: string; flat?: boolean };
+
+const fmtNum = (v: number, d: number) => (d === 0 ? String(Math.round(v)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') : v.toFixed(d).replace('.', ','));
+
+function ChartPop({ id, it, style }: { id: string; it: HudItem; style: React.CSSProperties }) {
+  const c = it.chart!;
+  const series = c.pts ?? [];
+  const all = [...series, ...(c.smooth ?? [])];
+  const dom = all.length >= 2 && series.length >= 2
+    ? { min: Math.min(...all.map((p) => p.v)), max: Math.max(...all.map((p) => p.v)), t0: series[0].t, t1: series[series.length - 1].t }
+    : undefined;
+  const max = Math.max(...(c.bars ?? []).map((b) => b.v), 0.01);
+  return (
+    <div id={id} role="tooltip" className="h-pop" style={style}>
+      <div className="flex items-start justify-between gap-2">
+        <p className="h-label">{c.title}</p>
+        {series.length >= 2 && <Delta pts={series} d={c.d} unit={c.unit} eps={c.eps} />}
+      </div>
+      {dom ? (
+        <>
+          <div className="grid pt-2">
+            {c.smooth && c.smooth.length > 0 && <div style={{ gridArea: '1 / 1' }}><Curve pts={series} color="rgb(255 255 255 / 0.28)" id={`${id}-r`} w={600} h={180} thin dot={false} dom={dom} /></div>}
+            <div style={{ gridArea: '1 / 1' }}><Curve pts={c.smooth && c.smooth.length > 0 ? c.smooth : series} color={c.color} id={id} w={600} h={180} dom={dom} /></div>
+          </div>
+          <div className="h-muted flex justify-between gap-2 pt-1 text-[0.6875rem] font-semibold">
+            <span>{fmtDay(series[0].t)}</span>
+            <span>Lägst {fmtNum(dom.min, c.d)} · Högst {fmtNum(dom.max, c.d)}</span>
+            <span>{fmtDay(series[series.length - 1].t)}</span>
+          </div>
+        </>
+      ) : c.bars ? (
+        <>
+          <div className="flex h-24 items-end gap-1.5 pt-2" role="img" aria-label={c.title}>
+            {c.bars.map((b, i) => (
+              <div key={b.label} className="flex h-full flex-1 items-end"><div className={`h-bar w-full ${i === c.bars!.length - 1 ? 'now' : ''}`} style={{ height: `${Math.max(4, (b.v / max) * 100)}%` }} /></div>
+            ))}
+          </div>
+          <div className="h-muted flex gap-1.5 pt-1 text-[0.625rem] font-semibold">{c.bars.map((b) => <span key={b.label} className="flex-1 text-center">{b.label}</span>)}</div>
+        </>
+      ) : null}
+      {c.note && <p className="h-muted pt-1.5 text-[0.75rem] font-medium">{c.note}</p>}
+    </div>
+  );
+}
 
 // Kroppen byggs av enkla former. Armar och ben är tjocka linjer med runda ändar. Samma former ritas två gånger:
 // först som kontur (något tjockare), sedan som fyllning, så att armar och bål smälter ihop till en silhuett.
@@ -67,9 +114,28 @@ function Shapes({ paint, grow = 0 }: { paint: string; grow?: number }) {
 }
 
 /** Kroppen i mitten med pulserande mätpunkter, streck ut till nyckeltalen på sidorna. Rutor utan data utelämnas av anroparen. */
-export function BodyHud({ items, selected, scale, waterPct, fatPct }: {
-  items: HudItem[]; selected?: string; scale?: { text: string; href?: string }; waterPct?: number | null; fatPct?: number | null;
+export function BodyHud({ items, scale, waterPct, fatPct }: {
+  items: HudItem[]; scale?: { text: string; key?: string }; waterPct?: number | null; fatPct?: number | null;
 }) {
+  const [open, setOpen] = useState<string | null>(null);
+  const ptr = useRef('touch');
+  useEffect(() => {
+    if (!open) return;
+    const down = (e: PointerEvent) => { if (!(e.target as Element).closest?.('[data-chip]')) setOpen(null); };
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(null); };
+    document.addEventListener('pointerdown', down); document.addEventListener('keydown', key);
+    return () => { document.removeEventListener('pointerdown', down); document.removeEventListener('keydown', key); };
+  }, [open]);
+  const ev = (k: string) => ({
+    'data-chip': true,
+    'aria-expanded': open === k,
+    'aria-describedby': open === k ? `pop-${k}` : undefined,
+    onPointerDown: (e: React.PointerEvent) => { ptr.current = e.pointerType; },
+    onPointerEnter: (e: React.PointerEvent) => { if (e.pointerType === 'mouse') setOpen(k); },
+    onPointerLeave: (e: React.PointerEvent) => { if (e.pointerType === 'mouse') setOpen((o) => (o === k ? null : o)); },
+    onClick: () => setOpen((o) => (ptr.current === 'mouse' ? k : o === k ? null : k)),
+  });
+  const shown = items.find((it) => it.key === open && it.chart);
   return (
     <div className="h-hud-wrap">
     <div className="h-hud" role="group" aria-label="Kroppen">
@@ -119,15 +185,16 @@ export function BodyHud({ items, selected, scale, waterPct, fatPct }: {
             {it.sub && <p className="h-muted text-[0.75rem] font-semibold leading-tight">{it.sub}</p>}
           </>
         );
-        const cls = `h-hud-chip ${it.side === 'r' ? 'r' : ''} ${selected === it.key ? 'on' : ''} ${it.flat ? 'h-flat-chip' : ''}`;
+        const cls = `h-hud-chip ${it.side === 'r' ? 'r' : ''} ${open === it.key ? 'on' : ''} ${it.flat ? 'h-flat-chip' : ''}`;
         const style = { top: `${(it.y / 520) * 100}%`, ...(it.side === 'l' ? { left: 0 } : {}) };
-        return it.href
-          ? <Link key={it.key} href={it.href} scroll={false} aria-current={selected === it.key ? 'true' : undefined} className={cls} style={style}>{inner}</Link>
+        return it.chart
+          ? <button key={it.key} type="button" {...ev(it.key)} className={cls} style={style}>{inner}</button>
           : <div key={it.key} className={cls} style={style}>{inner}</div>;
       })}
+      {shown && <ChartPop id={`pop-${shown.key}`} it={shown} style={shown.y < 260 ? { top: '50%' } : { top: '5%' }} />}
     </div>
-    {scale && (scale.href
-        ? <Link href={scale.href} scroll={false} className="h-scale-link" aria-label={`Vikt ${scale.text} kg, visa trend`} />
+    {scale && (scale.key
+        ? <button type="button" {...ev(scale.key)} className="h-scale-link" aria-label={`Vikt ${scale.text} kg, visa diagram`} />
         : <span className="sr-only">Vikt {scale.text} kg</span>)}
     <Avatar3D
       anchors={items.filter((it) => it.a && !it.flat).map((it) => ({ key: it.key, side: it.side, y: it.y, p: it.a!, c: it.tint }))}
