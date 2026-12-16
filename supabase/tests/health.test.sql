@@ -14,6 +14,12 @@ begin
   -- Samma data igen och ett ändrat värde: uppdateras, ingen dubblett.
   r := public.put_health('halsa-a', '[{"day":"2026-12-15","metric":"steps","value":9000}]', '[]');
   if (r->>'daily')::int <> 1 then raise exception 'andra anropet: %', r; end if;
+  r := public.put_meds('halsa-a', '[{"external_id":"m1","name":"Testmedel","dose":1,"unit":"tablett","status":"taken","scheduled_at":"2026-12-15T08:00:00Z"},{"name":"saknar id"}]');
+  if (r->>'meds')::int <> 1 then raise exception 'put_meds: %', r; end if;
+  r := public.put_meds('halsa-a', '[{"external_id":"m1","name":"Testmedel","status":"skipped"}]');
+  if (r->>'meds')::int <> 1 then raise exception 'put_meds upprepning: %', r; end if;
+  if public.put_meds('fel', '[]') is not null then raise exception 'put_meds fel nyckel'; end if;
+  if (select count(*) from public.medication_doses) <> 0 then raise exception 'anon ser läkemedel'; end if;
   if public.put_health('fel', '[]', '[]') is not null then raise exception 'fel nyckel släpps in'; end if;
   if public.put_health(null, '[]', '[]') is not null then raise exception 'null-nyckel släpps in'; end if;
   begin
@@ -38,6 +44,7 @@ reset role;
 do $$
 begin
   if (select count(*) from public.health_daily where household_id = 'ha') <> 2 then raise exception 'dygnsrader'; end if;
+  if (select count(*) from public.medication_doses where household_id = 'ha') <> 1 or (select status from public.medication_doses where household_id = 'ha') <> 'skipped' then raise exception 'läkemedelsrader'; end if;
   if (select value from public.health_daily where household_id = 'ha' and metric = 'steps') <> 9000 then raise exception 'uppdatering'; end if;
   if (select count(*) from public.workouts where household_id = 'ha') <> 1 then raise exception 'pass'; end if;
   if exists (select 1 from public.workouts where source = 'strava') then raise exception 'strava får inte skrivas via nyckeln'; end if;

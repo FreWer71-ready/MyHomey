@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { dedupeWorkouts, mean, plausible, sanePass, fmtDelta, isoWeek, fmtDuration, fmtPace, movingAvg, parseRange, sportKind, sportName, spark, sv, trend, weekStart, weekly, type Pt, type Workout } from './health.ts';
+import { dedupeWorkouts, doseState, summarizeMeds, mean, plausible, sanePass, fmtDelta, isoWeek, fmtDuration, fmtPace, movingAvg, parseRange, sportKind, sportName, spark, sv, trend, weekStart, weekly, type Pt, type Workout } from './health.ts';
 
 const D = 86_400_000;
 const t0 = Date.parse('2026-12-01T12:00:00Z');
@@ -126,4 +126,17 @@ test('sanePass: kasserar 8-timmarspass och för korta pass, rensar orimlig puls 
   assert.equal(sanePass({ ...base, durationS: 60 }), null);
   const r = sanePass({ ...base, avgHr: 300, maxHr: 175, distanceM: 90_000 })!;
   assert.equal(r.avgHr, null); assert.equal(r.maxHr, 175); assert.equal(r.distanceM, null);
+});
+
+test('läkemedel: dosstatus och sjudagarssammanfattning', () => {
+  assert.equal(doseState('taken'), 'taken'); assert.equal(doseState('Skipped'), 'skipped'); assert.equal(doseState('scheduled'), 'open');
+  const now = Date.parse('2026-12-16T12:00:00Z');
+  const d = (name: string, at: string, status: string, archived = false) => ({ name, dose: 1, unit: 'tablett', status, at, archived });
+  const r = summarizeMeds([
+    d('Alvedon', '2026-12-16T07:00:00Z', 'taken'), d('Alvedon', '2026-12-15T07:00:00Z', 'taken'), d('Alvedon', '2026-12-14T07:00:00Z', 'skipped'),
+    d('Alvedon', '2026-12-16T19:00:00Z', 'scheduled'), d('Gammal', '2026-12-16T07:00:00Z', 'taken', true),
+  ], now);
+  assert.equal(r.length, 1);
+  assert.deepEqual(r[0].dots.slice(-3), ['miss', 'ok', 'part']);
+  assert.equal(r[0].today, 'part'); assert.equal(r[0].taken, 2); assert.equal(r[0].planned, 3); assert.equal(r[0].label, '1 tablett');
 });

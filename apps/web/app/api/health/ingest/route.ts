@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { bearer } from '@/lib/briefing-auth';
-import { describeExport, mapHealthExport } from '@/lib/health-ingest';
+import { describeExport, mapHealthExport, mapMedications } from '@/lib/health-ingest';
 import { createClient } from '@/lib/supabase/server';
 
 // Tar emot Apple Hälsa-data utan inloggning: appen Health Auto Export (REST API-automation, JSON) postar hit med
@@ -24,11 +24,18 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: 'Ogiltig JSON.' }, { status: 400, headers: noStore });
   }
   const { daily, workouts } = mapHealthExport(body);
+  const meds = mapMedications(body);
   const seen = describeExport(body); // bara namn och nyckelstruktur, aldrig värden
   if (seen.unknownMetrics.length || Object.keys(seen.sections).length) console.info('health-ingest ej tolkat', JSON.stringify(seen));
   const sb = await createClient();
   const { data, error } = await sb.rpc('put_health', { p_token: key, p_daily: daily, p_workouts: workouts });
   if (error) return NextResponse.json({ error: 'Kunde inte spara.' }, { status: 502, headers: noStore });
   if (!data) return NextResponse.json({ error: 'Saknar behörighet.' }, { status: 401, headers: noStore });
-  return NextResponse.json({ ok: true, ...(data as object), skipped: daily.length + workouts.length === 0, ...(seen.unknownMetrics.length || Object.keys(seen.sections).length ? { seen } : {}) }, { headers: noStore });
+  // Läkemedel i egen funktion; saknas den (migrationen inte körd) hoppas de över utan att övrig data påverkas.
+  let medsSaved: number | null = null;
+  if (meds.length > 0) {
+    const r = await sb.rpc('put_meds', { p_token: key, p_meds: meds });
+    medsSaved = r.error || !r.data ? null : Number((r.data as { meds?: number }).meds ?? 0);
+  }
+  return NextResponse.json({ ok: true, ...(data as object), ...(meds.length > 0 ? { meds: medsSaved } : {}), skipped: daily.length + workouts.length + meds.length === 0, ...(seen.unknownMetrics.length || Object.keys(seen.sections).length ? { seen } : {}) }, { headers: noStore });
 }

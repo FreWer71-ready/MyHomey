@@ -205,3 +205,41 @@ export function dedupeWorkouts(ws: Workout[]): Workout[] {
   }
   return kept.sort((a, b) => Date.parse(b.startedAt) - Date.parse(a.startedAt));
 }
+
+// --- Läkemedel och tillskott (Apple Hälsa → Health Auto Export) ---
+export type MedDose = { name: string; dose: number | null; unit: string; status: string; at: string; archived: boolean };
+export type DoseState = 'taken' | 'skipped' | 'open';
+/** Dosens status: exakt "taken" = tagen, innehåller "skip" = hoppad över, allt annat (planerad, ej loggad) = öppen. */
+export const doseState = (status: string): DoseState => {
+  const s = status.trim().toLowerCase();
+  return s === 'taken' ? 'taken' : s.includes('skip') ? 'skipped' : 'open';
+};
+export type MedDot = 'ok' | 'part' | 'miss' | 'open' | 'none';
+export type MedSummary = { name: string; label: string; today: MedDot; dots: MedDot[]; taken: number; planned: number };
+
+const stockholmDay = (ms: number) => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Stockholm' }).format(ms);
+
+/** Sju dygn (äldst först, idag sist) per läkemedel: prick per dag + följsamhet "tagna/planerade" (kommande doser räknas inte). Arkiverade döljs. */
+export function summarizeMeds(doses: MedDose[], now: number, days = 7): MedSummary[] {
+  const keys = Array.from({ length: days }, (_, i) => stockholmDay(now - (days - 1 - i) * 86_400_000));
+  const by = new Map<string, MedDose[]>();
+  for (const d of doses) if (!d.archived) by.set(d.name, [...(by.get(d.name) ?? []), d]);
+  const out: MedSummary[] = [];
+  for (const [name, list] of by) {
+    let taken = 0, planned = 0;
+    const dots = keys.map((k, i): MedDot => {
+      const day = list.filter((d) => stockholmDay(Date.parse(d.at)) === k);
+      if (day.length === 0) return 'none';
+      const done = day.filter((d) => doseState(d.status) === 'taken').length;
+      const due = day.filter((d) => Date.parse(d.at) <= now || doseState(d.status) !== 'open').length;
+      taken += done; planned += due;
+      if (done === day.length) return 'ok';
+      if (done > 0) return 'part';
+      return i === days - 1 && due < day.length ? 'open' : 'miss';
+    });
+    const last = list.reduce((a, b) => (Date.parse(b.at) > Date.parse(a.at) ? b : a));
+    const label = last.dose != null && last.dose > 0 ? `${sv(last.dose, last.dose % 1 ? 1 : 0)} ${last.unit}`.trim() : last.unit;
+    out.push({ name, label, today: dots[days - 1], dots, taken, planned });
+  }
+  return out.sort((a, b) => a.name.localeCompare(b.name, 'sv'));
+}

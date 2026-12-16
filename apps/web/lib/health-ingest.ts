@@ -84,6 +84,31 @@ const toMeters = (q: unknown): number | null => {
 };
 const qty = (q: unknown): number | null => (isObj(q) ? num(q.qty) : num(q));
 
+export type MedRow = {
+  external_id: string; name: string; dose: number | null; scheduled_dose: number | null; unit: string; status: string;
+  scheduled_at: string | null; taken_at: string | null; archived: boolean;
+};
+
+/** Läkemedel och tillskott (Health Auto Export, datatypen Läkemedel): en rad per dos. Namn = smeknamn, annars visningsnamn. */
+export function mapMedications(body: unknown): MedRow[] {
+  const data = isObj(body) && isObj(body.data) ? body.data : isObj(body) ? body : {};
+  const out: MedRow[] = [];
+  for (const m of Array.isArray(data.medications) ? data.medications : []) {
+    if (!isObj(m)) continue;
+    const display = typeof m.displayText === 'string' ? m.displayText.trim() : '';
+    const nick = typeof m.nickname === 'string' ? m.nickname.trim() : '';
+    const name = nick || display;
+    const scheduled = isoDate(m.scheduledDate), taken = isoDate(m.start);
+    if (!name || !(scheduled || taken)) continue;
+    out.push({
+      external_id: `${display || name}|${scheduled ?? taken}`.slice(0, 200), name: name.slice(0, 80),
+      dose: num(m.dosage), scheduled_dose: num(m.scheduledDosage), unit: typeof m.units === 'string' ? m.units.slice(0, 30) : '',
+      status: typeof m.status === 'string' ? m.status.slice(0, 40) : '', scheduled_at: scheduled, taken_at: taken, archived: m.isArchived === true,
+    });
+  }
+  return out;
+}
+
 export function mapHealthExport(body: unknown): { daily: DailyRow[]; workouts: WorkoutRow[] } {
   const data = isObj(body) && isObj(body.data) ? body.data : isObj(body) ? body : {};
   const daily: DailyRow[] = [];
@@ -147,6 +172,6 @@ export function describeExport(body: unknown): { unknownMetrics: string[]; secti
   const unknownMetrics = (Array.isArray(data.metrics) ? data.metrics : [])
     .flatMap((m) => (isObj(m) && typeof m.name === 'string' && !METRICS[m.name] ? [m.name] : [])).slice(0, 40);
   const sections: Record<string, string> = {};
-  for (const [k, v] of Object.entries(data)) if (k !== 'metrics' && k !== 'workouts') sections[k] = keysOf(v).slice(0, 400);
+  for (const [k, v] of Object.entries(data)) if (k !== 'metrics' && k !== 'workouts' && k !== 'medications') sections[k] = keysOf(v).slice(0, 400);
   return { unknownMetrics, sections };
 }
