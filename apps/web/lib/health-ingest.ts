@@ -132,3 +132,21 @@ export function mapHealthExport(body: unknown): { daily: DailyRow[]; workouts: W
   }
   return { daily, workouts };
 }
+
+/** Nycklar (aldrig värden) i en dataklump, för att kunna bygga stöd för nya datatyper: "[{name,dose,{taken}}]". Max tre nivåer. */
+function keysOf(v: unknown, depth = 0): string {
+  if (Array.isArray(v)) return `[${v.length ? keysOf(v[0], depth) : ''}]`;
+  if (!isObj(v)) return typeof v;
+  if (depth >= 3) return '{…}';
+  return `{${Object.entries(v).map(([k, x]) => (isObj(x) || Array.isArray(x) ? `${k}:${keysOf(x, depth + 1)}` : k)).join(',')}}`;
+}
+
+/** Vad i exporten som inte tolkas än: okända mått (bara namn) och övriga avsnitt (bara nyckelstruktur). Tomt när allt känns igen. */
+export function describeExport(body: unknown): { unknownMetrics: string[]; sections: Record<string, string> } {
+  const data = isObj(body) && isObj(body.data) ? body.data : isObj(body) ? body : {};
+  const unknownMetrics = (Array.isArray(data.metrics) ? data.metrics : [])
+    .flatMap((m) => (isObj(m) && typeof m.name === 'string' && !METRICS[m.name] ? [m.name] : [])).slice(0, 40);
+  const sections: Record<string, string> = {};
+  for (const [k, v] of Object.entries(data)) if (k !== 'metrics' && k !== 'workouts') sections[k] = keysOf(v).slice(0, 400);
+  return { unknownMetrics, sections };
+}
