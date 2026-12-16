@@ -1,0 +1,32 @@
+import { NextResponse } from 'next/server';
+import { bearer } from '@/lib/briefing-auth';
+import { mapHealthExport } from '@/lib/health-ingest';
+import { createClient } from '@/lib/supabase/server';
+
+// Tar emot Apple Hälsa-data utan inloggning: appen Health Auto Export (REST API-automation, JSON) postar hit med
+// "Authorization: Bearer <nyckel>". Nyckeln finns bara som sha256 i tabellen health_tokens (databasfunktionen put_health
+// kontrollerar den och skriver till rätt hushåll). Släpps förbi inloggningen i middleware.ts; nyckeln är skyddet.
+// Svaret har bara antal rader, aldrig innehåll. Max 5 MB.
+export const dynamic = 'force-dynamic';
+
+const noStore = { 'Cache-Control': 'private, no-store' };
+const MAX_BYTES = 5_000_000;
+
+export async function POST(req: Request) {
+  const key = bearer(req.headers.get('authorization'));
+  if (!key) return NextResponse.json({ error: 'Saknar behörighet.' }, { status: 401, headers: noStore });
+  const text = await req.text();
+  if (text.length > MAX_BYTES) return NextResponse.json({ error: 'För stort.' }, { status: 413, headers: noStore });
+  let body: unknown;
+  try {
+    body = JSON.parse(text);
+  } catch {
+    return NextResponse.json({ error: 'Ogiltig JSON.' }, { status: 400, headers: noStore });
+  }
+  const { daily, workouts } = mapHealthExport(body);
+  const sb = await createClient();
+  const { data, error } = await sb.rpc('put_health', { p_token: key, p_daily: daily, p_workouts: workouts });
+  if (error) return NextResponse.json({ error: 'Kunde inte spara.' }, { status: 502, headers: noStore });
+  if (!data) return NextResponse.json({ error: 'Saknar behörighet.' }, { status: 401, headers: noStore });
+  return NextResponse.json({ ok: true, ...(data as object), skipped: daily.length + workouts.length === 0 }, { headers: noStore });
+}

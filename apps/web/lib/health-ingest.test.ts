@@ -1,0 +1,61 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { isoDate, mapHealthExport } from './health-ingest.ts';
+
+test('isoDate: Health Auto Export-format till ISO', () => {
+  assert.equal(isoDate('2026-12-15 06:00:00 +0100'), '2026-12-15T06:00:00+01:00');
+  assert.equal(isoDate('2026-12-15 06:00:00 Z'), '2026-12-15T06:00:00Z');
+  assert.equal(isoDate('2026-12-15T06:00:00+01:00'), '2026-12-15T06:00:00+01:00');
+  assert.equal(isoDate('2026-12-15 06:00'), '2026-12-15T06:00:00Z');
+  assert.equal(isoDate('igår'), null);
+  assert.equal(isoDate(5), null);
+});
+
+const body = {
+  data: {
+    metrics: [
+      { name: 'step_count', units: 'count', data: [{ date: '2026-12-15 00:00:00 +0100', qty: 3000 }, { date: '2026-12-15 12:00:00 +0100', qty: 5123 }] },
+      { name: 'resting_heart_rate', units: 'count/min', data: [{ date: '2026-12-15 00:00:00 +0100', qty: 52 }, { date: '2026-12-15 06:00:00 +0100', qty: 54 }] },
+      { name: 'heart_rate_variability', data: [{ date: '2026-12-15 00:00:00 +0100', qty: 48.5 }] },
+      { name: 'sleep_analysis', units: 'hr', data: [{ date: '2026-12-15 00:00:00 +0100', asleep: 7.25, inBed: 8 }] },
+      { name: 'weight_body_mass', data: [{ date: '2026-12-15 00:00:00 +0100', qty: 85 }] },
+      { name: 'active_energy', units: 'kcal', data: [{ date: '2026-12-15 00:00:00 +0100', qty: 'skräp' }] },
+    ],
+    workouts: [
+      { id: 'abc', name: 'Running', start: '2026-12-15 06:00:00 +0100', end: '2026-12-15 06:50:00 +0100', duration: 3000, distance: { qty: 10.2, units: 'km' },
+        activeEnergyBurned: { qty: 640, units: 'kcal' }, avgHeartRate: { qty: 151, units: 'bpm' }, maxHeartRate: { qty: 172, units: 'bpm' }, elevationUp: { qty: 80, units: 'm' } },
+      { name: 'Walking', start: '2026-12-14 17:00:00 +0100', end: '2026-12-14 17:30:00 +0100', distance: { qty: 1, units: 'mi' } },
+      { name: 'Trasig', start: 'ingen tid' },
+    ],
+  },
+};
+
+test('mått: summeras (steg), medelvärde (vilopuls), sömn i timmar; okända och trasiga hoppas över', () => {
+  const { daily } = mapHealthExport(body);
+  const by = Object.fromEntries(daily.map((d) => [d.metric, d.value]));
+  assert.deepEqual(by, { steps: 8123, resting_hr: 53, hrv: 48.5, sleep_h: 7.25 });
+  assert.ok(daily.every((d) => d.day === '2026-12-15' && d.source === 'apple'));
+});
+
+test('pass: id, tider, distans i meter, puls och höjd', () => {
+  const { workouts } = mapHealthExport(body);
+  assert.equal(workouts.length, 2);
+  assert.deepEqual(workouts[0], {
+    source: 'apple', external_id: 'abc', sport: 'Running', name: 'Running', started_at: '2026-12-15T06:00:00+01:00',
+    duration_s: 3000, distance_m: 10200, elevation_m: 80, avg_hr: 151, max_hr: 172, calories: 640,
+  });
+  // Utan id: nyckel av start och typ; tid ur start/slut; engelska mil räknas om.
+  assert.equal(workouts[1].external_id, '2026-12-14T17:00:00+01:00-Walking');
+  assert.equal(workouts[1].duration_s, 1800);
+  assert.equal(Math.round(workouts[1].distance_m!), 1609);
+});
+
+test('sömn i minuter, och sömnfaser när totalen saknas', () => {
+  const r = mapHealthExport({ data: { metrics: [{ name: 'sleep_analysis', units: 'min', data: [{ date: '2026-12-15 00:00:00 +0100', core: 240, deep: 60, rem: 90 }] }] } });
+  assert.equal(r.daily[0].value, 6.5);
+});
+
+test('okänd eller tom indata ger tomma listor', () => {
+  assert.deepEqual(mapHealthExport(null), { daily: [], workouts: [] });
+  assert.deepEqual(mapHealthExport({ data: { metrics: 'x', workouts: 5 } }), { daily: [], workouts: [] });
+});

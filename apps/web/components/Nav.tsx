@@ -16,6 +16,7 @@ const ITEMS: { href: string; label: string; icon: IconName; ready: boolean }[] =
   { href: '/pendling', label: 'Pendling', icon: 'train', ready: true },
   { href: '/kalender', label: 'Kalender', icon: 'calendar', ready: true },
   { href: '/historik', label: 'Historik', icon: 'chart', ready: true },
+  { href: '/halsa', label: 'Hälsa', icon: 'heart', ready: true },
   { href: '/larm', label: 'Larm', icon: 'bell', ready: true },
 ];
 
@@ -42,7 +43,7 @@ function useNewAlarms(alarms: string[], onLarm: boolean) {
   return fresh;
 }
 
-export function Nav({ alarms = [], calendar = false }: { alarms?: string[]; calendar?: boolean }) {
+export function Nav({ alarms = [], calendar = false, health = false }: { alarms?: string[]; calendar?: boolean; health?: boolean }) {
   const path = usePathname();
   const fresh = useNewAlarms(alarms, path.startsWith('/larm'));
   const active = (href: string) => (href === '/' ? path === '/' : path.startsWith(href) || (href === '/favoriter' && path.startsWith('/rum')));
@@ -60,6 +61,7 @@ export function Nav({ alarms = [], calendar = false }: { alarms?: string[]; cale
       </span>
       {ITEMS.filter((it) => it.href !== '/pendling' || process.env.NEXT_PUBLIC_COMMUTE !== 'off')
         .filter((it) => it.href !== '/kalender' || calendar) // bara när en kalender är kopplad
+        .filter((it) => it.href !== '/halsa' || health || path.startsWith('/halsa')) // bara när det finns hälsodata
         // Bara väg (utan tåg): sidan heter Trafik.
         .map((it) => (it.href === '/pendling' && process.env.NEXT_PUBLIC_COMMUTE === 'road' ? { ...it, label: 'Trafik', icon: 'road' as IconName } : it))
         .map((it) =>
