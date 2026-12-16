@@ -522,3 +522,4 @@ button.h-hud-chip:focus-visible, .h-scale-link:focus-visible { outline: 2px soli
 @media (prefers-reduced-motion: reduce) { .h-beat { animation: none; } }
 .h-fresh { display: inline-block; width: 0.5rem; height: 0.5rem; margin-right: 0.35rem; border-radius: 9999px; vertical-align: 0.02em; }
 .h-fresh-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.25rem 0.9rem; padding-top: 0.5rem; font-size: 0.75rem; font-weight: 600; color: var(--h-mute); }
+.h-trend { margin-left: 0.3rem; font-size: 0.55em; font-weight: 700; color: var(--h-accent); vertical-align: 0.35em; }
