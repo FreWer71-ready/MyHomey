@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { isoDate, mapHealthExport } from './health-ingest.ts';
+import { describeExport, isoDate, mapHealthExport } from './health-ingest.ts';
 
 test('isoDate: Health Auto Export-format till ISO', () => {
   assert.equal(isoDate('2026-12-15 06:00:00 +0100'), '2026-12-15T06:00:00+01:00');
@@ -83,4 +83,12 @@ test('fler mått: sömnfaser, puls min/max, syremättnad, kJ→kcal, blodtryck, 
   const by = Object.fromEntries(daily.map((r) => [r.metric, r.value]));
   assert.deepEqual(by, { sleep_h: 7, sleep_deep_h: 1.2, sleep_rem_h: 1.6, sleep_core_h: 4.2, sleep_awake_h: 0.5, hr_avg: 71, hr_max: 152,
     spo2: 96, active_kcal: 500, bp_sys: 120, bp_dia: 80, distance_km: 1.61, body_temp: 37, vo2max: 44.2 });
+});
+
+test('describeExport: okända avsnitt och mått visas som nycklar, aldrig värden', () => {
+  const r = describeExport({ data: { metrics: [{ name: 'step_count' }, { name: 'okänt_mått' }], medications: [{ name: 'Hemligt', dose: { qty: 5, units: 'mg' }, status: 'taken' }] } });
+  assert.deepEqual(r.unknownMetrics, ['okänt_mått']);
+  assert.equal(r.sections.medications, '[{name,dose:{qty,units},status}]');
+  assert.ok(!JSON.stringify(r).includes('Hemligt'));
+  assert.deepEqual(describeExport({ data: { metrics: [{ name: 'step_count' }], workouts: [] } }), { unknownMetrics: [], sections: {} });
 });
