@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { dedupeWorkouts, fmtDelta, isoWeek, fmtDuration, fmtPace, movingAvg, parseRange, sportKind, sportName, spark, sv, trend, weekStart, weekly, type Pt, type Workout } from './health.ts';
+import { dedupeWorkouts, mean, plausible, sanePass, fmtDelta, isoWeek, fmtDuration, fmtPace, movingAvg, parseRange, sportKind, sportName, spark, sv, trend, weekStart, weekly, type Pt, type Workout } from './health.ts';
 
 const D = 86_400_000;
 const t0 = Date.parse('2026-12-01T12:00:00Z');
@@ -109,4 +109,21 @@ test('sportKind: grupperar träningsformer', () => {
   assert.equal(sportKind('Walk'), 'walk');
   assert.equal(sportKind('WeightTraining'), 'strength');
   assert.equal(sportKind('Golf'), 'other');
+});
+
+test('plausible: släpper orimliga värden (sömn 1 tim, puls 5), behåller övriga', () => {
+  const pts = [{ t: 1, v: 1 }, { t: 2, v: 6.5 }, { t: 3, v: 20 }];
+  assert.deepEqual(plausible('sleep_h', pts).map((p) => p.v), [6.5]);
+  assert.equal(plausible('okänt', pts).length, 3);
+  assert.equal(mean([{ t: 1, v: 2 }, { t: 2, v: 4 }]), 3);
+  assert.equal(mean([]), null);
+});
+
+test('sanePass: kasserar 8-timmarspass och för korta pass, rensar orimlig puls och fart', () => {
+  const base = W('2026-12-15T06:00:00Z', 10, 3000);
+  assert.ok(sanePass(base));
+  assert.equal(sanePass({ ...base, durationS: 8 * 3600 }), null);
+  assert.equal(sanePass({ ...base, durationS: 60 }), null);
+  const r = sanePass({ ...base, avgHr: 300, maxHr: 175, distanceM: 90_000 })!;
+  assert.equal(r.avgHr, null); assert.equal(r.maxHr, 175); assert.equal(r.distanceM, null);
 });

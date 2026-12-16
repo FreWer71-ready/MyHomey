@@ -1,7 +1,13 @@
 // Apple Hälsa → hälsosidan: tolkar JSON från appen Health Auto Export (REST-automation) till dygnsvärden och pass
 // för databasfunktionen put_health. Tolerant: okända mått och trasiga poster hoppas över. Ren logik, testad.
 
-export type DailyRow = { day: string; metric: 'steps' | 'sleep_h' | 'resting_hr' | 'hrv' | 'active_kcal' | 'waist_cm'; value: number; source: 'apple' };
+export const DAILY_METRICS = [
+  'steps', 'sleep_h', 'resting_hr', 'hrv', 'active_kcal', 'waist_cm',
+  'sleep_deep_h', 'sleep_rem_h', 'sleep_core_h', 'sleep_awake_h', 'spo2', 'resp_rate', 'vo2max', 'walking_hr', 'hr_avg', 'hr_max',
+  'exercise_min', 'stand_h', 'flights', 'distance_km', 'basal_kcal', 'bmi', 'bp_sys', 'bp_dia', 'body_temp', 'wrist_temp',
+] as const;
+export type DailyMetric = (typeof DAILY_METRICS)[number];
+export type DailyRow = { day: string; metric: DailyMetric; value: number; source: 'apple' };
 export type WorkoutRow = {
   source: 'apple'; external_id: string; sport: string; name: string | null; started_at: string;
   duration_s: number; distance_m: number | null; elevation_m: number | null; avg_hr: number | null; max_hr: number | null; calories: number | null;
@@ -11,15 +17,42 @@ type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);
 const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : typeof v === 'string' && v.trim() !== '' && Number.isFinite(Number(v)) ? Number(v) : null);
 
-/** Måttets namn i appen → vårt mått, och hur flera värden samma dag slås ihop. */
-const METRICS: Record<string, { metric: DailyRow['metric']; agg: 'sum' | 'avg' }> = {
-  step_count: { metric: 'steps', agg: 'sum' },
-  active_energy: { metric: 'active_kcal', agg: 'sum' },
-  resting_heart_rate: { metric: 'resting_hr', agg: 'avg' },
-  heart_rate_variability: { metric: 'hrv', agg: 'avg' },
-  heart_rate_variability_sdnn: { metric: 'hrv', agg: 'avg' },
-  sleep_analysis: { metric: 'sleep_h', agg: 'sum' },
-  waist_circumference: { metric: 'waist_cm', agg: 'avg' },
+type Spec = { metric: DailyMetric; agg: 'sum' | 'avg' | 'max'; pick?: (p: Obj, units: string) => number | null; conv?: (v: number, units: string) => number };
+const kcal = (v: number, u: string) => (/kj|joule/i.test(u) ? v / 4.184 : v); // appen exporterar kJ om telefonen står på kJ
+const celsius = (v: number, u: string) => (/f/i.test(u) ? (v - 32) / 1.8 : v);
+const km = (v: number, u: string) => (/^mi/i.test(u) ? v * 1.609344 : /^m$/i.test(u) ? v / 1000 : v);
+const percent = (v: number) => (v > 0 && v <= 1 ? v * 100 : v); // syremättnad kan komma som 0–1
+const field = (...ks: string[]) => (p: Obj) => { for (const k of ks) { const v = num(p[k]); if (v !== null) return v; } return null; };
+const hours = (...ks: string[]) => (p: Obj, u: string) => { const v = field(...ks)(p); return v === null ? null : /^min/i.test(u) ? v / 60 : v; };
+
+/** Måttets namn i appen → våra mått (ett eller flera), och hur flera värden samma dag slås ihop. */
+const METRICS: Record<string, Spec[]> = {
+  step_count: [{ metric: 'steps', agg: 'sum' }],
+  active_energy: [{ metric: 'active_kcal', agg: 'sum', conv: kcal }],
+  basal_energy_burned: [{ metric: 'basal_kcal', agg: 'sum', conv: kcal }],
+  resting_heart_rate: [{ metric: 'resting_hr', agg: 'avg' }],
+  heart_rate_variability: [{ metric: 'hrv', agg: 'avg' }],
+  heart_rate_variability_sdnn: [{ metric: 'hrv', agg: 'avg' }],
+  walking_heart_rate_average: [{ metric: 'walking_hr', agg: 'avg' }],
+  heart_rate: [{ metric: 'hr_avg', agg: 'avg', pick: field('Avg', 'avg') }, { metric: 'hr_max', agg: 'max', pick: field('Max', 'max') }],
+  sleep_analysis: [
+    { metric: 'sleep_h', agg: 'sum', pick: (p, u) => sleepHours(p, u) },
+    { metric: 'sleep_deep_h', agg: 'sum', pick: hours('deep') }, { metric: 'sleep_rem_h', agg: 'sum', pick: hours('rem') },
+    { metric: 'sleep_core_h', agg: 'sum', pick: hours('core') }, { metric: 'sleep_awake_h', agg: 'sum', pick: hours('awake') },
+  ],
+  blood_oxygen_saturation: [{ metric: 'spo2', agg: 'avg', conv: percent }],
+  respiratory_rate: [{ metric: 'resp_rate', agg: 'avg' }],
+  vo2_max: [{ metric: 'vo2max', agg: 'avg' }],
+  apple_exercise_time: [{ metric: 'exercise_min', agg: 'sum' }],
+  apple_stand_hour: [{ metric: 'stand_h', agg: 'sum' }],
+  flights_climbed: [{ metric: 'flights', agg: 'sum' }],
+  walking_running_distance: [{ metric: 'distance_km', agg: 'sum', conv: km }],
+  body_mass_index: [{ metric: 'bmi', agg: 'avg' }],
+  blood_pressure: [{ metric: 'bp_sys', agg: 'avg', pick: field('systolic') }, { metric: 'bp_dia', agg: 'avg', pick: field('diastolic') }],
+  body_temperature: [{ metric: 'body_temp', agg: 'avg', conv: celsius }],
+  apple_sleeping_wrist_temperature: [{ metric: 'wrist_temp', agg: 'avg', conv: celsius }],
+  // Midjan anges i cm, tum eller m: spara alltid cm.
+  waist_circumference: [{ metric: 'waist_cm', agg: 'avg', conv: (v, u) => v * (/^in/i.test(u) ? 2.54 : /^m$/i.test(u) ? 100 : 1) }],
 };
 
 /** "2026-12-15 06:00:00 +0100" → "2026-12-15T06:00:00+01:00" (ISO). Null om det inte går att tolka. */
@@ -56,23 +89,25 @@ export function mapHealthExport(body: unknown): { daily: DailyRow[]; workouts: W
   const daily: DailyRow[] = [];
   for (const m of Array.isArray(data.metrics) ? data.metrics : []) {
     if (!isObj(m) || typeof m.name !== 'string') continue;
-    const spec = METRICS[m.name];
-    if (!spec) continue;
-    const perDay = new Map<string, number[]>();
-    for (const p of Array.isArray(m.data) ? m.data : []) {
-      if (!isObj(p)) continue;
-      const iso = isoDate(p.date);
-      const raw = spec.metric === 'sleep_h' ? sleepHours(p, m.units) : pointValue(p);
-      // Midjan anges i cm, tum eller m: spara alltid cm.
-      const v = raw !== null && spec.metric === 'waist_cm' ? raw * (/^in/i.test(String(m.units)) ? 2.54 : /^m$/i.test(String(m.units)) ? 100 : 1) : raw;
-      if (!iso || v === null) continue;
-      const day = iso.slice(0, 10);
-      perDay.set(day, [...(perDay.get(day) ?? []), v]);
-    }
-    for (const [day, vs] of perDay) {
-      const sum = vs.reduce((a, b) => a + b, 0);
-      const value = spec.agg === 'sum' ? sum : sum / vs.length;
-      if (value > 0) daily.push({ day, metric: spec.metric, value: Math.round(value * 100) / 100, source: 'apple' });
+    const specs = METRICS[m.name];
+    if (!specs) continue;
+    const units = String(m.units ?? '');
+    for (const spec of specs) {
+      const perDay = new Map<string, number[]>();
+      for (const p of Array.isArray(m.data) ? m.data : []) {
+        if (!isObj(p)) continue;
+        const iso = isoDate(p.date);
+        const raw = spec.pick ? spec.pick(p, units) : pointValue(p);
+        const v = raw !== null && spec.conv ? spec.conv(raw, units) : raw;
+        if (!iso || v === null) continue;
+        const day = iso.slice(0, 10);
+        perDay.set(day, [...(perDay.get(day) ?? []), v]);
+      }
+      for (const [day, vs] of perDay) {
+        const sum = vs.reduce((a, b) => a + b, 0);
+        const value = spec.agg === 'sum' ? sum : spec.agg === 'max' ? Math.max(...vs) : sum / vs.length;
+        if (value > 0) daily.push({ day, metric: spec.metric, value: Math.round(value * 100) / 100, source: 'apple' });
+      }
     }
   }
   const workouts: WorkoutRow[] = [];

@@ -471,7 +471,7 @@ button.h-hud-chip { display: block; background: none; border: 0; padding: 0; col
 button.h-hud-chip.r { text-align: right; }
 button.h-hud-chip:focus-visible, .h-scale-link:focus-visible { outline: 2px solid var(--h-accent); outline-offset: 4px; border-radius: 0.5rem; }
 .h-scale-link { background: none; border: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
-.h-pop { position: absolute; z-index: 6; left: 4%; right: 4%; padding: 0.85rem 1rem 0.9rem; border-radius: 1.25rem; pointer-events: none;
+.h-pop { position: absolute; z-index: 6; top: var(--pop-top, 50%); left: 4%; right: 4%; padding: 0.85rem 1rem 0.9rem; border-radius: 1.25rem; pointer-events: none;
   background: rgb(18 12 8 / 0.97); backdrop-filter: blur(14px); border: 1px solid rgb(255 255 255 / 0.14); box-shadow: 0 18px 50px -12px rgb(0 0 0 / 0.8), 0 0 40px -14px rgb(255 122 26 / 0.5); animation: h-pop-in 0.16s ease-out; }
 @keyframes h-pop-in { from { opacity: 0; transform: translateY(6px) scale(0.98); } }
 @media (prefers-reduced-motion: reduce) { .h-pop { animation: none; } }
@@ -498,3 +498,19 @@ button.h-hud-chip:focus-visible, .h-scale-link:focus-visible { outline: 2px soli
 .h-credit { display: none; padding-top: 0.5rem; text-align: center; font-size: 0.6875rem; color: var(--h-mute); }
 .h-credit a { text-decoration: underline; }
 .h-hud-wrap[data-glb] .h-credit { display: block; }
+.h-tiles { display: grid; gap: 0.75rem; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (min-width: 40rem) { .h-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.h-tile { padding: 0.85rem 0.9rem 0.8rem; border-radius: 1.1rem; border: 1px solid rgb(255 255 255 / 0.08); background: rgb(255 255 255 / 0.035); min-width: 0; }
+
+.h-avg { position: relative; height: 0; pointer-events: none; }
+.h-avg::before { content: ''; position: absolute; left: 0; right: 0; top: 0; border-top: 1.5px dashed rgb(255 255 255 / 0.45); }
+.h-avg span { position: absolute; right: 0; top: -1.15rem; font-size: 0.625rem; font-weight: 700; letter-spacing: 0.04em; color: rgb(255 255 255 / 0.7); }
+
+/* Liten skärm: diagrammet ligger över figuren. Stor skärm: under figuren, med reserverad plats så att sidan inte hoppar. */
+.h-pop-slot { display: contents; }
+.h-pop-hint { display: none; }
+@media (min-width: 900px) {
+  .h-pop-slot { display: block; min-height: 14.5rem; padding-top: 0.5rem; }
+  .h-pop { position: static; animation: none; box-shadow: none; background: rgb(255 255 255 / 0.04); backdrop-filter: none; }
+  .h-pop-hint { display: grid; place-items: center; min-height: 14rem; border-radius: 1.25rem; border: 1px dashed rgb(255 255 255 / 0.12); color: var(--h-mute); font-size: 0.875rem; font-weight: 500; text-align: center; padding: 1rem; }
+}
