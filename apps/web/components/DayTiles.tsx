@@ -8,7 +8,7 @@ export type TileGroup = { title: string; tiles: Tile[] };
 const num = (v: number, d: number) => (d === 0 ? String(Math.round(v)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') : sv(v, d));
 const hm = (h: number) => `${Math.floor(h)}:${String(Math.round((h % 1) * 60)).padStart(2, '0')}`.replace(/:60$/, ':00');
 
-export function TileGrid({ groups, now, period }: { groups: TileGroup[]; now: number; period: string }) {
+export function TileGrid({ groups, now, period, latestOnly = false }: { groups: TileGroup[]; now: number; period: string; latestOnly?: boolean }) {
   return (
     <>
       {groups.map((g) => (
@@ -24,9 +24,9 @@ export function TileGrid({ groups, now, period }: { groups: TileGroup[]; now: nu
                   <p className="h-label !text-[0.6875rem]">{t.label}</p>
                   <p className="h-num pt-1.5 text-[1.625rem]">{t.value ?? num(last.v, t.d)}{t.unit ? <span className="h-unit">{t.unit}</span> : null}</p>
                   <p className="h-muted text-[0.6875rem] font-medium">
-                    {stale ? `senast ${fmtDay(last.t)} · ` : ''}{t.pts.length >= 2 && avg !== null && t.key !== 'bp' ? `snitt ${num(avg, t.d)}` : ''}
+                    {stale ? `senast ${fmtDay(last.t)} · ` : ''}{!latestOnly && t.pts.length >= 2 && avg !== null && t.key !== 'bp' ? `snitt ${num(avg, t.d)}` : ''}
                   </p>
-                  {t.pts.length >= 2 && <div className="pt-2"><Curve pts={t.pts} color={t.color} id={`tl-${t.key}`} w={240} h={56} thin dot={false} /></div>}
+                  {!latestOnly && t.pts.length >= 2 && <div className="pt-2"><Curve pts={t.pts} color={t.color} id={`tl-${t.key}`} w={240} h={56} thin dot={false} /></div>}
                 </li>
               );
             })}
@@ -44,8 +44,8 @@ const PHASES = [
 
 /** Sömnen som ett segmenterat band: djup, REM, kärn och vaken, som snitt per natt under perioden. `vals` i timmar; saknade faser utelämnas.
  *  `last` = senaste natten (visas som en rad under bandet). */
-export function SleepPhases({ vals, total, period, nights, last }: {
-  vals: Partial<Record<(typeof PHASES)[number]['k'], number>>; total: number | null; period: string; nights: number; last: { v: number; day: number } | null;
+export function SleepPhases({ vals, total, period, nights, last, latestOnly = false }: {
+  vals: Partial<Record<(typeof PHASES)[number]['k'], number>>; total: number | null; period: string; nights: number; last: { v: number; day: number } | null; latestOnly?: boolean;
 }) {
   const ph = PHASES.filter((p) => (vals[p.k] ?? 0) > 0);
   if (ph.length === 0) return null;
@@ -53,13 +53,13 @@ export function SleepPhases({ vals, total, period, nights, last }: {
   return (
     <section className="h-card" aria-label="Sömnfaser">
       <div className="flex items-baseline justify-between gap-2">
-        <h3 className="h-label">Sömn · snitt per natt · {period}</h3>
+        <h3 className="h-label">{latestOnly ? 'Sömn · senaste natten' : `Sömn · snitt per natt · ${period}`}</h3>
         {total ? <p className="h-num text-[1.5rem]">{hm(total)}<span className="h-unit">tim</span></p> : null}
       </div>
       <div className="mt-3 flex h-3 overflow-hidden rounded-full" role="img" aria-label="Sömnfaser">
         {ph.map((p) => <i key={p.k} style={{ width: `${((vals[p.k] ?? 0) / sum) * 100}%`, background: p.c }} />)}
       </div>
-      <p className="h-muted mt-1 text-[0.875rem]">{nights} nätter{last ? ` · senaste natten ${hm(last.v)} (${fmtDay(last.day)})` : ''}</p>
+      <p className="h-muted mt-1 text-[0.875rem]">{latestOnly ? (last ? `natten till ${fmtDay(last.day)}` : '') : `${nights} nätter${last ? ` · senaste natten ${hm(last.v)} (${fmtDay(last.day)})` : ''}`}</p>
       <ul className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-4">
         {ph.map((p) => (
           <li key={p.k} className="flex items-center gap-2 text-[0.9375rem] font-semibold">

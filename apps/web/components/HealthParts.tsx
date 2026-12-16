@@ -120,8 +120,11 @@ function Shapes({ paint, grow = 0 }: { paint: string; grow?: number }) {
 }
 
 /** Kroppen i mitten med pulserande mätpunkter, streck ut till nyckeltalen på sidorna. Rutor utan data utelämnas av anroparen. */
-export function BodyHud({ items, scale, waterPct, fatPct }: {
-  items: HudItem[]; scale?: { text: string; key?: string }; waterPct?: number | null; fatPct?: number | null;
+/** Överkant huvud och figurens mitt i HUD:ens koordinater (viewBox 420×520), för längdmarkeringen. */
+const HEAD_X = 210, HEAD_TOP = 24;
+
+export function BodyHud({ items, scale, waterPct, fatPct, heightCm }: {
+  items: HudItem[]; scale?: { text: string; key?: string }; waterPct?: number | null; fatPct?: number | null; heightCm?: number | null;
 }) {
   const [open, setOpen] = useState<string | null>(null);
   const ptr = useRef('touch');
@@ -182,6 +185,13 @@ export function BodyHud({ items, scale, waterPct, fatPct }: {
           );
         })}
         </g>
+        {heightCm ? (
+          // Längd: sträck från överkant huvud upp till texten ovanför figuren
+          <g>
+            <path d={`M${HEAD_X - 16} ${HEAD_TOP} H${HEAD_X + 16} M${HEAD_X} ${HEAD_TOP} V${HEAD_TOP - 10}`} stroke="#FF8A2B" strokeOpacity="0.8" strokeWidth="1.5" fill="none" />
+            <text x={HEAD_X} y={HEAD_TOP - 15} textAnchor="middle" fill="#FFE3C7" fontSize="12" fontWeight="600" letterSpacing="0.04em">Längd {heightCm} cm</text>
+          </g>
+        ) : null}
       </svg>
       {items.map((it) => {
         const inner = (
@@ -205,7 +215,7 @@ export function BodyHud({ items, scale, waterPct, fatPct }: {
     <div className="h-pop-slot">
       {shown
         ? <ChartPop id={`pop-${shown.key}`} it={shown} style={{ ['--pop-top' as string]: shown.y < 260 ? '50%' : '5%' }} />
-        : <p className="h-pop-hint">Håll muspekaren över ett värde för att se diagrammet</p>}
+        : items.some((it) => it.chart) ? <p className="h-pop-hint">Håll muspekaren över ett värde för att se diagrammet</p> : null}
     </div>
     <Avatar3D
       anchors={items.filter((it) => it.a && !it.flat).map((it) => ({ key: it.key, side: it.side, y: it.y, p: it.a!, c: it.tint, lv: it.lv }))}
