@@ -11,13 +11,15 @@ import { alarmKeys } from '@/lib/alerts';
 import { loadHome, loadNet, loadWarnings, loadWeather } from '@/lib/data';
 import { calendarConfigured } from '@/lib/calendar-source';
 import { mirrorConfigured } from '@/lib/calendar-mirror';
+import { loadHealthAvail } from '@/lib/health-source';
 
 /** Menyn med larmmarkering. Datat hämtas strömmande, så att sidan inte väntar på det. Får aldrig stoppa sidan. */
 async function AlarmNav({ calendar }: { calendar: boolean }) {
   const alarms = await Promise.all([loadHome(), loadWeather(), loadNet()])
     .then(async ([h, w, n]) => alarmKeys(h, w, n, await loadWarnings(w)))
     .catch(() => []);
-  return <Nav alarms={alarms} calendar={calendar} />;
+  const health = await loadHealthAvail().catch(() => false);
+  return <Nav alarms={alarms} calendar={calendar} health={health} />;
 }
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {

@@ -408,3 +408,32 @@ html[data-pendling-val] .dolj-vid-val { display: none; }
 
 /* Historik → Tåg: tryck på rutan Dörr till dörr visar tiden per resa (V1.38.1). */
 body:has(.visa-dorr:checked) .dorr-rad { display: block; }
+
+/* ===== Hälsosidan (/halsa): eget, ljust utseende, medvetet skilt från resten av appen (V1.44.0) ===== */
+.h-page {
+  --h-bg: #F5F4F0; --h-card: #FFFFFF; --h-ink: #0D0E10; --h-mute: #666A72; --h-line: #E7E5DE; --h-soft: #F0EEE8;
+  --h-body: #2F5BFF; --h-train: #FF5B1F; --h-sleep: #7B5CFA; --h-heart: #E5484D;
+  color-scheme: light;
+  background: var(--h-bg); color: var(--h-ink);
+  margin: -0.75rem -0.75rem -7rem; padding: 1.25rem 1rem 8.5rem; min-height: 100dvh;
+}
+@media (min-width: 768px) { .h-page { margin: -1rem -1rem -7rem; padding: 2rem 2rem 8.5rem; } }
+.h-wrap { max-width: 64rem; margin-inline: auto; display: flex; flex-direction: column; gap: 0.875rem; }
+.h-card { background: var(--h-card); border-radius: 1.75rem; padding: 1.25rem; box-shadow: 0 1px 0 rgb(13 14 16 / 0.04), 0 14px 34px -18px rgb(13 14 16 / 0.22); }
+.h-label { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--h-mute); }
+.h-num { font-weight: 800; letter-spacing: -0.05em; line-height: 0.88; font-variant-numeric: tabular-nums; }
+.h-hero { font-size: clamp(4.5rem, 21vw, 7.5rem); }
+.h-big { font-size: clamp(2.75rem, 12vw, 3.75rem); }
+.h-unit { font-size: max(0.28em, 0.75rem); font-weight: 700; letter-spacing: 0; color: var(--h-mute); margin-left: 0.3em; }
+.h-title { font-size: clamp(2.5rem, 11vw, 3.5rem); font-weight: 800; letter-spacing: -0.045em; line-height: 0.95; }
+.h-pill { display: inline-flex; min-height: 2.75rem; align-items: center; padding: 0 1.1rem; border-radius: 999px; font-weight: 700; font-size: 0.9375rem; background: var(--h-card); color: var(--h-mute); box-shadow: inset 0 0 0 1px var(--h-line); }
+.h-pill[aria-current='true'] { background: var(--h-ink); color: #fff; box-shadow: none; }
+.h-chip { display: inline-flex; align-items: center; gap: 0.3rem; border-radius: 999px; padding: 0.3rem 0.7rem; font-size: 0.875rem; font-weight: 700; background: var(--h-soft); color: var(--h-ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.h-chip.flat { color: var(--h-mute); }
+.h-muted { color: var(--h-mute); }
+.h-grid { display: grid; gap: 0.875rem; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (min-width: 768px) { .h-grid.cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.h-bar { border-radius: 0.5rem 0.5rem 0.25rem 0.25rem; background: var(--h-soft); transition: height 0.3s; }
+.h-bar.now { background: var(--h-train); }
+.h-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.9rem 0; border-top: 1px solid var(--h-line); }
+.h-row:first-child { border-top: 0; }

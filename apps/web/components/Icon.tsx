@@ -103,6 +103,7 @@ const FLAT = {
       <rect x={2.5} y={20} width={19} height={1.8} rx={0.9} fill={C.grey} />
     </>
   ),
+  heart: <path className="wx-flash" d="M12 20.8s-7.6-4.7-9.6-9.4C1.1 8.3 3.1 4.8 6.5 4.8c2 0 3.6 1.1 5.5 3.3 1.9-2.2 3.5-3.3 5.5-3.3 3.4 0 5.4 3.5 4.1 6.6-2 4.7-9.6 9.4-9.6 9.4z" fill="#F0525B" />,
   bell: (
     <g className="wx-swing" style={{ transformOrigin: '12px 3px' }}>
       <path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4z" fill={C.sun} />

@@ -3,9 +3,9 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { BASE_PATH, publicUrl } from './lib/paths';
 import { COOKIE_OPTIONS } from './lib/supabase/cookie';
 
-// /api/calendar/share och /api/briefing skyddas av egna nycklar (server till server, utan inloggning).
+// /api/calendar/share, /api/briefing och /api/health/ingest skyddas av egna nycklar (server till server, utan inloggning).
 // /api/refresh kontrollerar själv: nyckel från pg_cron (prövas av databasen) eller inloggning.
-const PUBLIC = ['/login', '/auth', '/api/calendar/share', '/api/briefing', '/api/refresh'];
+const PUBLIC = ['/login', '/auth', '/api/calendar/share', '/api/briefing', '/api/refresh', '/api/health/ingest'];
 // Hushållskontrollen sparas 10 min i en kaka (per användare och hushåll) i stället för ett databasanrop vid varje sidhopp.
 const HH_COOKIE = `hh-ok-${BASE_PATH.replace(/\W/g, '')}`;
 
