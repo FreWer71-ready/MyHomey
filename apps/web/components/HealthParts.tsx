@@ -48,6 +48,12 @@ export function Delta({ pts, d = 1, unit = '', eps = 0, label }: { pts: Pt[]; d?
 export type HudChart = { title: string; unit: string; d: number; eps: number; color: string; hm?: boolean; pts?: Pt[]; smooth?: Pt[]; bars?: { label: string; v: number }[]; note?: string };
 export type HudItem = { key: string; label: string; value: string; unit: string; sub?: string; side: 'l' | 'r'; y: number; hx: number; hy: number; a?: Anchor['p']; lv?: Anchor['lv']; beat?: number; chart?: HudChart; tint?: string; flat?: boolean; fresh?: Fresh; trend?: { dir: 'up' | 'down' | 'flat'; text: string } };
 
+/** Trendpil som fylld ikon (skalar med texten): upp, ned eller oförändrat (åt höger). */
+function TrendIcon({ dir, label }: { dir: 'up' | 'down' | 'flat'; label: string }) {
+  const d = dir === 'up' ? 'M6 0.8L11.4 7H7.4V11.4H4.6V7H0.6Z' : dir === 'down' ? 'M6 11.2L0.6 5H4.6V0.6H7.4V5H11.4Z' : 'M0.8 4.6H7V1L11.6 6L7 11V7.4H0.8Z';
+  return <svg className="h-trend" viewBox="0 0 12 12" role="img" aria-label={label} fill="currentColor"><path d={d} /></svg>;
+}
+
 /** Timmar som HH:MM, t.ex. 6:36. */
 const hmFmt = (h: number) => `${Math.floor(h)}:${String(Math.round((h % 1) * 60)).padStart(2, '0')}`.replace(/^(\d+):60$/, (_, a) => `${Number(a) + 1}:00`);
 const fmtNum = (v: number, d: number) => (d === 0 ? String(Math.round(v)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') : v.toFixed(d).replace('.', ','));
@@ -196,8 +202,8 @@ export function BodyHud({ items, scale, waterPct, fatPct, heightCm }: {
       {items.map((it) => {
         const inner = (
           <>
-            <p className="h-label" style={{ fontSize: '0.6875rem', letterSpacing: '0.08em' }}>{it.label}{it.fresh && <span className="sr-only"> ({it.fresh.text})</span>}</p>
-            <p className={`h-num ${it.beat ? 'h-beat' : ''}`} style={{ ...(it.fresh && it.fresh.days >= 7 ? { opacity: 0.5 } : {}), ...(it.tint ? { color: it.tint } : {}), ...(it.beat ? { ['--beat' as string]: `${(60 / it.beat).toFixed(3)}s` } : {}) }}>{it.value}<span className="h-unit">{it.unit}</span>{it.trend && <span className="h-trend" role="img" aria-label={it.trend.text}>{it.trend.dir === 'up' ? '↑' : it.trend.dir === 'down' ? '↓' : '→'}</span>}{it.fresh && <i aria-hidden className="h-fresh !ml-1.5 !mr-0" style={{ background: it.fresh.color }} />}</p>
+            <p className="h-label">{it.label}{it.fresh && <span className="sr-only"> ({it.fresh.text})</span>}</p>
+            <p className={`h-num ${it.beat ? 'h-beat' : ''}`} style={{ ...(it.fresh && it.fresh.days >= 7 ? { opacity: 0.5 } : {}), ...(it.tint ? { color: it.tint } : {}), ...(it.beat ? { ['--beat' as string]: `${(60 / it.beat).toFixed(3)}s` } : {}) }}>{it.value}<span className="h-unit">{it.unit}</span>{it.trend && <TrendIcon dir={it.trend.dir} label={it.trend.text} />}{it.fresh && <i aria-hidden className="h-fresh !ml-1.5 !mr-0" style={{ background: it.fresh.color }} />}</p>
             {it.sub && <p className="h-muted text-[0.75rem] font-semibold leading-tight">{it.sub}</p>}
           </>
         );

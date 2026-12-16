@@ -453,9 +453,12 @@ body:has(.visa-dorr:checked) .dorr-rad { display: block; }
 .h-row:first-child { border-top: 0; }
 /* Kroppen: hjälten med mätpunkter. Rutnät: kropp först på mobilen, kolumn till vänster på bred skärm. */
 .h-layout { display: grid; gap: 0.875rem; grid-template-columns: minmax(0, 1fr); grid-template-areas: 'hero' 'main'; }
-@media (min-width: 900px) { .h-layout { grid-template-columns: minmax(0, 30rem) minmax(0, 1fr); grid-template-areas: 'hero main'; align-items: start; } }
+@media (min-width: 900px) { .h-layout { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); grid-template-areas: 'hero main'; align-items: start; } }
+@media (min-width: 1280px) { .h-wrap { max-width: 110rem; } }
 .h-a-hero { grid-area: hero; } .h-a-main { grid-area: main; }
 .h-hud-wrap { position: relative; width: 100%; max-width: 30rem; margin-inline: auto; }
+/* Stor skärm: figuren fyller kolumnen, begränsad av fönstrets höjd så att den ryms utan att rulla */
+@media (min-width: 900px) { .h-hud-wrap { max-width: min(100%, max(30rem, calc((100dvh - 16rem) * 0.8077))); } }
 .h-hud { position: relative; width: 100%; aspect-ratio: 420 / 520; }
 .h-hud-chip { z-index: 2; }
 /* 3D-kroppen ligger ovanpå SVG-kroppen (reserv) och döljer den när den är igång; reglaget visas först då. */
@@ -477,7 +480,12 @@ button.h-hud-chip:focus-visible, .h-scale-link:focus-visible { outline: 2px soli
 @media (prefers-reduced-motion: reduce) { .h-pop { animation: none; } }
 .h-hud-chip.on .h-num { color: #FFB060; }
 .h-hud-chip.on .h-label { color: var(--h-accent); }
-.h-hud-chip .h-num { font-size: clamp(1.375rem, 6.4vw, 2rem); }
+/* Måtten skalar med figurens bredd (container query), så stor skärm ger större siffror, etiketter, prickar och pilar */
+.h-hud-wrap { container-type: inline-size; }
+.h-hud-chip .h-num { font-size: clamp(1.375rem, 6.8cqw, 3.4rem); white-space: nowrap; }
+.h-hud-chip .h-label { font-size: clamp(0.6875rem, 2.3cqw, 1.15rem); letter-spacing: 0.08em; }
+.h-hud-chip .h-muted { font-size: clamp(0.75rem, 2.4cqw, 1.2rem); }
+.h-hud-chip .h-fresh { width: clamp(0.5rem, 1.7cqw, 0.95rem); height: clamp(0.5rem, 1.7cqw, 0.95rem); }
 @keyframes h-pulse { 0% { transform: scale(1); opacity: 0.9; } 100% { transform: scale(4); opacity: 0; } }
 .h-flow { animation: h-dash 1.1s linear infinite; }
 @keyframes h-dash { to { stroke-dashoffset: -14; } }
@@ -522,7 +530,7 @@ button.h-hud-chip:focus-visible, .h-scale-link:focus-visible { outline: 2px soli
 @media (prefers-reduced-motion: reduce) { .h-beat { animation: none; } }
 .h-fresh { display: inline-block; width: 0.5rem; height: 0.5rem; margin-right: 0.35rem; border-radius: 9999px; vertical-align: 0.02em; }
 .h-fresh-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.25rem 0.9rem; padding-top: 0.5rem; font-size: 0.75rem; font-weight: 600; color: var(--h-mute); }
-.h-trend { margin-left: 0.3rem; font-size: 0.55em; font-weight: 700; color: var(--h-accent); vertical-align: 0.35em; }
+.h-trend { display: inline-block; width: 0.56em; height: 0.56em; margin-left: 0.22em; color: #FFB060; vertical-align: 0.12em; filter: drop-shadow(0 0 6px rgb(255 122 26 / 0.55)); }
 .h-wo-btn { display: block; width: 100%; text-align: left; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; min-height: 2.75rem; }
 .h-wo-det { display: grid; grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr)); gap: 0.8rem 0.75rem; margin-top: 1rem; padding-top: 0.9rem; border-top: 1px solid var(--h-line); }
 .h-wo-sum { display: block; width: 100%; text-align: left; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; min-height: 2.75rem; }
