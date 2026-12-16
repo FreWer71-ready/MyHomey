@@ -63,15 +63,15 @@ function volumeProfile(geo: BufferGeometry<NormalBufferAttributes>): [number, nu
   return out;
 }
 
-export default function Avatar3D({ anchors = [], weight = null, waterPct = null, fatPct = null, bpm = null }: {
-  anchors?: Anchor[]; weight?: string | null; waterPct?: number | null; fatPct?: number | null; bpm?: number | null;
+export default function Avatar3D({ anchors = [], weight = null, weightTrend = null, waterPct = null, fatPct = null, bpm = null }: {
+  anchors?: Anchor[]; weight?: string | null; weightTrend?: 'up' | 'down' | 'flat' | null; waterPct?: number | null; fatPct?: number | null; bpm?: number | null;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const svg = useRef<SVGSVGElement>(null);
   const angle = useRef(0.5);
   const hold = useRef(0);
-  const live = useRef({ anchors, weight, waterPct, fatPct, bpm });
-  useEffect(() => { live.current = { anchors, weight, waterPct, fatPct, bpm }; });
+  const live = useRef({ anchors, weight, weightTrend, waterPct, fatPct, bpm });
+  useEffect(() => { live.current = { anchors, weight, weightTrend, waterPct, fatPct, bpm }; });
 
   useEffect(() => {
     const el = box.current;
@@ -200,8 +200,8 @@ export default function Avatar3D({ anchors = [], weight = null, waterPct = null,
       const dtex = new THREE.CanvasTexture(dc); dtex.colorSpace = THREE.SRGBColorSpace;
       const display = new THREE.Mesh(new THREE.PlaneGeometry(0.72, 0.2025), new THREE.MeshBasicMaterial({ map: dtex, toneMapped: false }));
       display.rotation.x = -Math.PI / 2 + 0.45; display.position.set(0, 0.04 + 0.046, 0.46); scene.add(display);
-      let shownWeight: string | null | undefined;
-      const drawDisplay = (w: string | null) => {
+      let shownWeight: string | undefined;
+      const drawDisplay = (w: string | null, tr: 'up' | 'down' | 'flat' | null) => {
         const g = dc.getContext('2d')!;
         g.fillStyle = '#07070a'; g.fillRect(0, 0, 768, 216);
         g.strokeStyle = 'rgba(255,138,43,0.45)'; g.lineWidth = 4; g.strokeRect(5, 5, 758, 206);
@@ -212,11 +212,20 @@ export default function Avatar3D({ anchors = [], weight = null, waterPct = null,
           (g as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = '-6px';
           const tw = g.measureText(w).width;
           g.font = `500 52px ${ff}`; (g as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = '0px';
-          const uw = g.measureText('kg').width, gap = 22, x0 = (768 - (tw + gap + uw)) / 2;
+          const uw = g.measureText('kg').width, gap = 22, aw = tr ? 44 + 26 : 0, x0 = (768 - (tw + gap + uw + aw)) / 2;
           g.font = `300 150px ${ff}`; (g as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = '-6px';
           g.fillText(w, x0, 150);
           g.font = `500 52px ${ff}`; (g as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = '0px';
           g.fillStyle = '#FF8A2B'; g.fillText('kg', x0 + tw + gap, 150);
+          if (tr) {
+            // Trendpil efter enheten: triangel upp/ned eller ett streck vid oförändrat
+            const ax = x0 + tw + gap + uw + 26, ay = 112;
+            g.beginPath();
+            if (tr === 'up') { g.moveTo(ax + 22, ay - 36); g.lineTo(ax + 44, ay + 4); g.lineTo(ax, ay + 4); }
+            else if (tr === 'down') { g.moveTo(ax, ay - 32); g.lineTo(ax + 44, ay - 32); g.lineTo(ax + 22, ay + 8); }
+            else { g.rect(ax, ay - 20, 44, 10); }
+            g.closePath(); g.fill();
+          }
         }
         dtex.needsUpdate = true;
       };
@@ -317,7 +326,8 @@ export default function Avatar3D({ anchors = [], weight = null, waterPct = null,
           st.v += (-16 * st.x - 2.2 * st.v - 0.01 * acc * amp) * dt; st.x += st.v * dt; st.x = Math.max(-0.16, Math.min(0.16, st.x));
           sl.value = reduced ? 0 : st.x + 0.022 * amp * Math.sin(ts * 1.9 + ph);
         }
-        if (shownWeight !== L.weight) { shownWeight = L.weight; drawDisplay(L.weight); }
+        const wk = `${L.weight ?? ''}|${L.weightTrend ?? ''}`;
+        if (shownWeight !== wk) { shownWeight = wk; drawDisplay(L.weight, L.weightTrend); }
         display.visible = !!L.weight;
         renderer.render(scene, camera);
 

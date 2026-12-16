@@ -8,7 +8,7 @@ import { loadBody, loadDaily, loadMeds, loadWorkouts } from '@/lib/health-source
 import { stravaState, syncStrava } from '@/lib/strava-source';
 import { syncDue } from '@/lib/strava-map';
 import { BASE_PATH } from '@/lib/paths';
-import { RANGES, freshness, mean, withoutToday, summarizeMeds, latest, movingAvg, parseRange, sv, type Pt } from '@/lib/health';
+import { RANGES, fmtDelta, freshness, mean, trendDir, withoutToday, summarizeMeds, latest, movingAvg, parseRange, sv, type Pt } from '@/lib/health';
 
 export const dynamic = 'force-dynamic';
 
@@ -69,6 +69,11 @@ export default async function HalsaPage({ searchParams }: { searchParams: Promis
   if (basal) hud.push({ key: 'basal', label: 'Energi i vila', value: int(basal.v), unit: '', sub: 'kcal/dygn', side: 'r', y: 240, hx: 228, hy: 232, a: [0.05, 0.98, 0.12], chart: line('Energi i vila', daily.basal_kcal, 'kcal', 0, 5, C.train) });
   if (active) hud.push({ key: 'active', label: 'Aktiva kcal', value: int(active.v), unit: '', side: 'r', y: 270, hx: 236, hy: 262, a: [0.19, 0.78, 0.05], chart: line('Aktiv energi', daily.active_kcal, 'kcal', 0, 10, C.train) });
   if (waterPct !== null) hud.push({ key: 'water', label: 'Kroppsvatten', value: sv(waterPct, 1), unit: '%', side: 'r', y: 290, hx: 240, hy: 300, a: [0.14, 0, 0.06], lv: 'water', tint: BLUE, chart: line('Kroppsvatten', S?.water ?? [], 'kg', 1, 0.05, BLUE) });
+  // Trendpil efter värdet (riktning över vald period); inte i läget Nu, där inga diagram finns
+  for (const h of hud) {
+    const t = h.chart?.pts ? trendDir(h.chart.pts, h.chart.eps) : null;
+    if (t && h.chart) h.trend = { dir: t.dir, text: t.dir === 'flat' ? `${h.label}: oförändrat ${period(days)}` : `${h.label}: ${t.dir === 'up' ? 'ökar' : 'minskar'} ${fmtDelta(t.delta, h.chart.d, h.chart.unit)} ${period(days)}` };
+  }
   // "Nu": färg efter hur gammalt senaste värdet är (grönt → gult, grått = ej aktuellt)
   if (nowMode) {
     const at: Record<string, number | undefined> = { sleep: sleep?.t, vo2: vo2?.t, weight: weightNow?.t, waist: waist?.t, fat: fatNow?.t, steps: steps?.t, rhr: rhr?.t,
@@ -132,7 +137,7 @@ export default async function HalsaPage({ searchParams }: { searchParams: Promis
           {hud.length > 0 && (
             <section className="h-card h-a-hero" aria-label="Kroppen">
               <BodyHud items={hud} heightCm={body?.heightCm ?? null} waterPct={waterPct} fatPct={fatPct}
-                scale={weightNow ? { text: sv(weightNow.v, 1), key: weight.length >= 2 ? 'weight' : undefined } : undefined} />
+                scale={weightNow ? { text: sv(weightNow.v, 1), key: weight.length >= 2 ? 'weight' : undefined, trend: hud.find((h) => h.key === 'weight')?.trend?.dir } : undefined} />
             </section>
           )}
 

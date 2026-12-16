@@ -46,7 +46,7 @@ export function Delta({ pts, d = 1, unit = '', eps = 0, label }: { pts: Pt[]; d?
 
 /** Diagram som visas när man pekar på ett tal: kurva (pts, ev. jämnad smooth) eller staplar (bars). */
 export type HudChart = { title: string; unit: string; d: number; eps: number; color: string; hm?: boolean; pts?: Pt[]; smooth?: Pt[]; bars?: { label: string; v: number }[]; note?: string };
-export type HudItem = { key: string; label: string; value: string; unit: string; sub?: string; side: 'l' | 'r'; y: number; hx: number; hy: number; a?: Anchor['p']; lv?: Anchor['lv']; beat?: number; chart?: HudChart; tint?: string; flat?: boolean; fresh?: Fresh };
+export type HudItem = { key: string; label: string; value: string; unit: string; sub?: string; side: 'l' | 'r'; y: number; hx: number; hy: number; a?: Anchor['p']; lv?: Anchor['lv']; beat?: number; chart?: HudChart; tint?: string; flat?: boolean; fresh?: Fresh; trend?: { dir: 'up' | 'down' | 'flat'; text: string } };
 
 /** Timmar som HH:MM, t.ex. 6:36. */
 const hmFmt = (h: number) => `${Math.floor(h)}:${String(Math.round((h % 1) * 60)).padStart(2, '0')}`.replace(/^(\d+):60$/, (_, a) => `${Number(a) + 1}:00`);
@@ -124,7 +124,7 @@ function Shapes({ paint, grow = 0 }: { paint: string; grow?: number }) {
 const HEAD_X = 210, HEAD_TOP = 24;
 
 export function BodyHud({ items, scale, waterPct, fatPct, heightCm }: {
-  items: HudItem[]; scale?: { text: string; key?: string }; waterPct?: number | null; fatPct?: number | null; heightCm?: number | null;
+  items: HudItem[]; scale?: { text: string; key?: string; trend?: 'up' | 'down' | 'flat' }; waterPct?: number | null; fatPct?: number | null; heightCm?: number | null;
 }) {
   const [open, setOpen] = useState<string | null>(null);
   const ptr = useRef('touch');
@@ -197,7 +197,7 @@ export function BodyHud({ items, scale, waterPct, fatPct, heightCm }: {
         const inner = (
           <>
             <p className="h-label" style={{ fontSize: '0.6875rem', letterSpacing: '0.08em' }}>{it.label}{it.fresh && <span className="sr-only"> ({it.fresh.text})</span>}</p>
-            <p className={`h-num ${it.beat ? 'h-beat' : ''}`} style={{ ...(it.fresh && it.fresh.days >= 7 ? { opacity: 0.5 } : {}), ...(it.tint ? { color: it.tint } : {}), ...(it.beat ? { ['--beat' as string]: `${(60 / it.beat).toFixed(3)}s` } : {}) }}>{it.value}<span className="h-unit">{it.unit}</span>{it.fresh && <i aria-hidden className="h-fresh !ml-1.5 !mr-0" style={{ background: it.fresh.color }} />}</p>
+            <p className={`h-num ${it.beat ? 'h-beat' : ''}`} style={{ ...(it.fresh && it.fresh.days >= 7 ? { opacity: 0.5 } : {}), ...(it.tint ? { color: it.tint } : {}), ...(it.beat ? { ['--beat' as string]: `${(60 / it.beat).toFixed(3)}s` } : {}) }}>{it.value}<span className="h-unit">{it.unit}</span>{it.trend && <span className="h-trend" role="img" aria-label={it.trend.text}>{it.trend.dir === 'up' ? '↑' : it.trend.dir === 'down' ? '↓' : '→'}</span>}{it.fresh && <i aria-hidden className="h-fresh !ml-1.5 !mr-0" style={{ background: it.fresh.color }} />}</p>
             {it.sub && <p className="h-muted text-[0.75rem] font-semibold leading-tight">{it.sub}</p>}
           </>
         );
@@ -224,7 +224,7 @@ export function BodyHud({ items, scale, waterPct, fatPct, heightCm }: {
     </div>
     <Avatar3D
       anchors={items.filter((it) => it.a && !it.flat).map((it) => ({ key: it.key, side: it.side, y: it.y, p: it.a!, c: it.tint, lv: it.lv }))}
-      weight={scale?.text ?? null} waterPct={waterPct ?? null} fatPct={fatPct ?? null} bpm={items.find((it) => it.key === 'rhr')?.beat ?? null} />
+      weight={scale?.text ?? null} weightTrend={scale?.trend ?? null} waterPct={waterPct ?? null} fatPct={fatPct ?? null} bpm={items.find((it) => it.key === 'rhr')?.beat ?? null} />
     </div>
   );
 }

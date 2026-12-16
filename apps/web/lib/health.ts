@@ -266,3 +266,13 @@ export function freshness(t: number, now: number): Fresh {
 export const FRESH_LEGEND: { color: string; text: string }[] = [
   { color: '#4ADE80', text: 'idag/igår' }, { color: '#A3E635', text: '2 d' }, { color: '#FACC15', text: '3–6 d' }, { color: '#7C7C7C', text: 'äldre' },
 ];
+
+/** Trendriktning för pilen vid ett mått: snitt av periodens sista tredjedel mot första tredjedelen (jämnare än första mot sista värdet). Under sex punkter: första mot sista. */
+export function trendDir(pts: Pt[], eps = 0): { dir: 'up' | 'down' | 'flat'; delta: number } | null {
+  const c = clean(pts);
+  if (c.length < 2) return null;
+  const n = c.length >= 6 ? Math.floor(c.length / 3) : 1;
+  const avg = (a: Pt[]) => a.reduce((x, p) => x + p.v, 0) / a.length;
+  const delta = avg(c.slice(-n)) - avg(c.slice(0, n));
+  return { dir: Math.abs(delta) <= eps ? 'flat' : delta > 0 ? 'up' : 'down', delta };
+}

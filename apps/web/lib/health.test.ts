@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { dedupeWorkouts, doseState, freshness, summarizeMeds, withoutToday, mean, plausible, sanePass, fmtDelta, isoWeek, fmtDuration, fmtPace, movingAvg, parseRange, sportKind, sportName, spark, sv, trend, weekStart, weekly, type Pt, type Workout } from './health.ts';
+import { dedupeWorkouts, doseState, freshness, trendDir, summarizeMeds, withoutToday, mean, plausible, sanePass, fmtDelta, isoWeek, fmtDuration, fmtPace, movingAvg, parseRange, sportKind, sportName, spark, sv, trend, weekStart, weekly, type Pt, type Workout } from './health.ts';
 
 const D = 86_400_000;
 const t0 = Date.parse('2026-12-01T12:00:00Z');
@@ -154,4 +154,12 @@ test('freshness: färg och text efter ålder', () => {
   assert.equal(freshness(at('2026-12-14'), now).color, '#A3E635');
   assert.equal(freshness(at('2026-12-11'), now).color, '#FACC15');
   assert.deepEqual(freshness(at('2026-12-09'), now), { days: 7, color: '#7C7C7C', text: '7 d sedan' });
+});
+
+test('trendDir: tredjedelssnitt, jämnt och med tröskel', () => {
+  const p = (vs: number[]) => vs.map((v, i) => ({ t: i * 86_400_000, v }));
+  assert.equal(trendDir(p([1]), 0), null);
+  assert.deepEqual(trendDir(p([80, 81]), 0.5), { dir: 'up', delta: 1 });
+  assert.equal(trendDir(p([90, 70, 80, 81, 80, 79, 78, 79, 70]), 0)!.dir, 'down');
+  assert.equal(trendDir(p([80, 80.2, 80, 80.1, 80.2, 80]), 0.5)!.dir, 'flat');
 });
