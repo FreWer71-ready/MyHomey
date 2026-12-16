@@ -103,20 +103,22 @@ export async function loadWorkouts(days: Range): Promise<Workout[]> {
     return Array.from({ length: 22 }, (_, i) => ({
       id: `demo-${i}`, source: i % 4 === 3 ? 'apple' : 'strava', sport: sports[i % 5], name: i % 5 === 0 ? 'Morgonrunda' : null,
       startedAt: new Date(now - (i * 2.4 + 0.3) * DAY).toISOString(), durationS: 1800 + (i % 6) * 600,
-      distanceM: sports[i % 5] === 'WeightTraining' ? null : 5000 + (i % 7) * 1500, elevationM: null, avgHr: 140 + (i % 5) * 4,
+      distanceM: sports[i % 5] === 'WeightTraining' ? null : 5000 + (i % 7) * 1500, elevationM: sports[i % 5] === 'Run' || sports[i % 5] === 'Ride' ? 40 + (i % 5) * 35 : null, avgHr: 140 + (i % 5) * 4,
+      maxHr: 165 + (i % 5) * 4, calories: 320 + (i % 6) * 60,
     }));
   }
   try {
     const sb = await createClient();
     const since = new Date(Date.now() - Math.max(days, 56) * DAY).toISOString();
     const { data } = await sb.from('workouts')
-      .select('id,source,sport,name,started_at,duration_s,distance_m,elevation_m,avg_hr')
+      .select('id,source,sport,name,started_at,duration_s,distance_m,elevation_m,avg_hr,max_hr,calories')
       .gte('started_at', since).order('started_at', { ascending: false }).limit(500);
     return dedupeWorkouts(((data ?? []) as Record<string, unknown>[]).map((r) => ({
       id: String(r.id), source: String(r.source), sport: String(r.sport ?? ''), name: (r.name as string | null) ?? null,
       startedAt: String(r.started_at), durationS: Number(r.duration_s ?? 0),
       distanceM: r.distance_m == null ? null : Number(r.distance_m), elevationM: r.elevation_m == null ? null : Number(r.elevation_m),
       avgHr: r.avg_hr == null ? null : Number(r.avg_hr),
+      maxHr: r.max_hr == null ? null : Number(r.max_hr), calories: r.calories == null ? null : Number(r.calories),
     })));
   } catch {
     return [];

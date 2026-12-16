@@ -106,6 +106,7 @@ export function fmtPace(distanceM: number, durationS: number): string | null {
 export type Workout = {
   id: string; source: string; sport: string; name: string | null; startedAt: string;
   durationS: number; distanceM: number | null; elevationM: number | null; avgHr: number | null;
+  maxHr: number | null; calories: number | null;
 };
 
 /** Måndagen (YYYY-MM-DD, svensk tid) för veckan som tiden ligger i. */
@@ -142,6 +143,22 @@ const SPORTS: Record<string, string> = {
   nordicski: 'Längdskidor', backcountryski: 'Skidor', iceskate: 'Skridsko', golf: 'Golf', tennis: 'Tennis', padel: 'Padel',
   running: 'Löpning', cycling: 'Cykling', walking: 'Promenad', swimming: 'Simning', hiking: 'Vandring',
 };
+
+/** Klockslag "07:12" (svensk tid). */
+export const fmtClock = (t: number) =>
+  new Intl.DateTimeFormat('sv-SE', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Stockholm' }).format(t);
+
+export type SportKind = 'run' | 'ride' | 'walk' | 'swim' | 'strength' | 'other';
+/** Grov grupp för ikon och färg. */
+export function sportKind(s: string): SportKind {
+  const k = sportName(s);
+  if (/löpning|terräng/i.test(k)) return 'run';
+  if (/cykling|mtb|spinning/i.test(k)) return 'ride';
+  if (/promenad|vandring/i.test(k)) return 'walk';
+  if (/simning/i.test(k)) return 'swim';
+  if (/styrka|crossfit|träning/i.test(k)) return 'strength';
+  return 'other';
+}
 
 /** Svenskt namn på träningsform (Strava/Apple); okänd form visas som den är. */
 export function sportName(s: string): string {

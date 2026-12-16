@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { dedupeWorkouts, fmtDelta, isoWeek, fmtDuration, fmtPace, movingAvg, parseRange, sportName, spark, sv, trend, weekStart, weekly, type Pt, type Workout } from './health.ts';
+import { dedupeWorkouts, fmtDelta, isoWeek, fmtDuration, fmtPace, movingAvg, parseRange, sportKind, sportName, spark, sv, trend, weekStart, weekly, type Pt, type Workout } from './health.ts';
 
 const D = 86_400_000;
 const t0 = Date.parse('2026-12-01T12:00:00Z');
@@ -62,7 +62,7 @@ test('veckostart är måndag i svensk tid', () => {
   assert.equal(weekStart(Date.parse('2026-12-14T00:10:00Z')), '2026-12-14');
 });
 
-const W = (startedAt: string, km: number, s: number): Workout => ({ id: startedAt, source: 'strava', sport: 'Run', name: null, startedAt, durationS: s, distanceM: km * 1000, elevationM: null, avgHr: null });
+const W = (startedAt: string, km: number, s: number): Workout => ({ id: startedAt, source: 'strava', sport: 'Run', name: null, startedAt, durationS: s, distanceM: km * 1000, elevationM: null, avgHr: null, maxHr: null, calories: null });
 
 test('weekly: summerar per vecka och tar med tomma veckor', () => {
   const now = Date.parse('2026-12-16T10:00:00Z');
@@ -100,4 +100,13 @@ test('isoWeek: veckonummer, även vid årsskiften', () => {
 test('spark med gemensam skala', () => {
   const s = spark(pts(2, 2), 100, 50, 0, { min: 0, max: 4, t0: t0, t1: t0 + D })!;
   assert.match(s.line, /^M0 25 L100 25$/);
+});
+
+test('sportKind: grupperar träningsformer', () => {
+  assert.equal(sportKind('Run'), 'run');
+  assert.equal(sportKind('TrailRun'), 'run');
+  assert.equal(sportKind('Ride'), 'ride');
+  assert.equal(sportKind('Walk'), 'walk');
+  assert.equal(sportKind('WeightTraining'), 'strength');
+  assert.equal(sportKind('Golf'), 'other');
 });
