@@ -1,11 +1,12 @@
 import Link from 'next/link';
 import { after } from 'next/server';
+import WorkoutCard from '@/components/WorkoutCard';
 import { BodyHud, Curve, Delta, type HudItem } from '@/components/HealthParts';
 import { loadBody, loadDaily, loadWorkouts } from '@/lib/health-source';
 import { stravaState, syncStrava } from '@/lib/strava-source';
 import { syncDue } from '@/lib/strava-map';
 import { BASE_PATH } from '@/lib/paths';
-import { RANGES, fmtDay, fmtDuration, fmtPace, isoWeek, latest, movingAvg, parseRange, sportName, sv, weekly, type Pt } from '@/lib/health';
+import { RANGES, fmtDay, fmtDuration, isoWeek, latest, movingAvg, parseRange, sv, weekly, type Pt } from '@/lib/health';
 
 export const dynamic = 'force-dynamic';
 
@@ -182,24 +183,8 @@ export default async function HalsaPage({ searchParams }: { searchParams: Promis
           {workouts.length > 0 && (
             <section className="h-card h-a-main" aria-label="Senaste passen">
               <h3 className="h-label pb-1">Senaste pass</h3>
-              <ul>
-                {workouts.slice(0, 6).map((w) => {
-                  const pace = /löpning|terräng/i.test(sportName(w.sport)) && w.distanceM ? fmtPace(w.distanceM, w.durationS) : null;
-                  return (
-                    <li key={w.id} className="h-row">
-                      <div className="min-w-0">
-                        <p className="truncate text-[1.0625rem] font-semibold tracking-tight">{w.name && w.name !== w.sport ? w.name : sportName(w.sport)}</p>
-                        <p className="h-muted text-[0.8125rem] font-medium">
-                          {sportName(w.sport)} · {fmtDay(Date.parse(w.startedAt))}{w.avgHr ? ` · ${Math.round(w.avgHr)} slag/min` : ''}{pace ? ` · ${pace}/km` : ''}
-                        </p>
-                      </div>
-                      <p className="h-num h-mid shrink-0 text-right">
-                        {w.distanceM ? <>{sv(w.distanceM / 1000, 1)}<span className="h-unit">km</span></> : fmtDuration(w.durationS)}
-                        {w.distanceM ? <span className="h-muted block pt-1 text-[0.8125rem] font-medium tracking-normal">{fmtDuration(w.durationS)}</span> : null}
-                      </p>
-                    </li>
-                  );
-                })}
+              <ul className="h-wo-grid">
+                {workouts.slice(0, 6).map((w) => <WorkoutCard key={w.id} w={w} />)}
               </ul>
             </section>
           )}
