@@ -1,13 +1,14 @@
 import Link from 'next/link';
 import { after } from 'next/server';
 import WorkoutCard from '@/components/WorkoutCard';
+import MedsCard from '@/components/MedsCard';
 import { SleepPhases, TileGrid, type Tile, type TileGroup } from '@/components/DayTiles';
 import { BodyHud, type HudChart, type HudItem } from '@/components/HealthParts';
-import { loadBody, loadDaily, loadWorkouts } from '@/lib/health-source';
+import { loadBody, loadDaily, loadMeds, loadWorkouts } from '@/lib/health-source';
 import { stravaState, syncStrava } from '@/lib/strava-source';
 import { syncDue } from '@/lib/strava-map';
 import { BASE_PATH } from '@/lib/paths';
-import { RANGES, fmtDuration, isoWeek, latest, movingAvg, parseRange, sv, weekly, type Pt } from '@/lib/health';
+import { RANGES, fmtDuration, summarizeMeds, isoWeek, latest, movingAvg, parseRange, sv, weekly, type Pt } from '@/lib/health';
 
 export const dynamic = 'force-dynamic';
 
@@ -25,7 +26,8 @@ export default async function HalsaPage({ searchParams }: { searchParams: Promis
   const days = parseRange(sp.d);
   const now = Date.now();
   const since = now - days * DAY;
-  const [body, daily, workouts, strava] = await Promise.all([loadBody(days), loadDaily(days), loadWorkouts(days), stravaState()]);
+  const [body, daily, workouts, strava, medDoses] = await Promise.all([loadBody(days), loadDaily(days), loadWorkouts(days), stravaState(), loadMeds()]);
+  const meds = summarizeMeds(medDoses, now);
   // Nya Strava-pass hämtas i bakgrunden (visas vid nästa sidhämtning), högst var 20:e minut.
   if (strava?.connected && syncDue(strava.lastSync, now)) after(() => { void syncStrava(); });
 
@@ -124,7 +126,7 @@ export default async function HalsaPage({ searchParams }: { searchParams: Promis
         {sp.strava === 'ok' && <p role="status" className="h-card text-[1rem] font-semibold">Strava är anslutet.</p>}
         {sp.strava === 'fel' && <p role="alert" className="h-card text-[1rem] font-semibold" style={{ color: 'var(--h-heart)' }}>Det gick inte att ansluta Strava. Försök igen.</p>}
 
-        {hud.length === 0 && workouts.length === 0 && (
+        {hud.length === 0 && workouts.length === 0 && meds.length === 0 && (
           <p className="h-card h-muted text-[1.0625rem]">Inga hälsodata än.</p>
         )}
 
@@ -138,6 +140,7 @@ export default async function HalsaPage({ searchParams }: { searchParams: Promis
 
           <div className="h-a-main flex min-w-0 flex-col gap-3.5">
           {night && <SleepPhases vals={phases} total={night.v} day={night.t} />}
+          <MedsCard meds={meds} />
           <TileGrid groups={groups} now={now} period={`senaste ${period(days).replace('på ', '')}`} />
 
           {workouts.length > 0 && (

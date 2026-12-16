@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { describeExport, isoDate, mapHealthExport } from './health-ingest.ts';
+import { describeExport, isoDate, mapHealthExport, mapMedications } from './health-ingest.ts';
 
 test('isoDate: Health Auto Export-format till ISO', () => {
   assert.equal(isoDate('2026-12-15 06:00:00 +0100'), '2026-12-15T06:00:00+01:00');
@@ -86,9 +86,23 @@ test('fler mått: sömnfaser, puls min/max, syremättnad, kJ→kcal, blodtryck, 
 });
 
 test('describeExport: okända avsnitt och mått visas som nycklar, aldrig värden', () => {
-  const r = describeExport({ data: { metrics: [{ name: 'step_count' }, { name: 'okänt_mått' }], medications: [{ name: 'Hemligt', dose: { qty: 5, units: 'mg' }, status: 'taken' }] } });
+  const r = describeExport({ data: { metrics: [{ name: 'step_count' }, { name: 'okänt_mått' }], ecg: [{ name: 'Hemligt', dose: { qty: 5, units: 'mg' }, status: 'taken' }] } });
   assert.deepEqual(r.unknownMetrics, ['okänt_mått']);
-  assert.equal(r.sections.medications, '[{name,dose:{qty,units},status}]');
+  assert.equal(r.sections.ecg, '[{name,dose:{qty,units},status}]');
   assert.ok(!JSON.stringify(r).includes('Hemligt'));
   assert.deepEqual(describeExport({ data: { metrics: [{ name: 'step_count' }], workouts: [] } }), { unknownMetrics: [], sections: {} });
+});
+
+test('läkemedel: en rad per dos, smeknamn före visningsnamn, trasiga hoppas över', () => {
+  const r = mapMedications({ data: { medications: [
+    { displayText: 'Alvedon', nickname: '', status: 'taken', scheduledDate: '2026-12-16 08:00:00 +0100', start: '2026-12-16 08:05:00 +0100', end: '2026-12-16 08:05:00 +0100', dosage: 1, scheduledDosage: 1, units: 'tablett', isArchived: false, codings: [] },
+    { displayText: 'D-vitamin', nickname: 'D3', status: 'skipped', scheduledDate: '2026-12-16 09:00:00 +0100', dosage: 0, scheduledDosage: 1, units: 'kapsel', isArchived: true },
+    { displayText: 'Utan tid' }, { nickname: '', displayText: '' }, 'skräp',
+  ] } });
+  assert.equal(r.length, 2);
+  assert.deepEqual(r[0], { external_id: 'Alvedon|2026-12-16T08:00:00+01:00', name: 'Alvedon', dose: 1, scheduled_dose: 1, unit: 'tablett', status: 'taken',
+    scheduled_at: '2026-12-16T08:00:00+01:00', taken_at: '2026-12-16T08:05:00+01:00', archived: false });
+  assert.equal(r[1].name, 'D3'); assert.equal(r[1].status, 'skipped'); assert.equal(r[1].taken_at, null); assert.equal(r[1].archived, true);
+  assert.deepEqual(mapMedications(null), []);
+  assert.deepEqual(describeExport({ data: { medications: [{ displayText: 'x' }] } }).sections, {});
 });

@@ -2,7 +2,7 @@ import 'server-only';
 import { cache } from 'react';
 import { createClient } from './supabase/server';
 import { DAILY_METRICS, type DailyMetric } from './health-ingest';
-import { clean, dedupeWorkouts, plausible, sanePass, type Pt, type Range, type Workout } from './health';
+import { clean, dedupeWorkouts, type MedDose, plausible, sanePass, type Pt, type Range, type Workout } from './health';
 
 // Hälsosidans data. Vikt och kroppssammansättning kommer ur Homey (Withings, `history`), träning och dygnsvärden ur
 // tabellerna workouts och health_daily (Strava, Apple Hälsa). Saknas en tabell eller källa blir svaret tomt, aldrig fel.
@@ -131,6 +131,33 @@ export async function loadWorkouts(days: Range): Promise<Workout[]> {
       avgHr: r.avg_hr == null ? null : Number(r.avg_hr),
       maxHr: r.max_hr == null ? null : Number(r.max_hr), calories: r.calories == null ? null : Number(r.calories),
     })).filter((w): w is Workout => w !== null));
+  } catch {
+    return [];
+  }
+}
+
+/** Läkemedel och tillskott, senaste sju dygnen (nyast först). Tom lista om inget loggats eller tabellen saknas. */
+export async function loadMeds(): Promise<MedDose[]> {
+  if (demo()) {
+    const now = Date.now();
+    return Array.from({ length: 7 }, (_, i) => i).flatMap((i): MedDose[] => [
+      { name: 'D-vitamin', dose: 1, unit: 'kapsel', status: 'taken', at: new Date(now - i * DAY - 3 * 3_600_000).toISOString(), archived: false },
+      { name: 'Omega-3', dose: 2, unit: 'kapslar', status: i === 2 ? 'skipped' : 'taken', at: new Date(now - i * DAY - 2 * 3_600_000).toISOString(), archived: false },
+      { name: 'Magnesium', dose: 300, unit: 'mg', status: i === 0 ? 'scheduled' : i === 4 ? 'skipped' : 'taken', at: new Date(now - i * DAY + (i === 0 ? 4 : -1) * 3_600_000).toISOString(), archived: false },
+    ]);
+  }
+  try {
+    const sb = await createClient();
+    const since = new Date(Date.now() - 8 * DAY).toISOString();
+    const { data } = await sb.from('medication_doses')
+      .select('name,dose,scheduled_dose,unit,status,scheduled_at,taken_at,archived')
+      .or(`scheduled_at.gte.${since},taken_at.gte.${since}`).order('scheduled_at', { ascending: false, nullsFirst: false }).limit(500);
+    return ((data ?? []) as Record<string, unknown>[]).flatMap((r): MedDose[] => {
+      const at = (r.scheduled_at ?? r.taken_at) as string | null;
+      if (!at) return [];
+      const dose = r.dose == null ? null : Number(r.dose), sched = r.scheduled_dose == null ? null : Number(r.scheduled_dose);
+      return [{ name: String(r.name), dose: dose || sched, unit: String(r.unit ?? ''), status: String(r.status ?? ''), at, archived: r.archived === true }];
+    });
   } catch {
     return [];
   }
