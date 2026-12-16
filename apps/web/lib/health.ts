@@ -254,3 +254,15 @@ export function withoutToday<T extends string>(daily: Record<T, Pt[]>, now: numb
   for (const k of Object.keys(daily) as T[]) out[k] = KEEP_TODAY.has(k) ? daily[k] : daily[k].filter((p) => stockholmDay(p.t) !== today);
   return out;
 }
+
+// --- Färskhet (läget "Nu"): hur gammalt det senaste värdet är ---
+export type Fresh = { days: number; color: string; text: string };
+/** Grönt (idag/igår) → limegrönt (2 d) → gult (3–6 d) → grått (7 d eller äldre, ej aktuellt). Dagar räknas i Stockholmstid. */
+export function freshness(t: number, now: number): Fresh {
+  const days = Math.max(0, Math.round((Date.parse(stockholmDay(now)) - Date.parse(stockholmDay(t))) / 86_400_000));
+  const color = days <= 1 ? '#4ADE80' : days === 2 ? '#A3E635' : days < 7 ? '#FACC15' : '#7C7C7C';
+  return { days, color, text: days === 0 ? 'idag' : days === 1 ? 'igår' : `${days} d sedan` };
+}
+export const FRESH_LEGEND: { color: string; text: string }[] = [
+  { color: '#4ADE80', text: 'idag/igår' }, { color: '#A3E635', text: '2 d' }, { color: '#FACC15', text: '3–6 d' }, { color: '#7C7C7C', text: 'äldre' },
+];

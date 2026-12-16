@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import Avatar3D, { type Anchor } from '@/components/Avatar3D';
-import { fmtDay, fmtDelta, mean, spark, trend, type Pt } from '@/lib/health';
+import { FRESH_LEGEND, fmtDay, fmtDelta, mean, spark, trend, type Fresh, type Pt } from '@/lib/health';
 
 // Byggstenar för hälsosidan (/halsa): kurva, förändringsbricka och kroppen med nyckeltal. Trycker/håller man över ett tal visas dess diagram.
 
@@ -46,7 +46,7 @@ export function Delta({ pts, d = 1, unit = '', eps = 0, label }: { pts: Pt[]; d?
 
 /** Diagram som visas när man pekar på ett tal: kurva (pts, ev. jämnad smooth) eller staplar (bars). */
 export type HudChart = { title: string; unit: string; d: number; eps: number; color: string; hm?: boolean; pts?: Pt[]; smooth?: Pt[]; bars?: { label: string; v: number }[]; note?: string };
-export type HudItem = { key: string; label: string; value: string; unit: string; sub?: string; side: 'l' | 'r'; y: number; hx: number; hy: number; a?: Anchor['p']; lv?: Anchor['lv']; beat?: number; chart?: HudChart; tint?: string; flat?: boolean };
+export type HudItem = { key: string; label: string; value: string; unit: string; sub?: string; side: 'l' | 'r'; y: number; hx: number; hy: number; a?: Anchor['p']; lv?: Anchor['lv']; beat?: number; chart?: HudChart; tint?: string; flat?: boolean; fresh?: Fresh };
 
 /** Timmar som HH:MM, t.ex. 6:36. */
 const hmFmt = (h: number) => `${Math.floor(h)}:${String(Math.round((h % 1) * 60)).padStart(2, '0')}`.replace(/^(\d+):60$/, (_, a) => `${Number(a) + 1}:00`);
@@ -196,8 +196,8 @@ export function BodyHud({ items, scale, waterPct, fatPct, heightCm }: {
       {items.map((it) => {
         const inner = (
           <>
-            <p className="h-label" style={{ fontSize: '0.6875rem', letterSpacing: '0.08em' }}>{it.label}</p>
-            <p className={`h-num ${it.beat ? 'h-beat' : ''}`} style={{ ...(it.tint ? { color: it.tint } : {}), ...(it.beat ? { ['--beat' as string]: `${(60 / it.beat).toFixed(3)}s` } : {}) }}>{it.value}<span className="h-unit">{it.unit}</span></p>
+            <p className="h-label" style={{ fontSize: '0.6875rem', letterSpacing: '0.08em' }}>{it.label}{it.fresh && <span className="sr-only"> ({it.fresh.text})</span>}</p>
+            <p className={`h-num ${it.beat ? 'h-beat' : ''}`} style={{ ...(it.fresh && it.fresh.days >= 7 ? { opacity: 0.5 } : {}), ...(it.tint ? { color: it.tint } : {}), ...(it.beat ? { ['--beat' as string]: `${(60 / it.beat).toFixed(3)}s` } : {}) }}>{it.value}<span className="h-unit">{it.unit}</span>{it.fresh && <i aria-hidden className="h-fresh !ml-1.5 !mr-0" style={{ background: it.fresh.color }} />}</p>
             {it.sub && <p className="h-muted text-[0.75rem] font-semibold leading-tight">{it.sub}</p>}
           </>
         );
@@ -211,6 +211,11 @@ export function BodyHud({ items, scale, waterPct, fatPct, heightCm }: {
     {scale && (scale.key
         ? <button type="button" {...ev(scale.key)} className="h-scale-link" aria-label={`Vikt ${scale.text} kg, visa diagram`} />
         : <span className="sr-only">Vikt {scale.text} kg</span>)}
+    {items.some((it) => it.fresh) && (
+      <p className="h-fresh-legend" aria-label="Färgerna visar hur gammalt värdet är">
+        {FRESH_LEGEND.map((l) => <span key={l.text}><i className="h-fresh" style={{ background: l.color }} />{l.text}</span>)}
+      </p>
+    )}
     <p className="h-credit">Kroppsmodell: <a href="https://sketchfab.com/3d-models/base-human-9e68c90a0ac14c9eae50a6611cb0ea13" target="_blank" rel="noopener noreferrer">Base Human</a> av krishgamehacker (CC BY-ND)</p>
     <div className="h-pop-slot">
       {shown
