@@ -209,10 +209,10 @@ export function dedupeWorkouts(ws: Workout[]): Workout[] {
 // --- Läkemedel och tillskott (Apple Hälsa → Health Auto Export) ---
 export type MedDose = { name: string; dose: number | null; unit: string; status: string; at: string; archived: boolean };
 export type DoseState = 'taken' | 'skipped' | 'open';
-/** Dosens status: exakt "taken" = tagen, innehåller "skip" = hoppad över, allt annat (planerad, ej loggad) = öppen. */
+/** Dosens status (Apple skickar den på telefonens språk): "Tagen"/"taken" = tagen, "Hoppad"/"skipped" = hoppad över, allt annat ("Ej interagerat", planerad) = öppen. */
 export const doseState = (status: string): DoseState => {
   const s = status.trim().toLowerCase();
-  return s === 'taken' ? 'taken' : s.includes('skip') ? 'skipped' : 'open';
+  return s === 'taken' || s === 'tagen' ? 'taken' : s.includes('skip') || s.startsWith('hopp') ? 'skipped' : 'open';
 };
 export type MedDot = 'ok' | 'part' | 'miss' | 'open' | 'none';
 export type MedSummary = { name: string; label: string; today: MedDot; dots: MedDot[]; taken: number; planned: number };
@@ -238,7 +238,8 @@ export function summarizeMeds(doses: MedDose[], now: number, days = 7): MedSumma
       return i === days - 1 && due < day.length ? 'open' : 'miss';
     });
     const last = list.reduce((a, b) => (Date.parse(b.at) > Date.parse(a.at) ? b : a));
-    const label = last.dose != null && last.dose > 0 ? `${sv(last.dose, last.dose % 1 ? 1 : 0)} ${last.unit}`.trim() : last.unit;
+    const unit = last.unit === 'count' ? 'st' : last.unit;
+    const label = last.dose != null && last.dose > 0 ? `${sv(last.dose, last.dose % 1 ? 1 : 0)} ${unit}`.trim() : unit;
     out.push({ name, label, today: dots[days - 1], dots, taken, planned });
   }
   return out.sort((a, b) => a.name.localeCompare(b.name, 'sv'));
