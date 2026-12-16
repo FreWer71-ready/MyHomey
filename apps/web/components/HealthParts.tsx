@@ -1,3 +1,4 @@
+import Avatar3D from '@/components/Avatar3D';
 import { arcPoint, fmtDay, fmtDelta, gaugeFraction, sv, spark, trend, type Pt } from '@/lib/health';
 
 // Byggstenar för hälsosidan (/halsa): kurva, förändringsbricka och nyckeltalsruta. Serverkomponenter, rena SVG/HTML.
@@ -116,6 +117,7 @@ function Shapes({ paint, grow = 0 }: { paint: string; grow?: number }) {
 /** Kroppen i mitten med pulserande mätpunkter, streck ut till nyckeltalen på sidorna. Rutor utan data utelämnas av anroparen. */
 export function BodyHud({ items }: { items: HudItem[] }) {
   return (
+    <div className="h-hud-wrap">
     <div className="h-hud" role="group" aria-label="Kroppen">
       <svg viewBox="0 0 420 520" className="absolute inset-0 size-full" aria-hidden="true">
         <defs>
@@ -131,6 +133,7 @@ export function BodyHud({ items }: { items: HudItem[] }) {
           <filter id="hb-blur" x="-20%" y="-10%" width="140%" height="120%"><feGaussianBlur stdDeviation="9" /></filter>
         </defs>
         <ellipse cx="210" cy="270" rx="200" ry="250" fill="url(#hb-glow)" />
+        <g className="h-flat">
         {/* Plattan under fötterna */}
         <ellipse cx="210" cy="506" rx="124" ry="13" fill="none" stroke="#FF8A2B" strokeOpacity="0.5" />
         <ellipse cx="210" cy="506" rx="90" ry="9" fill="none" stroke="#FF8A2B" strokeOpacity="0.3" strokeDasharray="3 5" />
@@ -152,6 +155,7 @@ export function BodyHud({ items }: { items: HudItem[] }) {
             </g>
           );
         })}
+        </g>
       </svg>
       {items.map((it) => (
         <div key={it.key} className={`h-hud-chip ${it.side === 'r' ? 'r' : ''}`}
@@ -161,6 +165,8 @@ export function BodyHud({ items }: { items: HudItem[] }) {
           {it.sub && <p className="h-muted text-[0.75rem] font-semibold leading-tight">{it.sub}</p>}
         </div>
       ))}
+    </div>
+    <Avatar3D />
     </div>
   );
 }

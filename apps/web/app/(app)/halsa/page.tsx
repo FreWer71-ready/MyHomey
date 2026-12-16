@@ -60,7 +60,7 @@ export default async function HalsaPage({ searchParams }: { searchParams: Promis
   const fatNow = S ? latest(S.fat) : null, muscleNow = S ? latest(S.muscle) : null;
   const hud: HudItem[] = [];
   if (sleep) hud.push({ key: 'sleep', label: 'Sömn', value: hm(sleep.v), unit: 'tim', side: 'l', y: 62, hx: 210, hy: 48 });
-  if (weightNow) hud.push({ key: 'weight', label: 'Vikt', value: sv(weightNow.v, 1), unit: 'kg', sub: fatNow ? `Fett ${sv(fatNow.v, 1)} %` : undefined, side: 'l', y: 215, hx: 210, hy: 215 });
+  if (weightNow) hud.push({ key: 'weight', label: 'Vikt', value: sv(weightNow.v, 1), unit: 'kg', sub: [body?.heightCm ? `${body.heightCm} cm` : '', fatNow ? `Fett ${sv(fatNow.v, 1)} %` : ''].filter(Boolean).join(' · ') || undefined, side: 'l', y: 215, hx: 210, hy: 215 });
   if (steps) hud.push({ key: 'steps', label: 'Steg', value: int(steps.v), unit: '', side: 'l', y: 345, hx: 180, hy: 320 });
   if (rhr) hud.push({ key: 'rhr', label: 'Vilopuls', value: String(Math.round(rhr.v)), unit: 'slag', sub: hrv ? `HRV ${Math.round(hrv.v)} ms` : undefined, side: 'r', y: 135, hx: 224, hy: 142 });
   if (muscleNow) hud.push({ key: 'muscle', label: 'Muskler', value: sv(muscleNow.v, 1), unit: 'kg', side: 'r', y: 232, hx: 284, hy: 160 });

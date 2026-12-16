@@ -45,9 +45,9 @@ export const loadBodyDevice = cache(async (): Promise<{ id: string; name: string
 });
 
 /** Kroppsvärden för perioden: dagsvärden (veckomedel vid ett år). Tomma serier när personen saknar värden. */
-export async function loadBody(days: Range): Promise<{ name: string; series: Record<BodyMetric, Pt[]> } | null> {
+export async function loadBody(days: Range): Promise<{ name: string; heightCm: number | null; series: Record<BodyMetric, Pt[]> } | null> {
   if (demo()) {
-    return { name: 'Våg Demo', series: {
+    return { name: 'Våg Demo', heightCm: 177, series: {
       weight: demoSeries(days, 85.6, 0.5, days > 90 ? 7 : 1, 1), fat: demoSeries(days, 23.3, 0.3, days > 90 ? 7 : 1, 2),
       muscle: demoSeries(days, 62.5, 0.2, days > 90 ? 7 : 1, 3), fatMass: demoSeries(days, 19.9, 0.3, days > 90 ? 7 : 1, 4),
       leanMass: demoSeries(days, 65.7, 0.2, days > 90 ? 7 : 1, 5),
@@ -64,15 +64,16 @@ export async function loadBody(days: Range): Promise<{ name: string; series: Rec
     const series = Object.fromEntries(keys.map((k, i) => [k, clean(
       ((rows[i].data ?? []) as { device_id: string; t: string; v: number }[]).filter((r) => r.device_id === dev.id).map((r) => ({ t: Date.parse(r.t), v: r.v })),
     )])) as Record<BodyMetric, Pt[]>;
-    // Homey sparar ingen historik för Withings-värden (bara det senaste): saknas serien används senaste värdet som en enda punkt.
-    if (keys.some((k) => series[k].length === 0)) {
-      const { data: cur } = await sb.from('capability_state').select('capability_id,value_num,last_updated').eq('device_id', dev.id).in('capability_id', keys.map((k) => BODY_CAPS[k]));
-      for (const r of (cur ?? []) as { capability_id: string; value_num: number | null; last_updated: string }[]) {
-        const k = keys.find((x) => BODY_CAPS[x] === r.capability_id);
-        if (k && series[k].length === 0 && r.value_num != null) series[k] = clean([{ t: Date.parse(r.last_updated), v: r.value_num }]);
-      }
+    // Längd (m) och, när historik saknas, senaste värdet som en enda punkt (Homey loggar inte alltid Withings-värden).
+    const { data: cur } = await sb.from('capability_state').select('capability_id,value_num,last_updated').eq('device_id', dev.id).in('capability_id', [...keys.map((k) => BODY_CAPS[k]), 'nh_measure_height']);
+    let heightCm: number | null = null;
+    for (const r of (cur ?? []) as { capability_id: string; value_num: number | null; last_updated: string }[]) {
+      if (r.value_num == null) continue;
+      if (r.capability_id === 'nh_measure_height') { if (r.value_num > 0.5 && r.value_num < 2.6) heightCm = Math.round(r.value_num * 100); continue; }
+      const k = keys.find((x) => BODY_CAPS[x] === r.capability_id);
+      if (k && series[k].length === 0) series[k] = clean([{ t: Date.parse(r.last_updated), v: r.value_num }]);
     }
-    return { name: dev.name, series };
+    return { name: dev.name, heightCm, series };
   } catch {
     return null;
   }
