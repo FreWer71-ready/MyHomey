@@ -63,15 +63,15 @@ function volumeProfile(geo: BufferGeometry<NormalBufferAttributes>): [number, nu
   return out;
 }
 
-export default function Avatar3D({ anchors = [], weight = null, waterPct = null, fatPct = null }: {
-  anchors?: Anchor[]; weight?: string | null; waterPct?: number | null; fatPct?: number | null;
+export default function Avatar3D({ anchors = [], weight = null, waterPct = null, fatPct = null, bpm = null }: {
+  anchors?: Anchor[]; weight?: string | null; waterPct?: number | null; fatPct?: number | null; bpm?: number | null;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const svg = useRef<SVGSVGElement>(null);
   const angle = useRef(0.5);
   const hold = useRef(0);
-  const live = useRef({ anchors, weight, waterPct, fatPct });
-  useEffect(() => { live.current = { anchors, weight, waterPct, fatPct }; });
+  const live = useRef({ anchors, weight, waterPct, fatPct, bpm });
+  useEffect(() => { live.current = { anchors, weight, waterPct, fatPct, bpm }; });
 
   useEffect(() => {
     const el = box.current;
@@ -96,9 +96,9 @@ export default function Avatar3D({ anchors = [], weight = null, waterPct = null,
       el.appendChild(renderer.domElement);
 
       const scene = new THREE.Scene();
-      const camera = new THREE.PerspectiveCamera(26, 420 / 520, 0.1, 50);
+      const camera = new THREE.PerspectiveCamera(24, 420 / 520, 0.1, 50);
       camera.position.set(0, 1.3, 4.8);
-      camera.lookAt(0, 0.85, 0);
+      camera.lookAt(0, 0.9, 0);
 
       // Ljus: varmt huvudljus framifrån, orange kantljus bakifrån (ger konturen), svagt fyllnadsljus.
       scene.add(new THREE.HemisphereLight(0xb89a86, 0x120905, 0.9));
@@ -164,22 +164,22 @@ export default function Avatar3D({ anchors = [], weight = null, waterPct = null,
       let profile = DEFAULT_PROFILE; // volymprofil (byts mot modellens egen när GLB laddats)
       const layers: { g: Group; k: number; m: Material; order: number }[] = [];
       const liquid = (color: number, glow: number, k: number, order: number, ref: number) => {
-        const level = { value: 0 };
+        const level = { value: 0 }, slosh = { value: 0 };
         const m = new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.45, roughness: 0.25, transparent: true, opacity: 0.72, side: THREE.DoubleSide, depthWrite: false });
         once(m, ref);
         m.onBeforeCompile = (sh: { uniforms: Record<string, { value: unknown }>; vertexShader: string; fragmentShader: string }) => {
-          sh.uniforms.uLevel = level; sh.uniforms.uTime = time; sh.uniforms.uGlow = { value: new THREE.Color(glow) };
+          sh.uniforms.uLevel = level; sh.uniforms.uSlosh = slosh; sh.uniforms.uTime = time; sh.uniforms.uGlow = { value: new THREE.Color(glow) };
           sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;')
             .replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-          sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;\nuniform float uLevel;\nuniform float uTime;\nuniform vec3 uGlow;')
-            .replace('void main() {', 'void main() {\nfloat wv = sin(vW.x * 16.0 + uTime * 1.7) * 0.007 + sin(vW.z * 12.0 - uTime * 1.3) * 0.006;\nfloat dd = vW.y - (uLevel + wv);\nif (dd > 0.0) discard;')
+          sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;\nuniform float uLevel;\nuniform float uSlosh;\nuniform float uTime;\nuniform vec3 uGlow;')
+            .replace('void main() {', 'void main() {\nfloat wv = sin(vW.x * 16.0 + uTime * 1.7) * 0.007 + sin(vW.z * 12.0 - uTime * 1.3) * 0.006 + uSlosh * vW.x + sin(vW.x * 5.0 + vW.z * 3.0 + uTime * 2.1) * 0.5 * abs(uSlosh);\nfloat dd = vW.y - (uLevel + wv);\nif (dd > 0.0) discard;')
             .replace('#include <opaque_fragment>', '#include <opaque_fragment>\ngl_FragColor.rgb += uGlow * smoothstep(-0.035, 0.0, dd) * 0.9;');
         };
         const g = new THREE.Group(); proc.add(g);
         build(g, k, m, null);
         g.traverse((o) => { o.renderOrder = order; });
         layers.push({ g, k, m, order });
-        return { level };
+        return { level, slosh };
       };
       const water = liquid(0x3fb4ff, 0x9fe0ff, 0.9, 1, 2);
       const fat = liquid(0xffb347, 0xffe0a0, 0.78, 2, 3);
@@ -193,10 +193,13 @@ export default function Avatar3D({ anchors = [], weight = null, waterPct = null,
       slab.position.y = BASE / 2; scene.add(slab);
       const top = new THREE.Mesh(new THREE.PlaneGeometry(0.84, 0.64), new THREE.MeshStandardMaterial({ color: 0x0b0b0e, metalness: 0.7, roughness: 0.18 }));
       top.rotation.x = -Math.PI / 2; top.position.y = BASE + 0.0006; scene.add(top);
+      // Displayen sitter på en låg kil framför vågen, så att fötterna på plattan aldrig skyms
+      const wedge = new THREE.Mesh(new RoundedBoxGeometry(0.8, 0.04, 0.22, 4, 0.016), new THREE.MeshStandardMaterial({ color: 0x17171b, metalness: 0.55, roughness: 0.32 }));
+      wedge.position.set(0, 0.02, 0.45); scene.add(wedge);
       const dc = document.createElement('canvas'); dc.width = 768; dc.height = 216;
       const dtex = new THREE.CanvasTexture(dc); dtex.colorSpace = THREE.SRGBColorSpace;
       const display = new THREE.Mesh(new THREE.PlaneGeometry(0.72, 0.2025), new THREE.MeshBasicMaterial({ map: dtex, toneMapped: false }));
-      display.rotation.x = -Math.PI / 2 + 0.5; display.position.set(0, BASE + 0.05, 0.271); scene.add(display); // främre kanten vilar på vågens framkant, fötterna ligger bakom
+      display.rotation.x = -Math.PI / 2 + 0.45; display.position.set(0, 0.04 + 0.046, 0.46); scene.add(display);
       let shownWeight: string | null | undefined;
       const drawDisplay = (w: string | null) => {
         const g = dc.getContext('2d')!;
@@ -293,6 +296,8 @@ export default function Avatar3D({ anchors = [], weight = null, waterPct = null,
       const lvl = (pct: number | null, e: number) => levelFromProfile(profile, frac(pct)) * e;
       const tmp = V(0, 0, 0), axis = V(0, 0, 0);
       let raf = 0, last = performance.now(), ready = false;
+      const sw = { x: 0, v: 0 }, sf = { x: 0, v: 0 };
+      let prevAngle = angle.current, prevOmega = 0;
       const tick = (now: number) => {
         raf = requestAnimationFrame(tick);
         const dt = Math.min(0.05, (now - last) / 1000); last = now;
@@ -304,6 +309,14 @@ export default function Avatar3D({ anchors = [], weight = null, waterPct = null,
         const e = reduced ? 1 : 1 - Math.pow(1 - Math.min(1, (now - born) / 2200), 3);
         water.level.value = BASE + lvl(L.waterPct, e);
         fat.level.value = BASE + lvl(L.fatPct, e);
+        // Skvalp: fjäder som drivs av rotationens acceleration (drag, start/stopp) plus ett stilla självsvaj
+        const omega = (angle.current - prevAngle) / Math.max(dt, 1e-3); prevAngle = angle.current;
+        const acc = Math.max(-40, Math.min(40, (omega - prevOmega) / Math.max(dt, 1e-3))); prevOmega = omega;
+        const ts = now / 1000;
+        for (const [sl, st, amp, ph] of [[water.slosh, sw, 1, 0], [fat.slosh, sf, 0.55, 1.3]] as const) {
+          st.v += (-16 * st.x - 2.2 * st.v - 0.01 * acc * amp) * dt; st.x += st.v * dt; st.x = Math.max(-0.16, Math.min(0.16, st.x));
+          sl.value = reduced ? 0 : st.x + 0.022 * amp * Math.sin(ts * 1.9 + ph);
+        }
         if (shownWeight !== L.weight) { shownWeight = L.weight; drawDisplay(L.weight); }
         display.visible = !!L.weight;
         renderer.render(scene, camera);
@@ -321,6 +334,14 @@ export default function Avatar3D({ anchors = [], weight = null, waterPct = null,
             const x = ((tmp.x + 1) / 2) * 420, y = ((1 - tmp.y) / 2) * 520;
             g.children[0].setAttribute('d', `M${EDGE[a.side]} ${a.y} L${x.toFixed(1)} ${y.toFixed(1)}`);
             for (const ch of [g.children[1], g.children[2]]) { ch.setAttribute('cx', x.toFixed(1)); ch.setAttribute('cy', y.toFixed(1)); }
+            if (a.key === 'rhr' && L.bpm && !reduced) {
+              // Hjärtslag: dubbelslag ("lub-dub") i takt med vilopulsen
+              const per = 60 / L.bpm, p = (ts % per) / per;
+              const env = Math.exp(-(((p) / 0.06) ** 2)) + 0.6 * Math.exp(-(((p - 0.3) / 0.07) ** 2));
+              (g.children[2] as SVGElement).setAttribute('r', (4 + 3.2 * env).toFixed(2));
+              const ring = g.children[1] as SVGElement; ring.style.animation = 'none';
+              ring.setAttribute('r', (5 + 11 * env).toFixed(2)); ring.setAttribute('opacity', (0.15 + 0.55 * Math.min(1, env)).toFixed(2));
+            }
             g.setAttribute('opacity', behind ? '0.3' : '1');
           }
         }
