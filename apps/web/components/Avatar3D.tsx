@@ -13,8 +13,55 @@ const BASE = 0.055; // vågens höjd; kroppen står ovanpå
 const H = 1.77; // kroppens längd (m)
 
 /** Ankare på kroppen (meter, modellens rum, framsida = +z); en linje från måttet på sidan följer punkten medan kroppen roterar. */
-export type Anchor = { key: string; side: 'l' | 'r'; y: number; p: [number, number, number]; c?: string };
+export type Anchor = { key: string; side: 'l' | 'r'; y: number; p: [number, number, number]; c?: string; lv?: 'water' | 'fat' };
 const EDGE = { l: 114, r: 306 }; // var måttet slutar i SVG-rutan 420 × 520
+
+/**
+ * Kumulativ volym under höjden h (andel 0–1) för en kropp. Nivån för "x % vatten/fett" är den höjd där x % av kroppens volym ligger under.
+ * Standardtabell (ungefär en vuxen människa: ben ≈ 35 % av volymen upp till höften, bål och huvud resten) används tills modellens egen profil är beräknad.
+ */
+const DEFAULT_PROFILE: [number, number][] = [[0, 0], [0.04, 0.03], [0.25, 0.14], [0.47, 0.34], [0.55, 0.43], [0.63, 0.54], [0.72, 0.67], [0.82, 0.83], [0.87, 0.89], [0.92, 0.94], [1, 1]];
+/** Höjd (0–H, meter) där andelen `f` av volymen ligger under, ur en profil av (höjd/H, kumulativ andel). */
+export function levelFromProfile(profile: [number, number][], f: number): number {
+  const t = Math.min(1, Math.max(0, f));
+  for (let i = 1; i < profile.length; i++) {
+    const [h0, v0] = profile[i - 1], [h1, v1] = profile[i];
+    if (t <= v1) return (v1 === v0 ? h1 : h0 + ((t - v0) / (v1 - v0)) * (h1 - h0)) * H;
+  }
+  return H;
+}
+
+/** Volymprofil ur ett bakat nät (y 0–H): tvärsnittsarea per höjd via triangel–plan-skärning, summerad till kumulativ andel. */
+function volumeProfile(geo: BufferGeometry<NormalBufferAttributes>): [number, number][] {
+  const pos = geo.attributes.position, idx = geo.index;
+  const N = 160, area = new Float64Array(N);
+  const n = idx ? idx.count : pos.count;
+  const vx = (i: number) => (idx ? idx.getX(i) : i);
+  const px = new Float64Array(3), py = new Float64Array(3), pz = new Float64Array(3);
+  for (let t = 0; t + 2 < n; t += 3) {
+    let lo = Infinity, hi = -Infinity;
+    for (let k = 0; k < 3; k++) { const v = vx(t + k); px[k] = pos.getX(v); py[k] = pos.getY(v); pz[k] = pos.getZ(v); lo = Math.min(lo, py[k]); hi = Math.max(hi, py[k]); }
+    if (hi <= lo) continue;
+    for (let s = Math.max(0, Math.ceil((lo / H) * N - 0.5)); s < N && ((s + 0.5) / N) * H <= hi; s++) {
+      const y = ((s + 0.5) / N) * H;
+      let sx = 0, sz = 0, ex = 0, ez = 0, got = 0;
+      for (let k = 0; k < 3; k++) {
+        const a = k, b = (k + 1) % 3;
+        const da = py[a] - y, db = py[b] - y;
+        if ((da < 0) === (db < 0)) continue;
+        const f = da / (da - db), x = px[a] + (px[b] - px[a]) * f, z = pz[a] + (pz[b] - pz[a]) * f;
+        if (db > da) { sx = x; sz = z; got |= 1; } else { ex = x; ez = z; got |= 2; } // in: nedifrån och upp, ut: uppifrån och ned
+      }
+      if (got === 3) area[s] += (sx * ez - ex * sz) / 2;
+    }
+  }
+  let tot = 0; for (let s = 0; s < N; s++) tot += Math.abs(area[s]);
+  if (!(tot > 0)) return DEFAULT_PROFILE;
+  const out: [number, number][] = [[0, 0]];
+  let acc = 0;
+  for (let s = 0; s < N; s++) { acc += Math.abs(area[s]); out.push([(s + 1) / N, acc / tot]); }
+  return out;
+}
 
 export default function Avatar3D({ anchors = [], weight = null, waterPct = null, fatPct = null }: {
   anchors?: Anchor[]; weight?: string | null; waterPct?: number | null; fatPct?: number | null;
@@ -114,6 +161,7 @@ export default function Avatar3D({ anchors = [], weight = null, waterPct = null,
       once(shell, 1);
       // Vätskor: kapas på en höjd (världens y) med små vågor; en ljus rand vid ytan. Nivåerna animeras upp när sidan laddas.
       const time = { value: 0 };
+      let profile = DEFAULT_PROFILE; // volymprofil (byts mot modellens egen när GLB laddats)
       const layers: { g: Group; k: number; m: Material; order: number }[] = [];
       const liquid = (color: number, glow: number, k: number, order: number, ref: number) => {
         const level = { value: 0 };
@@ -141,14 +189,14 @@ export default function Avatar3D({ anchors = [], weight = null, waterPct = null,
       layers.push({ g: outer, k: 1, m: shell, order: 3 });
 
       // ----- Våg: platta med glasyta och en display som visar vikten (roterar inte) -----
-      const slab = new THREE.Mesh(new RoundedBoxGeometry(0.92, BASE, 0.62, 5, 0.026), new THREE.MeshStandardMaterial({ color: 0x17171b, metalness: 0.55, roughness: 0.32 }));
+      const slab = new THREE.Mesh(new RoundedBoxGeometry(0.92, BASE, 0.72, 5, 0.026), new THREE.MeshStandardMaterial({ color: 0x17171b, metalness: 0.55, roughness: 0.32 }));
       slab.position.y = BASE / 2; scene.add(slab);
-      const top = new THREE.Mesh(new THREE.PlaneGeometry(0.84, 0.54), new THREE.MeshStandardMaterial({ color: 0x0b0b0e, metalness: 0.7, roughness: 0.18 }));
+      const top = new THREE.Mesh(new THREE.PlaneGeometry(0.84, 0.64), new THREE.MeshStandardMaterial({ color: 0x0b0b0e, metalness: 0.7, roughness: 0.18 }));
       top.rotation.x = -Math.PI / 2; top.position.y = BASE + 0.0006; scene.add(top);
       const dc = document.createElement('canvas'); dc.width = 768; dc.height = 216;
       const dtex = new THREE.CanvasTexture(dc); dtex.colorSpace = THREE.SRGBColorSpace;
-      const display = new THREE.Mesh(new THREE.PlaneGeometry(0.78, 0.2194), new THREE.MeshBasicMaterial({ map: dtex, toneMapped: false }));
-      display.rotation.x = -Math.PI / 2 + 0.95; display.position.set(0, BASE + 0.07, 0.2); scene.add(display);
+      const display = new THREE.Mesh(new THREE.PlaneGeometry(0.72, 0.2025), new THREE.MeshBasicMaterial({ map: dtex, toneMapped: false }));
+      display.rotation.x = -Math.PI / 2 + 0.5; display.position.set(0, BASE + 0.05, 0.271); scene.add(display); // främre kanten vilar på vågens framkant, fötterna ligger bakom
       let shownWeight: string | null | undefined;
       const drawDisplay = (w: string | null) => {
         const g = dc.getContext('2d')!;
@@ -214,6 +262,8 @@ export default function Avatar3D({ anchors = [], weight = null, waterPct = null,
           geo.computeBoundingBox();
           const b1 = geo.boundingBox!, sc = H / Math.max(b1.max.y - b1.min.y, 0.01), c1 = b1.getCenter(V(0, 0, 0));
           geo.translate(-c1.x, -b1.min.y, -c1.z); geo.scale(sc, sc, sc);
+          profile = volumeProfile(geo);
+          el.closest('.h-hud-wrap')?.setAttribute('data-profile', [0.25, 0.5, 0.75].map((f) => levelFromProfile(profile, f).toFixed(2)).join(','));
           for (const l of layers) {
             l.g.clear();
             el.closest('.h-hud-wrap')?.setAttribute('data-glb', '1');
@@ -240,6 +290,7 @@ export default function Avatar3D({ anchors = [], weight = null, waterPct = null,
 
       const born = performance.now();
       const frac = (pct: number | null) => (pct == null ? 0 : Math.min(1, Math.max(0, pct / 100)));
+      const lvl = (pct: number | null, e: number) => levelFromProfile(profile, frac(pct)) * e;
       const tmp = V(0, 0, 0), axis = V(0, 0, 0);
       let raf = 0, last = performance.now(), ready = false;
       const tick = (now: number) => {
@@ -251,8 +302,8 @@ export default function Avatar3D({ anchors = [], weight = null, waterPct = null,
         time.value = reduced ? 0 : now / 1000;
         // Nivåerna stiger upp (lätt "ease-out") första sekunderna
         const e = reduced ? 1 : 1 - Math.pow(1 - Math.min(1, (now - born) / 2200), 3);
-        water.level.value = BASE + frac(L.waterPct) * H * e;
-        fat.level.value = BASE + frac(L.fatPct) * H * e;
+        water.level.value = BASE + lvl(L.waterPct, e);
+        fat.level.value = BASE + lvl(L.fatPct, e);
         if (shownWeight !== L.weight) { shownWeight = L.weight; drawDisplay(L.weight); }
         display.visible = !!L.weight;
         renderer.render(scene, camera);
@@ -262,8 +313,9 @@ export default function Avatar3D({ anchors = [], weight = null, waterPct = null,
           for (const g of Array.from(sv.children) as SVGGElement[]) {
             const a = L.anchors.find((x) => x.key === g.dataset.k);
             if (!a) continue;
-            tmp.set(...a.p).applyMatrix4(rig.matrixWorld);
-            axis.set(0, a.p[1] + BASE, 0);
+            const py = a.lv ? lvl(a.lv === 'water' ? L.waterPct : L.fatPct, e) : a.p[1];
+            tmp.set(a.p[0], py, a.p[2]).applyMatrix4(rig.matrixWorld);
+            axis.set(0, py + BASE, 0);
             const behind = tmp.clone().applyMatrix4(camera.matrixWorldInverse).z < axis.applyMatrix4(camera.matrixWorldInverse).z - 0.03;
             tmp.project(camera);
             const x = ((tmp.x + 1) / 2) * 420, y = ((1 - tmp.y) / 2) * 520;

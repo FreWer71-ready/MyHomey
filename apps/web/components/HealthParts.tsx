@@ -45,9 +45,11 @@ export function Delta({ pts, d = 1, unit = '', eps = 0, label }: { pts: Pt[]; d?
 }
 
 /** Diagram som visas när man pekar på ett tal: kurva (pts, ev. jämnad smooth) eller staplar (bars). */
-export type HudChart = { title: string; unit: string; d: number; eps: number; color: string; pts?: Pt[]; smooth?: Pt[]; bars?: { label: string; v: number }[]; note?: string };
-export type HudItem = { key: string; label: string; value: string; unit: string; sub?: string; side: 'l' | 'r'; y: number; hx: number; hy: number; a?: Anchor['p']; chart?: HudChart; tint?: string; flat?: boolean };
+export type HudChart = { title: string; unit: string; d: number; eps: number; color: string; hm?: boolean; pts?: Pt[]; smooth?: Pt[]; bars?: { label: string; v: number }[]; note?: string };
+export type HudItem = { key: string; label: string; value: string; unit: string; sub?: string; side: 'l' | 'r'; y: number; hx: number; hy: number; a?: Anchor['p']; lv?: Anchor['lv']; chart?: HudChart; tint?: string; flat?: boolean };
 
+/** Timmar som HH:MM, t.ex. 6:36. */
+const hmFmt = (h: number) => `${Math.floor(h)}:${String(Math.round((h % 1) * 60)).padStart(2, '0')}`.replace(/^(\d+):60$/, (_, a) => `${Number(a) + 1}:00`);
 const fmtNum = (v: number, d: number) => (d === 0 ? String(Math.round(v)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') : v.toFixed(d).replace('.', ','));
 
 function ChartPop({ id, it, style }: { id: string; it: HudItem; style: React.CSSProperties }) {
@@ -58,6 +60,7 @@ function ChartPop({ id, it, style }: { id: string; it: HudItem; style: React.CSS
     ? { min: Math.min(...all.map((p) => p.v)), max: Math.max(...all.map((p) => p.v)), t0: series[0].t, t1: series[series.length - 1].t }
     : undefined;
   const max = Math.max(...(c.bars ?? []).map((b) => b.v), 0.01);
+  const f = (v: number) => (c.hm ? hmFmt(v) : fmtNum(v, c.d));
   const avg = mean(series);
   const avgTop = dom && avg !== null && dom.max > dom.min ? ((180 - 8 - ((avg - dom.min) / (dom.max - dom.min)) * (180 - 16)) / 180) * 100 : null;
   return (
@@ -71,13 +74,13 @@ function ChartPop({ id, it, style }: { id: string; it: HudItem; style: React.CSS
           <div className="grid pt-2">
             {c.smooth && c.smooth.length > 0 && <div style={{ gridArea: '1 / 1' }}><Curve pts={series} color="rgb(255 255 255 / 0.28)" id={`${id}-r`} w={600} h={180} thin dot={false} dom={dom} /></div>}
             <div style={{ gridArea: '1 / 1' }}><Curve pts={c.smooth && c.smooth.length > 0 ? c.smooth : series} color={c.color} id={id} w={600} h={180} dom={dom} /></div>
-            {avgTop !== null && <div aria-hidden className="h-avg" style={{ gridArea: '1 / 1', top: `${avgTop}%` }}><span>Snitt {fmtNum(avg!, c.d)}</span></div>}
+            {avgTop !== null && <div aria-hidden className="h-avg" style={{ gridArea: '1 / 1', top: `${avgTop}%` }}><span>Snitt {f(avg!)}</span></div>}
           </div>
           <div className="h-muted flex justify-between gap-2 pt-1 text-[0.6875rem] font-semibold">
             <span>{fmtDay(series[0].t)}</span>
-            <span>Lägst {fmtNum(dom.min, c.d)} · Snitt {fmtNum(avg ?? dom.min, c.d)} · Högst {fmtNum(dom.max, c.d)}</span>
             <span>{fmtDay(series[series.length - 1].t)}</span>
           </div>
+          <p className="h-muted pt-1 text-center text-[0.75rem] font-semibold">Lägst {f(dom.min)} · Snitt {f(avg ?? dom.min)} · Högst {f(dom.max)}</p>
         </>
       ) : c.bars ? (
         <>
@@ -205,7 +208,7 @@ export function BodyHud({ items, scale, waterPct, fatPct }: {
         : <p className="h-pop-hint">Håll muspekaren över ett värde för att se diagrammet</p>}
     </div>
     <Avatar3D
-      anchors={items.filter((it) => it.a && !it.flat).map((it) => ({ key: it.key, side: it.side, y: it.y, p: it.a!, c: it.tint }))}
+      anchors={items.filter((it) => it.a && !it.flat).map((it) => ({ key: it.key, side: it.side, y: it.y, p: it.a!, c: it.tint, lv: it.lv }))}
       weight={scale?.text ?? null} waterPct={waterPct ?? null} fatPct={fatPct ?? null} />
     </div>
   );
