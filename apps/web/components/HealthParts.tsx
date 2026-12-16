@@ -46,7 +46,7 @@ export function Delta({ pts, d = 1, unit = '', eps = 0, label }: { pts: Pt[]; d?
 
 /** Diagram som visas när man pekar på ett tal: kurva (pts, ev. jämnad smooth) eller staplar (bars). */
 export type HudChart = { title: string; unit: string; d: number; eps: number; color: string; hm?: boolean; pts?: Pt[]; smooth?: Pt[]; bars?: { label: string; v: number }[]; note?: string };
-export type HudItem = { key: string; label: string; value: string; unit: string; sub?: string; side: 'l' | 'r'; y: number; hx: number; hy: number; a?: Anchor['p']; lv?: Anchor['lv']; chart?: HudChart; tint?: string; flat?: boolean };
+export type HudItem = { key: string; label: string; value: string; unit: string; sub?: string; side: 'l' | 'r'; y: number; hx: number; hy: number; a?: Anchor['p']; lv?: Anchor['lv']; beat?: number; chart?: HudChart; tint?: string; flat?: boolean };
 
 /** Timmar som HH:MM, t.ex. 6:36. */
 const hmFmt = (h: number) => `${Math.floor(h)}:${String(Math.round((h % 1) * 60)).padStart(2, '0')}`.replace(/^(\d+):60$/, (_, a) => `${Number(a) + 1}:00`);
@@ -187,7 +187,7 @@ export function BodyHud({ items, scale, waterPct, fatPct }: {
         const inner = (
           <>
             <p className="h-label" style={{ fontSize: '0.6875rem', letterSpacing: '0.08em' }}>{it.label}</p>
-            <p className="h-num" style={it.tint ? { color: it.tint } : undefined}>{it.value}<span className="h-unit">{it.unit}</span></p>
+            <p className={`h-num ${it.beat ? 'h-beat' : ''}`} style={{ ...(it.tint ? { color: it.tint } : {}), ...(it.beat ? { ['--beat' as string]: `${(60 / it.beat).toFixed(3)}s` } : {}) }}>{it.value}<span className="h-unit">{it.unit}</span></p>
             {it.sub && <p className="h-muted text-[0.75rem] font-semibold leading-tight">{it.sub}</p>}
           </>
         );
@@ -209,7 +209,7 @@ export function BodyHud({ items, scale, waterPct, fatPct }: {
     </div>
     <Avatar3D
       anchors={items.filter((it) => it.a && !it.flat).map((it) => ({ key: it.key, side: it.side, y: it.y, p: it.a!, c: it.tint, lv: it.lv }))}
-      weight={scale?.text ?? null} waterPct={waterPct ?? null} fatPct={fatPct ?? null} />
+      weight={scale?.text ?? null} waterPct={waterPct ?? null} fatPct={fatPct ?? null} bpm={items.find((it) => it.key === 'rhr')?.beat ?? null} />
     </div>
   );
 }

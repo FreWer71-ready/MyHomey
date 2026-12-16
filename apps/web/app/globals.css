@@ -514,3 +514,9 @@ button.h-hud-chip:focus-visible, .h-scale-link:focus-visible { outline: 2px soli
   .h-pop { position: static; animation: none; box-shadow: none; background: rgb(255 255 255 / 0.04); backdrop-filter: none; }
   .h-pop-hint { display: grid; place-items: center; min-height: 14rem; border-radius: 1.25rem; border: 1px dashed rgb(255 255 255 / 0.12); color: var(--h-mute); font-size: 0.875rem; font-weight: 500; text-align: center; padding: 1rem; }
 }
+
+/* Vilopulsen slår som ett hjärta: dubbelslag i takt med pulsen (--beat = sekunder per slag) */
+.h-beat { animation: h-lubdub var(--beat, 1s) ease-out infinite; transform-origin: left center; }
+.h-hud-chip.r .h-beat { transform-origin: right center; }
+@keyframes h-lubdub { 0% { transform: scale(1); } 6% { transform: scale(1.14); } 14% { transform: scale(1); } 30% { transform: scale(1.08); } 40%, 100% { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .h-beat { animation: none; } }
