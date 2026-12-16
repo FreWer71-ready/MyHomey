@@ -129,7 +129,7 @@ test('sanePass: kasserar 8-timmarspass och för korta pass, rensar orimlig puls 
 });
 
 test('läkemedel: dosstatus och sjudagarssammanfattning', () => {
-  assert.equal(doseState('taken'), 'taken'); assert.equal(doseState('Skipped'), 'skipped'); assert.equal(doseState('scheduled'), 'open');
+  assert.equal(doseState('taken'), 'taken'); assert.equal(doseState('Skipped'), 'skipped'); assert.equal(doseState('scheduled'), 'open'); assert.equal(doseState('Tagen'), 'taken'); assert.equal(doseState('Hoppad'), 'skipped'); assert.equal(doseState('Ej Interagerat'), 'open');
   const now = Date.parse('2026-12-16T12:00:00Z');
   const d = (name: string, at: string, status: string, archived = false) => ({ name, dose: 1, unit: 'tablett', status, at, archived });
   const r = summarizeMeds([
