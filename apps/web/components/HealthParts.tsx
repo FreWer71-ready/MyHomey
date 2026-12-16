@@ -196,6 +196,7 @@ export function BodyHud({ items, scale, waterPct, fatPct }: {
     {scale && (scale.key
         ? <button type="button" {...ev(scale.key)} className="h-scale-link" aria-label={`Vikt ${scale.text} kg, visa diagram`} />
         : <span className="sr-only">Vikt {scale.text} kg</span>)}
+    <p className="h-credit">Kroppsmodell: <a href="https://sketchfab.com/3d-models/base-human-9e68c90a0ac14c9eae50a6611cb0ea13" target="_blank" rel="noopener noreferrer">Base Human</a> av krishgamehacker (CC BY-ND)</p>
     <Avatar3D
       anchors={items.filter((it) => it.a && !it.flat).map((it) => ({ key: it.key, side: it.side, y: it.y, p: it.a!, c: it.tint }))}
       weight={scale?.text ?? null} waterPct={waterPct ?? null} fatPct={fatPct ?? null} />

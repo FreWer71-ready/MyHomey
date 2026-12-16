@@ -114,6 +114,7 @@ export default function Avatar3D({ anchors = [], weight = null, waterPct = null,
       once(shell, 1);
       // Vätskor: kapas på en höjd (världens y) med små vågor; en ljus rand vid ytan. Nivåerna animeras upp när sidan laddas.
       const time = { value: 0 };
+      const layers: { g: Group; k: number; m: Material; order: number }[] = [];
       const liquid = (color: number, glow: number, k: number, order: number, ref: number) => {
         const level = { value: 0 };
         const m = new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.45, roughness: 0.25, transparent: true, opacity: 0.72, side: THREE.DoubleSide, depthWrite: false });
@@ -129,6 +130,7 @@ export default function Avatar3D({ anchors = [], weight = null, waterPct = null,
         const g = new THREE.Group(); proc.add(g);
         build(g, k, m, null);
         g.traverse((o) => { o.renderOrder = order; });
+        layers.push({ g, k, m, order });
         return { level };
       };
       const water = liquid(0x3fb4ff, 0x9fe0ff, 0.9, 1, 2);
@@ -136,6 +138,7 @@ export default function Avatar3D({ anchors = [], weight = null, waterPct = null,
       const outer = new THREE.Group(); proc.add(outer);
       build(outer, 1, shell, null);
       outer.traverse((o) => { o.renderOrder = 3; });
+      layers.push({ g: outer, k: 1, m: shell, order: 3 });
 
       // ----- Våg: platta med glasyta och en display som visar vikten (roterar inte) -----
       const slab = new THREE.Mesh(new RoundedBoxGeometry(0.92, BASE, 0.62, 5, 0.026), new THREE.MeshStandardMaterial({ color: 0x17171b, metalness: 0.55, roughness: 0.32 }));
@@ -181,14 +184,41 @@ export default function Avatar3D({ anchors = [], weight = null, waterPct = null,
           const { GLTFLoader } = await import('three/examples/jsm/loaders/GLTFLoader.js');
           const gltf = await new GLTFLoader().loadAsync(url);
           if (dead) return;
-          const model = gltf.scene;
-          const bb = new THREE.Box3().setFromObject(model);
-          model.scale.setScalar(H / Math.max(bb.getSize(V(0, 0, 0)).y, 0.01));
-          bb.setFromObject(model);
-          const ctr = bb.getCenter(V(0, 0, 0));
-          model.position.set(-ctr.x, -bb.min.y, -ctr.z);
-          proc.visible = false;
-          rig.add(model);
+          // Största nätet är kroppen (småsaker som ögon hoppas över). Geometrin bakas: världsmatris, armarna sänks (T-pose → armar ned),
+          // skalas till 1,77 m, centreras och ställs med fötterna på vågen. Sedan används samma nät i alla tre lagren (skal, vatten, fett).
+          gltf.scene.updateMatrixWorld(true);
+          let src: InstanceType<typeof THREE.Mesh> | null = null;
+          gltf.scene.traverse((o) => {
+            const m = o as InstanceType<typeof THREE.Mesh>;
+            if (m.isMesh && (!src || m.geometry.attributes.position.count > src.geometry.attributes.position.count)) src = m;
+          });
+          const found = src as InstanceType<typeof THREE.Mesh> | null;
+          if (!found) return;
+          const geo = found.geometry.clone();
+          geo.applyMatrix4(found.matrixWorld);
+          geo.computeBoundingBox();
+          const b0 = geo.boundingBox!, h0 = Math.max(b0.max.y - b0.min.y, 0.01), w0 = b0.max.x - b0.min.x;
+          // T-pose (armspann ≈ längden): sänk armarna kring axlarna
+          if (w0 > h0 * 0.8) {
+            const pos = geo.attributes.position as InstanceType<typeof THREE.BufferAttribute>;
+            const sx = h0 * 0.115, sy = b0.min.y + h0 * 0.82, tilt = 1.35;
+            for (let i = 0; i < pos.count; i++) {
+              const x = pos.getX(i), y = pos.getY(i), ax = Math.abs(x);
+              const w = Math.min(1, Math.max(0, (ax - sx * 0.85) / (sx * 0.5))) * Math.min(1, Math.max(0, (y - (sy - h0 * 0.12)) / (h0 * 0.05)));
+              if (w <= 0) continue;
+              const dir = Math.sign(x), dx = ax - sx, dy = y - sy, t = tilt * w;
+              pos.setXYZ(i, dir * (sx + dx * Math.cos(t) + dy * Math.sin(t)), sy - dx * Math.sin(t) + dy * Math.cos(t), pos.getZ(i));
+            }
+            geo.computeVertexNormals();
+          }
+          geo.computeBoundingBox();
+          const b1 = geo.boundingBox!, sc = H / Math.max(b1.max.y - b1.min.y, 0.01), c1 = b1.getCenter(V(0, 0, 0));
+          geo.translate(-c1.x, -b1.min.y, -c1.z); geo.scale(sc, sc, sc);
+          for (const l of layers) {
+            l.g.clear();
+            el.closest('.h-hud-wrap')?.setAttribute('data-glb', '1');
+            const me = new THREE.Mesh(geo, l.m); me.scale.set(l.k, 1, l.k); me.renderOrder = l.order; l.g.add(me);
+          }
         } catch { /* ingen eller trasig modell: enkla kroppen blir kvar */ }
       })();
 
