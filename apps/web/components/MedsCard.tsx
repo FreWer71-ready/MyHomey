@@ -1,3 +1,6 @@
+'use client';
+
+import { useState } from 'react';
 import type { MedDot, MedSummary } from '@/lib/health';
 
 const DOT: Record<MedDot, { bg: string; label: string }> = {
@@ -10,12 +13,20 @@ const DOT: Record<MedDot, { bg: string; label: string }> = {
 };
 
 /** Läkemedel och tillskott: en rad per preparat med sju dygns prickar (äldst vänster, idag höger) och följsamhet. Döljs utan data. */
-export default function MedsCard({ meds }: { meds: MedSummary[] }) {
+export default function MedsCard({ meds, today }: { meds: MedSummary[]; today: { taken: number; planned: number } }) {
+  const [open, setOpen] = useState(false);
   if (meds.length === 0) return null;
   return (
     <section className="h-card" aria-label="Läkemedel och tillskott">
-      <h3 className="h-label pb-1">Läkemedel och tillskott · senaste 7 d</h3>
-      <ul className="divide-y divide-white/10">
+      <button type="button" className="h-wo-sum" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+        <span className="flex items-center justify-between gap-2">
+          <span className="h-label">Läkemedel och tillskott</span>
+          <span aria-hidden className="h-muted text-[0.875rem] font-semibold">{open ? 'Dölj ▴' : 'Visa ▾'}</span>
+        </span>
+        <span className="h-num block pt-1.5 text-[1.625rem]">{today.taken}/{today.planned}<span className="h-unit">tagna idag</span></span>
+      </button>
+      {open && <p className="h-label pt-3 !text-[0.6875rem]">Senaste 7 dygnen</p>}
+      {open && <ul className="divide-y divide-white/10">
         {meds.map((m) => (
           <li key={m.name} className="flex min-h-14 items-center justify-between gap-3 py-2">
             <div className="min-w-0">
@@ -30,7 +41,7 @@ export default function MedsCard({ meds }: { meds: MedSummary[] }) {
             </ol>
           </li>
         ))}
-      </ul>
+      </ul>}
     </section>
   );
 }

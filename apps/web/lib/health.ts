@@ -285,3 +285,10 @@ export function summarizeWorkouts(ws: Workout[], days: number): { count: number;
     kcal: ws.reduce((a, w) => a + (w.calories && w.calories >= 1 ? w.calories : 0), 0), km: ws.reduce((a, w) => a + (w.distanceM ?? 0), 0) / 1000,
   };
 }
+
+/** Dagens doser (svensk dag, ej arkiverade): tagna av planerade, t.ex. 4/9. */
+export function medsToday(doses: MedDose[], now: number): { taken: number; planned: number } {
+  const today = stockholmDay(now);
+  const day = doses.filter((d) => !d.archived && stockholmDay(Date.parse(d.at)) === today);
+  return { taken: day.filter((d) => doseState(d.status) === 'taken').length, planned: day.length };
+}

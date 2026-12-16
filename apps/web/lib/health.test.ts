@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { dedupeWorkouts, doseState, freshness, summarizeWorkouts, trendDir, summarizeMeds, withoutToday, mean, plausible, sanePass, fmtDelta, isoWeek, fmtDuration, fmtPace, movingAvg, parseRange, sportKind, sportName, spark, sv, trend, weekStart, weekly, type Pt, type Workout } from './health.ts';
+import { dedupeWorkouts, doseState, medsToday, freshness, summarizeWorkouts, trendDir, summarizeMeds, withoutToday, mean, plausible, sanePass, fmtDelta, isoWeek, fmtDuration, fmtPace, movingAvg, parseRange, sportKind, sportName, spark, sv, trend, weekStart, weekly, type Pt, type Workout } from './health.ts';
 
 const D = 86_400_000;
 const t0 = Date.parse('2026-12-01T12:00:00Z');
@@ -169,4 +169,10 @@ test('summarizeWorkouts: pass, min/dag och kcal', () => {
   const r = summarizeWorkouts([w(1800, 300, 5000), w(3600, null, null), w(600, 0.4, 1000)], 10);
   assert.deepEqual(r, { count: 3, minPerDay: 10, kcal: 300, km: 6 });
   assert.equal(summarizeWorkouts([], 7).count, 0);
+});
+
+test('medsToday: tagna av planerade idag', () => {
+  const now = Date.parse('2026-12-16T12:00:00Z');
+  const d = (at: string, status: string, archived = false) => ({ name: 'A', dose: 1, unit: 'st', status, at, archived });
+  assert.deepEqual(medsToday([d('2026-12-16T06:00:00Z', 'Tagen'), d('2026-12-16T19:00:00Z', 'Ej Interagerat'), d('2026-12-15T06:00:00Z', 'Tagen'), d('2026-12-16T06:00:00Z', 'Tagen', true)], now), { taken: 1, planned: 2 });
 });
