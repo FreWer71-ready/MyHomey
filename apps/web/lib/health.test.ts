@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { dedupeWorkouts, doseState, freshness, trendDir, summarizeMeds, withoutToday, mean, plausible, sanePass, fmtDelta, isoWeek, fmtDuration, fmtPace, movingAvg, parseRange, sportKind, sportName, spark, sv, trend, weekStart, weekly, type Pt, type Workout } from './health.ts';
+import { dedupeWorkouts, doseState, freshness, summarizeWorkouts, trendDir, summarizeMeds, withoutToday, mean, plausible, sanePass, fmtDelta, isoWeek, fmtDuration, fmtPace, movingAvg, parseRange, sportKind, sportName, spark, sv, trend, weekStart, weekly, type Pt, type Workout } from './health.ts';
 
 const D = 86_400_000;
 const t0 = Date.parse('2026-12-01T12:00:00Z');
@@ -162,4 +162,11 @@ test('trendDir: tredjedelssnitt, jämnt och med tröskel', () => {
   assert.deepEqual(trendDir(p([80, 81]), 0.5), { dir: 'up', delta: 1 });
   assert.equal(trendDir(p([90, 70, 80, 81, 80, 79, 78, 79, 70]), 0)!.dir, 'down');
   assert.equal(trendDir(p([80, 80.2, 80, 80.1, 80.2, 80]), 0.5)!.dir, 'flat');
+});
+
+test('summarizeWorkouts: pass, min/dag och kcal', () => {
+  const w = (durationS: number, calories: number | null, distanceM: number | null) => ({ id: 'x', source: 'strava', sport: 'Run', name: null, startedAt: '2026-12-01T08:00:00Z', durationS, distanceM, elevationM: null, avgHr: null, maxHr: null, calories });
+  const r = summarizeWorkouts([w(1800, 300, 5000), w(3600, null, null), w(600, 0.4, 1000)], 10);
+  assert.deepEqual(r, { count: 3, minPerDay: 10, kcal: 300, km: 6 });
+  assert.equal(summarizeWorkouts([], 7).count, 0);
 });
