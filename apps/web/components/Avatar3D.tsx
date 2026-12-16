@@ -142,20 +142,27 @@ export default function Avatar3D({ anchors = [], weight = null, waterPct = null,
       slab.position.y = BASE / 2; scene.add(slab);
       const top = new THREE.Mesh(new THREE.PlaneGeometry(0.84, 0.54), new THREE.MeshStandardMaterial({ color: 0x0b0b0e, metalness: 0.7, roughness: 0.18 }));
       top.rotation.x = -Math.PI / 2; top.position.y = BASE + 0.0006; scene.add(top);
-      const dc = document.createElement('canvas'); dc.width = 512; dc.height = 128;
+      const dc = document.createElement('canvas'); dc.width = 768; dc.height = 216;
       const dtex = new THREE.CanvasTexture(dc); dtex.colorSpace = THREE.SRGBColorSpace;
-      const display = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.125), new THREE.MeshBasicMaterial({ map: dtex, toneMapped: false }));
-      display.rotation.x = -Math.PI / 2 + 0.6; display.position.set(0, BASE + 0.036, 0.235); scene.add(display);
+      const display = new THREE.Mesh(new THREE.PlaneGeometry(0.78, 0.2194), new THREE.MeshBasicMaterial({ map: dtex, toneMapped: false }));
+      display.rotation.x = -Math.PI / 2 + 0.95; display.position.set(0, BASE + 0.07, 0.2); scene.add(display);
       let shownWeight: string | null | undefined;
       const drawDisplay = (w: string | null) => {
         const g = dc.getContext('2d')!;
-        g.fillStyle = '#07070a'; g.fillRect(0, 0, 512, 128);
-        g.strokeStyle = 'rgba(255,138,43,0.55)'; g.lineWidth = 3; g.strokeRect(4, 4, 504, 120);
+        g.fillStyle = '#07070a'; g.fillRect(0, 0, 768, 216);
+        g.strokeStyle = 'rgba(255,138,43,0.45)'; g.lineWidth = 4; g.strokeRect(5, 5, 758, 206);
         if (w) {
-          g.textBaseline = 'middle'; g.textAlign = 'center';
-          g.font = '300 84px system-ui, sans-serif'; g.fillStyle = '#FFF3E6';
-          const tw = g.measureText(w).width; g.fillText(w, 256 - 28, 68);
-          g.font = '500 36px system-ui, sans-serif'; g.fillStyle = '#FF8A2B'; g.fillText('kg', 256 - 28 + tw / 2 + 34, 80);
+          const ff = getComputedStyle(document.body).fontFamily || 'system-ui, sans-serif';
+          g.textBaseline = 'alphabetic'; g.textAlign = 'left';
+          g.font = `300 150px ${ff}`; g.fillStyle = '#FFF3E6';
+          (g as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = '-6px';
+          const tw = g.measureText(w).width;
+          g.font = `500 52px ${ff}`; (g as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = '0px';
+          const uw = g.measureText('kg').width, gap = 22, x0 = (768 - (tw + gap + uw)) / 2;
+          g.font = `300 150px ${ff}`; (g as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = '-6px';
+          g.fillText(w, x0, 150);
+          g.font = `500 52px ${ff}`; (g as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = '0px';
+          g.fillStyle = '#FF8A2B'; g.fillText('kg', x0 + tw + gap, 150);
         }
         dtex.needsUpdate = true;
       };
