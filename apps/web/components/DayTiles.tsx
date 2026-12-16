@@ -1,5 +1,5 @@
 import { Curve } from '@/components/HealthParts';
-import { fmtDay, sv, type Pt } from '@/lib/health';
+import { fmtDay, mean, sv, type Pt } from '@/lib/health';
 
 // Dygnsmått utan egen plats på kroppen (Apple Hälsa, Withings): rutor med senaste värde och en liten kurva. Bara rutor med data visas.
 export type Tile = { key: string; label: string; pts: Pt[]; unit: string; d: number; color: string; value?: string };
@@ -8,21 +8,24 @@ export type TileGroup = { title: string; tiles: Tile[] };
 const num = (v: number, d: number) => (d === 0 ? String(Math.round(v)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') : sv(v, d));
 const hm = (h: number) => `${Math.floor(h)}:${String(Math.round((h % 1) * 60)).padStart(2, '0')}`.replace(/:60$/, ':00');
 
-export function TileGrid({ groups, now }: { groups: TileGroup[]; now: number }) {
+export function TileGrid({ groups, now, period }: { groups: TileGroup[]; now: number; period: string }) {
   return (
     <>
       {groups.map((g) => (
         <section key={g.title} className="h-card" aria-label={g.title}>
-          <h3 className="h-label pb-3">{g.title}</h3>
+          <h3 className="h-label pb-3">{g.title} · {period}</h3>
           <ul className="h-tiles">
             {g.tiles.map((t) => {
               const last = t.pts[t.pts.length - 1];
               const stale = now - last.t > 3 * 86_400_000;
+              const avg = mean(t.pts);
               return (
                 <li key={t.key} className="h-tile">
                   <p className="h-label !text-[0.6875rem]">{t.label}</p>
                   <p className="h-num pt-1.5 text-[1.625rem]">{t.value ?? num(last.v, t.d)}{t.unit ? <span className="h-unit">{t.unit}</span> : null}</p>
-                  {stale && <p className="h-muted text-[0.6875rem] font-medium">senast {fmtDay(last.t)}</p>}
+                  <p className="h-muted text-[0.6875rem] font-medium">
+                    {stale ? `senast ${fmtDay(last.t)} · ` : ''}{t.pts.length >= 2 && avg !== null && t.key !== 'bp' ? `snitt ${num(avg, t.d)}` : ''}
+                  </p>
                   {t.pts.length >= 2 && <div className="pt-2"><Curve pts={t.pts} color={t.color} id={`tl-${t.key}`} w={240} h={56} thin dot={false} /></div>}
                 </li>
               );

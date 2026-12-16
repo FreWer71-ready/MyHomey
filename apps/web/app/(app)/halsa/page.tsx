@@ -138,7 +138,7 @@ export default async function HalsaPage({ searchParams }: { searchParams: Promis
 
           <div className="h-a-main flex min-w-0 flex-col gap-3.5">
           {night && <SleepPhases vals={phases} total={night.v} day={night.t} />}
-          <TileGrid groups={groups} now={now} />
+          <TileGrid groups={groups} now={now} period={`senaste ${period(days).replace('på ', '')}`} />
 
           {workouts.length > 0 && (
             <section className="h-card" aria-label="Senaste passen">
