@@ -494,3 +494,7 @@ button.h-hud-chip:focus-visible, .h-scale-link:focus-visible { outline: 2px soli
 .h-wo-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(5.25rem, 1fr)); gap: 0.9rem 0.75rem; margin-top: 1rem; padding-top: 0.9rem; border-top: 1px solid var(--h-line); }
 .h-wo-bar { height: 4px; margin-top: 1rem; border-radius: 999px; background: rgb(255 255 255 / 0.08); overflow: hidden; }
 .h-wo-bar i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, color-mix(in srgb, var(--wo) 40%, transparent), var(--wo)); }
+
+.h-credit { display: none; padding-top: 0.5rem; text-align: center; font-size: 0.6875rem; color: var(--h-mute); }
+.h-credit a { text-decoration: underline; }
+.h-hud-wrap[data-glb] .h-credit { display: block; }
