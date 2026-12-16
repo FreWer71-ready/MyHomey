@@ -146,10 +146,10 @@ export default async function HalsaPage({ searchParams }: { searchParams: Promis
 
           <div className="h-a-main flex min-w-0 flex-col gap-3.5">
           {night && <SleepPhases vals={phases} total={nowMode ? night.v : mean(daily.sleep_h)} latestOnly={nowMode} nights={daily.sleep_h.length} last={{ v: night.v, day: night.t }} period={`senaste ${period(days).replace('på ', '')}`} />}
+          <WorkoutsSection workouts={periodWorkouts} days={wDays} period={nowMode ? 'senaste 7 d' : `senaste ${period(days).replace('på ', '')}`} />
           <MedsCard meds={meds} />
           <TileGrid groups={groups} now={now} latestOnly={nowMode} period={nowMode ? 'senaste värde' : `senaste ${period(days).replace('på ', '')}`} />
 
-          <WorkoutsSection workouts={periodWorkouts} days={wDays} period={nowMode ? 'senaste 7 d' : `senaste ${period(days).replace('på ', '')}`} />
           </div>
         </div>
 
