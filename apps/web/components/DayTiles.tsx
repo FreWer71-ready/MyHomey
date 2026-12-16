@@ -42,20 +42,24 @@ const PHASES = [
   { k: 'core', label: 'Kärn', c: '#5CC4FF' }, { k: 'awake', label: 'Vaken', c: '#FF8A2B' },
 ] as const;
 
-/** Natten som ett segmenterat band: djup, REM, kärn och vaken. `vals` i timmar; saknade faser utelämnas. */
-export function SleepPhases({ vals, total, day }: { vals: Partial<Record<(typeof PHASES)[number]['k'], number>>; total: number | null; day: number }) {
+/** Sömnen som ett segmenterat band: djup, REM, kärn och vaken, som snitt per natt under perioden. `vals` i timmar; saknade faser utelämnas.
+ *  `last` = senaste natten (visas som en rad under bandet). */
+export function SleepPhases({ vals, total, period, nights, last }: {
+  vals: Partial<Record<(typeof PHASES)[number]['k'], number>>; total: number | null; period: string; nights: number; last: { v: number; day: number } | null;
+}) {
   const ph = PHASES.filter((p) => (vals[p.k] ?? 0) > 0);
   if (ph.length === 0) return null;
   const sum = ph.reduce((a, p) => a + (vals[p.k] ?? 0), 0);
   return (
     <section className="h-card" aria-label="Sömnfaser">
       <div className="flex items-baseline justify-between gap-2">
-        <h3 className="h-label">Sömn · natten till {fmtDay(day)}</h3>
+        <h3 className="h-label">Sömn · snitt per natt · {period}</h3>
         {total ? <p className="h-num text-[1.5rem]">{hm(total)}<span className="h-unit">tim</span></p> : null}
       </div>
       <div className="mt-3 flex h-3 overflow-hidden rounded-full" role="img" aria-label="Sömnfaser">
         {ph.map((p) => <i key={p.k} style={{ width: `${((vals[p.k] ?? 0) / sum) * 100}%`, background: p.c }} />)}
       </div>
+      <p className="h-muted mt-1 text-[0.875rem]">{nights} nätter{last ? ` · senaste natten ${hm(last.v)} (${fmtDay(last.day)})` : ''}</p>
       <ul className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-4">
         {ph.map((p) => (
           <li key={p.k} className="flex items-center gap-2 text-[0.9375rem] font-semibold">

@@ -8,7 +8,7 @@ import { loadBody, loadDaily, loadMeds, loadWorkouts } from '@/lib/health-source
 import { stravaState, syncStrava } from '@/lib/strava-source';
 import { syncDue } from '@/lib/strava-map';
 import { BASE_PATH } from '@/lib/paths';
-import { RANGES, fmtDuration, summarizeMeds, isoWeek, latest, movingAvg, parseRange, sv, weekly, type Pt } from '@/lib/health';
+import { RANGES, fmtDuration, mean, summarizeMeds, isoWeek, latest, movingAvg, parseRange, sv, weekly, type Pt } from '@/lib/health';
 
 export const dynamic = 'force-dynamic';
 
@@ -105,8 +105,7 @@ export default async function HalsaPage({ searchParams }: { searchParams: Promis
     ] },
   ] as { title: string; tiles: (Tile | null)[] }[]).map((g) => ({ title: g.title, tiles: g.tiles.filter((t): t is Tile => t !== null) })).filter((g) => g.tiles.length > 0);
   const night = latest(daily.sleep_h);
-  const atNight = (pts: Pt[]) => (night ? pts.find((p) => Math.abs(p.t - night.t) < DAY / 2)?.v : undefined);
-  const phases = { deep: atNight(daily.sleep_deep_h), rem: atNight(daily.sleep_rem_h), core: atNight(daily.sleep_core_h), awake: atNight(daily.sleep_awake_h) };
+  const phases = { deep: mean(daily.sleep_deep_h) ?? undefined, rem: mean(daily.sleep_rem_h) ?? undefined, core: mean(daily.sleep_core_h) ?? undefined, awake: mean(daily.sleep_awake_h) ?? undefined };
 
   return (
     <div className="h-page">
@@ -139,7 +138,7 @@ export default async function HalsaPage({ searchParams }: { searchParams: Promis
           )}
 
           <div className="h-a-main flex min-w-0 flex-col gap-3.5">
-          {night && <SleepPhases vals={phases} total={night.v} day={night.t} />}
+          {night && <SleepPhases vals={phases} total={mean(daily.sleep_h)} nights={daily.sleep_h.length} last={{ v: night.v, day: night.t }} period={`senaste ${period(days).replace('på ', '')}`} />}
           <MedsCard meds={meds} />
           <TileGrid groups={groups} now={now} period={`senaste ${period(days).replace('på ', '')}`} />
 

@@ -3,9 +3,10 @@ import type { MedDot, MedSummary } from '@/lib/health';
 const DOT: Record<MedDot, { bg: string; label: string }> = {
   ok: { bg: 'var(--h-train)', label: 'tagen' },
   part: { bg: 'linear-gradient(90deg, var(--h-train) 50%, rgb(255 255 255 / 0.14) 50%)', label: 'delvis tagen' },
-  miss: { bg: 'var(--h-heart)', label: 'inte tagen' },
-  open: { bg: 'transparent', label: 'väntar' },
-  none: { bg: 'rgb(255 255 255 / 0.1)', label: 'ingen dos' },
+  // Hoppad, ej registrerad, väntande och ingen dos ser likadana ut: bara tagna doser markeras.
+  miss: { bg: 'rgb(255 255 255 / 0.1)', label: 'inte tagen' },
+  open: { bg: 'rgb(255 255 255 / 0.1)', label: 'inte tagen' },
+  none: { bg: 'rgb(255 255 255 / 0.1)', label: 'inte tagen' },
 };
 
 /** Läkemedel och tillskott: en rad per preparat med sju dygns prickar (äldst vänster, idag höger) och följsamhet. Döljs utan data. */
@@ -24,7 +25,7 @@ export default function MedsCard({ meds }: { meds: MedSummary[] }) {
             <ol className="flex shrink-0 gap-1.5" aria-label="Senaste sju dygnen, äldst först">
               {m.dots.map((d, i) => (
                 <li key={i} role="img" aria-label={DOT[d].label} className="size-3.5 rounded-full"
-                  style={{ background: DOT[d].bg, border: d === 'open' ? '1.5px solid rgb(255 255 255 / 0.4)' : undefined, outline: i === m.dots.length - 1 ? '1.5px solid rgb(255 255 255 / 0.35)' : undefined, outlineOffset: 2 }} />
+                  style={{ background: DOT[d].bg, outline: i === m.dots.length - 1 ? '1.5px solid rgb(255 255 255 / 0.35)' : undefined, outlineOffset: 2 }} />
               ))}
             </ol>
           </li>
