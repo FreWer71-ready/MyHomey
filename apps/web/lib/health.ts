@@ -276,3 +276,12 @@ export function trendDir(pts: Pt[], eps = 0): { dir: 'up' | 'down' | 'flat'; del
   const delta = avg(c.slice(-n)) - avg(c.slice(0, n));
   return { dir: Math.abs(delta) <= eps ? 'flat' : delta > 0 ? 'up' : 'down', delta };
 }
+
+/** Sammanfattning av träningen i en period: antal pass, minuter per dygn (hela perioden, vilodagar räknas) och summa kcal. */
+export function summarizeWorkouts(ws: Workout[], days: number): { count: number; minPerDay: number; kcal: number; km: number } {
+  const sec = ws.reduce((a, w) => a + w.durationS, 0);
+  return {
+    count: ws.length, minPerDay: days > 0 ? sec / 60 / days : 0,
+    kcal: ws.reduce((a, w) => a + (w.calories && w.calories >= 1 ? w.calories : 0), 0), km: ws.reduce((a, w) => a + (w.distanceM ?? 0), 0) / 1000,
+  };
+}

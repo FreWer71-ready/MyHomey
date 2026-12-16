@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { after } from 'next/server';
-import WorkoutCard from '@/components/WorkoutCard';
+import WorkoutsSection from '@/components/WorkoutsSection';
 import MedsCard from '@/components/MedsCard';
 import { SleepPhases, TileGrid, type Tile, type TileGroup } from '@/components/DayTiles';
 import { BodyHud, type HudChart, type HudItem } from '@/components/HealthParts';
@@ -31,6 +31,9 @@ export default async function HalsaPage({ searchParams }: { searchParams: Promis
   const [body, dailyAll, workouts, strava, medDoses] = await Promise.all([loadBody(load), loadDaily(load), loadWorkouts(load), stravaState(), loadMeds()]);
   const daily = nowMode ? dailyAll : withoutToday(dailyAll, now);
   const meds = summarizeMeds(medDoses, now);
+  // Träning: sammanfattning för vald period (Nu = senaste 7 d)
+  const wDays = nowMode ? 7 : days;
+  const periodWorkouts = workouts.filter((w) => Date.parse(w.startedAt) >= now - wDays * DAY);
   // Nya Strava-pass hämtas i bakgrunden (visas vid nästa sidhämtning), högst var 20:e minut.
   if (strava?.connected && syncDue(strava.lastSync, now)) after(() => { void syncStrava(); });
 
@@ -129,7 +132,7 @@ export default async function HalsaPage({ searchParams }: { searchParams: Promis
         {sp.strava === 'ok' && <p role="status" className="h-card text-[1rem] font-semibold">Strava är anslutet.</p>}
         {sp.strava === 'fel' && <p role="alert" className="h-card text-[1rem] font-semibold" style={{ color: 'var(--h-heart)' }}>Det gick inte att ansluta Strava. Försök igen.</p>}
 
-        {hud.length === 0 && workouts.length === 0 && meds.length === 0 && (
+        {hud.length === 0 && periodWorkouts.length === 0 && meds.length === 0 && (
           <p className="h-card h-muted text-[1.0625rem]">Inga hälsodata än.</p>
         )}
 
@@ -146,14 +149,7 @@ export default async function HalsaPage({ searchParams }: { searchParams: Promis
           <MedsCard meds={meds} />
           <TileGrid groups={groups} now={now} latestOnly={nowMode} period={nowMode ? 'senaste värde' : `senaste ${period(days).replace('på ', '')}`} />
 
-          {workouts.length > 0 && (
-            <section className="h-card" aria-label="Senaste passen">
-              <h3 className="h-label pb-1">Senaste pass</h3>
-              <ul className="h-wo-grid">
-                {workouts.slice(0, 6).map((w) => <WorkoutCard key={w.id} w={w} />)}
-              </ul>
-            </section>
-          )}
+          <WorkoutsSection workouts={periodWorkouts} days={wDays} period={nowMode ? 'senaste 7 d' : `senaste ${period(days).replace('på ', '')}`} />
           </div>
         </div>
 

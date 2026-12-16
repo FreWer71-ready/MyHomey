@@ -1,3 +1,6 @@
+'use client';
+
+import { useState } from 'react';
 import { fmtClock, fmtDay, fmtDuration, fmtPace, sportKind, sportName, sv, type SportKind, type Workout } from '@/lib/health';
 
 const TINT: Record<SportKind, string> = { run: '#FF8A2B', ride: '#5CC4FF', walk: '#7BE0A4', swim: '#6FA8FF', strength: '#FF6B8A', other: '#C9A7FF' };
@@ -22,6 +25,7 @@ function Stat({ label, value, unit }: { label: string; value: string; unit?: str
 
 /** Ett träningspass som kort: ikon, rubrik, stor huvudsiffra och alla nyckeltal vi har (visar bara det som finns). */
 export default function WorkoutCard({ w }: { w: Workout }) {
+  const [open, setOpen] = useState(false);
   const kind = sportKind(w.sport), c = TINT[kind], t = Date.parse(w.startedAt);
   const title = w.name && w.name !== w.sport ? w.name : sportName(w.sport);
   const km = w.distanceM ? w.distanceM / 1000 : null;
@@ -34,10 +38,24 @@ export default function WorkoutCard({ w }: { w: Workout }) {
   if (w.avgHr) stats.push({ label: 'Puls', value: String(Math.round(w.avgHr)), unit: w.maxHr ? `/ ${Math.round(w.maxHr)}` : 'slag' });
   if (w.elevationM && w.elevationM >= 1) stats.push({ label: 'Stigning', value: String(Math.round(w.elevationM)), unit: 'm' });
   if (w.calories && w.calories >= 1) stats.push({ label: 'Energi', value: String(Math.round(w.calories)), unit: 'kcal' });
+  // Detaljer vid tryck: allt vi vet om passet, plus härledda tal
+  const end = t + w.durationS * 1000, min = w.durationS / 60;
+  const details: [string, string][] = [
+    ['Start', `${fmtDay(t)} ${fmtClock(t)}`], ['Slut', fmtClock(end)], ['Varaktighet', `${fmtDuration(w.durationS)}${w.durationS >= 3600 ? ' tim' : ''}`],
+  ];
+  if (km) details.push(['Distans', `${sv(km, 2)} km`]);
+  if (pace) details.push(['Tempo', `${pace} /km`]);
+  if (km && w.durationS > 0) details.push(['Medelfart', `${sv(km / (w.durationS / 3600), 1)} km/h`]);
+  if (w.avgHr) details.push(['Snittpuls', `${Math.round(w.avgHr)} slag`]);
+  if (w.maxHr) details.push(['Maxpuls', `${Math.round(w.maxHr)} slag`]);
+  if (w.elevationM && w.elevationM >= 1) details.push(['Stigning', `${Math.round(w.elevationM)} m`]);
+  if (w.calories && w.calories >= 1) { details.push(['Energi', `${Math.round(w.calories)} kcal`]); if (min >= 1) details.push(['Energi per minut', `${sv(w.calories / min, 1)} kcal`]); }
+  details.push(['Källa', w.source === 'strava' ? 'Strava' : w.source === 'apple' ? 'Apple Hälsa' : 'Motra']);
   const hrFrac = w.avgHr && w.maxHr && w.maxHr > 0 ? Math.min(1, w.avgHr / w.maxHr) : null;
 
   return (
     <li className="h-wo" style={{ ['--wo' as string]: c }}>
+      <button type="button" className="h-wo-btn" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
       <div className="flex items-center gap-3">
         <span className="h-wo-ico" aria-hidden>
           <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={ICON[kind]} /></svg>
@@ -57,6 +75,12 @@ export default function WorkoutCard({ w }: { w: Workout }) {
         </div>
       )}
       {hrFrac != null && <div className="h-wo-bar" role="img" aria-label="Snittpuls i förhållande till maxpuls"><i style={{ width: `${Math.round(hrFrac * 100)}%` }} /></div>}
+      </button>
+      {open && (
+        <dl className="h-wo-det">
+          {details.map(([k, v]) => (<div key={k}><dt className="h-label !text-[0.6875rem]">{k}</dt><dd className="text-[1rem] font-semibold">{v}</dd></div>))}
+        </dl>
+      )}
     </li>
   );
 }
