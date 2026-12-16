@@ -42,7 +42,7 @@ export default async function HalsaPage({ searchParams }: { searchParams: Promis
 
   // ----- Dygnet -----
   const sleep = latest(daily.sleep_h), rhr = latest(daily.resting_hr), hrv = latest(daily.hrv), steps = latest(daily.steps);
-  const waist = latest(daily.waist_cm);
+  const waist = latest(daily.waist_cm), vo2 = latest(daily.vo2max), basal = latest(daily.basal_kcal);
 
   // ----- Diagram: visas när man pekar på ett tal vid kroppen (kurva per mått, staplar för träning) -----
   const href = (over: { d?: number }) => `/halsa?d=${over.d ?? days}`;
@@ -64,6 +64,7 @@ export default async function HalsaPage({ searchParams }: { searchParams: Promis
   // Vänster: sömn (huvudet), midja (+ längd), fett (nivån i benen), steg. Höger: vilopuls, muskler, vatten (nivån), träning.
   // Vikten visas på vågen under kroppen (egen tryckyta); den platta reservkroppen (utan WebGL) får den som vanlig ruta.
   if (sleep) hud.push({ key: 'sleep', label: 'Sömn', value: hm(sleep.v), unit: 'tim', side: 'l', y: 62, hx: 210, hy: 48, a: [0, 1.68, 0.04], chart: line('Sömn', daily.sleep_h, 'tim', 1, 0.1, C.sleep, [], true) });
+  if (vo2) hud.push({ key: 'vo2', label: 'VO₂ max', value: sv(vo2.v, 1), unit: '', sub: 'ml/kg/min', side: 'l', y: 120, hx: 192, hy: 140, a: [-0.075, 1.34, 0.07], chart: line('VO₂ max', daily.vo2max, 'ml/kg/min', 1, 0.2, C.train) });
   if (weightNow) hud.push({ key: 'weight', label: 'Vikt', value: sv(weightNow.v, 1), unit: 'kg', side: 'l', y: 215, hx: 210, hy: 215, flat: true, chart: line('Vikt', weight, 'kg', 1, 0.05, C.body, weightSmooth) });
   if (waist) hud.push({ key: 'waist', label: 'Midja', value: String(Math.round(waist.v)), unit: 'cm', sub: body?.heightCm ? `Längd\u00a0${body.heightCm}\u00a0cm` : undefined, side: 'l', y: 165, hx: 210, hy: 205, a: [0, 1.0, 0.13], chart: line('Midja', daily.waist_cm, 'cm', 1, 0.2, C.body) });
   else if (body?.heightCm) hud.push({ key: 'height', label: 'Längd', value: String(body.heightCm), unit: 'cm', side: 'l', y: 165, hx: 210, hy: 205, a: [0, 1.0, 0.12] });
@@ -71,8 +72,14 @@ export default async function HalsaPage({ searchParams }: { searchParams: Promis
   if (steps) hud.push({ key: 'steps', label: 'Steg', value: int(steps.v), unit: '', side: 'l', y: 375, hx: 180, hy: 320, a: [-0.09, 0.17, 0.06], chart: line('Steg', daily.steps, '', 0, 50, C.train) });
   if (rhr) hud.push({ key: 'rhr', label: 'Vilopuls', value: String(Math.round(rhr.v)), unit: 'slag', sub: hrv ? `HRV ${Math.round(hrv.v)} ms` : undefined, side: 'r', y: 112, hx: 224, hy: 142, a: [0.06, 1.32, 0.1], chart: line('Vilopuls', daily.resting_hr, 'slag', 0, 0.5, C.heart) });
   if (muscleNow) hud.push({ key: 'muscle', label: 'Muskler', value: sv(muscleNow.v, 1), unit: 'kg', side: 'r', y: 200, hx: 284, hy: 160, a: [0.245, 1.27, 0], chart: line('Muskler', S?.muscle ?? [], 'kg', 1, 0.05, C.body) });
+  if (basal) hud.push({ key: 'basal', label: 'Energi i vila', value: int(basal.v), unit: '', sub: 'kcal/dygn', side: 'r', y: 240, hx: 228, hy: 232, a: [0.05, 0.98, 0.12], chart: line('Energi i vila', daily.basal_kcal, 'kcal', 0, 5, C.train) });
   if (waterPct !== null) hud.push({ key: 'water', label: 'Kroppsvatten', value: sv(waterPct, 1), unit: '%', side: 'r', y: 290, hx: 240, hy: 300, a: [0.14, 0, 0.06], lv: 'water', tint: BLUE, chart: line('Kroppsvatten', S?.water ?? [], 'kg', 1, 0.05, BLUE) });
   if (workouts.length > 0) hud.push({ key: 'train', label: 'Träning vecka', value: byKm ? sv(cur.km, cur.km < 100 ? 1 : 0) : fmtDuration(cur.seconds), unit: byKm ? 'km' : 'tim', side: 'r', y: 385, hx: 240, hy: 320, a: [0.09, 0.17, 0.06], chart: trainChart });
+  // Jämn fördelning av måtten på varje sida (2–5 st), uppifrån och ned
+  for (const side of ['l', 'r'] as const) {
+    const col = hud.filter((h) => h.side === side && !h.flat);
+    col.forEach((h, k) => { h.y = col.length === 1 ? 220 : Math.round(55 + (k * 330) / (col.length - 1)); });
+  }
 
   // ----- Övriga mått (inte knutna till en kroppsdel): grupperade rutor, bara de som har data -----
   const tile = (key: string, label: string, pts: Pt[], unit: string, d: number, color: string, value?: string): Tile | null =>
@@ -82,12 +89,12 @@ export default async function HalsaPage({ searchParams }: { searchParams: Promis
     { title: 'Hjärta och andning', tiles: [
       tile('hr_avg', 'Puls, snitt', daily.hr_avg, 'slag', 0, C.heart), tile('hr_max', 'Puls, högsta', daily.hr_max, 'slag', 0, C.heart),
       tile('walking_hr', 'Gångpuls', daily.walking_hr, 'slag', 0, C.heart), tile('spo2', 'Syremättnad', daily.spo2, '%', 0, C.sleep),
-      tile('resp_rate', 'Andning', daily.resp_rate, '/min', 1, C.sleep), tile('vo2max', 'VO₂ max', daily.vo2max, '', 1, C.train),
+      tile('resp_rate', 'Andning', daily.resp_rate, '/min', 1, C.sleep),
     ] },
     { title: 'Rörelse', tiles: [
       tile('exercise_min', 'Träningsminuter', daily.exercise_min, 'min', 0, C.train), tile('distance_km', 'Distans', daily.distance_km, 'km', 1, C.train),
       tile('flights', 'Trappor', daily.flights, 'vån', 0, C.train), tile('stand_h', 'Stå-timmar', daily.stand_h, 'tim', 0, C.train),
-      tile('active_kcal', 'Aktiv energi', daily.active_kcal, 'kcal', 0, C.train), tile('basal_kcal', 'Vilokalorier', daily.basal_kcal, 'kcal', 0, C.train),
+      tile('active_kcal', 'Aktiv energi', daily.active_kcal, 'kcal', 0, C.train),
     ] },
     { title: 'Kropp', tiles: [
       tile('bmi', 'BMI', daily.bmi, '', 1, C.body), tile('bone', 'Benmassa', S?.bone ?? [], 'kg', 1, C.body),
