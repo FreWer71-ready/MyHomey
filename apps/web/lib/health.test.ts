@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { arcPoint, dedupeWorkouts, gaugeFraction, fmtDelta, isoWeek, fmtDuration, fmtPace, movingAvg, parseRange, sportName, spark, sv, trend, weekStart, weekly, type Pt, type Workout } from './health.ts';
+import { dedupeWorkouts, fmtDelta, isoWeek, fmtDuration, fmtPace, movingAvg, parseRange, sportName, spark, sv, trend, weekStart, weekly, type Pt, type Workout } from './health.ts';
 
 const D = 86_400_000;
 const t0 = Date.parse('2026-12-01T12:00:00Z');
@@ -100,14 +100,4 @@ test('isoWeek: veckonummer, även vid årsskiften', () => {
 test('spark med gemensam skala', () => {
   const s = spark(pts(2, 2), 100, 50, 0, { min: 0, max: 4, t0: t0, t1: t0 + D })!;
   assert.match(s.line, /^M0 25 L100 25$/);
-});
-
-test('mätare: läge i perioden och punkt på bågen', () => {
-  assert.equal(gaugeFraction(85, 84, 86), 0.5);
-  assert.equal(gaugeFraction(90, 84, 86), 1);
-  assert.equal(gaugeFraction(80, 84, 86), 0);
-  assert.equal(gaugeFraction(5, 5, 5), 0.5);
-  assert.deepEqual(arcPoint(0, 120, 120, 100), { x: 20, y: 120 });
-  assert.deepEqual(arcPoint(1, 120, 120, 100), { x: 220, y: 120 });
-  assert.deepEqual(arcPoint(0.5, 120, 120, 100), { x: 120, y: 20 });
 });

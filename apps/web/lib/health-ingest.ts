@@ -1,7 +1,7 @@
 // Apple Hälsa → hälsosidan: tolkar JSON från appen Health Auto Export (REST-automation) till dygnsvärden och pass
 // för databasfunktionen put_health. Tolerant: okända mått och trasiga poster hoppas över. Ren logik, testad.
 
-export type DailyRow = { day: string; metric: 'steps' | 'sleep_h' | 'resting_hr' | 'hrv' | 'active_kcal'; value: number; source: 'apple' };
+export type DailyRow = { day: string; metric: 'steps' | 'sleep_h' | 'resting_hr' | 'hrv' | 'active_kcal' | 'waist_cm'; value: number; source: 'apple' };
 export type WorkoutRow = {
   source: 'apple'; external_id: string; sport: string; name: string | null; started_at: string;
   duration_s: number; distance_m: number | null; elevation_m: number | null; avg_hr: number | null; max_hr: number | null; calories: number | null;
@@ -19,6 +19,7 @@ const METRICS: Record<string, { metric: DailyRow['metric']; agg: 'sum' | 'avg' }
   heart_rate_variability: { metric: 'hrv', agg: 'avg' },
   heart_rate_variability_sdnn: { metric: 'hrv', agg: 'avg' },
   sleep_analysis: { metric: 'sleep_h', agg: 'sum' },
+  waist_circumference: { metric: 'waist_cm', agg: 'avg' },
 };
 
 /** "2026-12-15 06:00:00 +0100" → "2026-12-15T06:00:00+01:00" (ISO). Null om det inte går att tolka. */
@@ -61,7 +62,9 @@ export function mapHealthExport(body: unknown): { daily: DailyRow[]; workouts: W
     for (const p of Array.isArray(m.data) ? m.data : []) {
       if (!isObj(p)) continue;
       const iso = isoDate(p.date);
-      const v = spec.metric === 'sleep_h' ? sleepHours(p, m.units) : pointValue(p);
+      const raw = spec.metric === 'sleep_h' ? sleepHours(p, m.units) : pointValue(p);
+      // Midjan anges i cm, tum eller m: spara alltid cm.
+      const v = raw !== null && spec.metric === 'waist_cm' ? raw * (/^in/i.test(String(m.units)) ? 2.54 : /^m$/i.test(String(m.units)) ? 100 : 1) : raw;
       if (!iso || v === null) continue;
       const day = iso.slice(0, 10);
       perDay.set(day, [...(perDay.get(day) ?? []), v]);

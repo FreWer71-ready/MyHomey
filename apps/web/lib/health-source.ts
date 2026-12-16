@@ -14,7 +14,7 @@ export const BODY_CAPS: Record<BodyMetric, string> = {
   fatMass: 'nh_measure_fat_mass_weight',
   leanMass: 'nh_measure_fat_free_mass',
 };
-export type DailyMetric = 'steps' | 'sleep_h' | 'resting_hr' | 'hrv' | 'active_kcal';
+export type DailyMetric = 'steps' | 'sleep_h' | 'resting_hr' | 'hrv' | 'active_kcal' | 'waist_cm';
 
 const DAY = 86_400_000;
 const demo = () => process.env.NODE_ENV === 'development' && !!process.env.DEMO_DATA;
@@ -81,8 +81,8 @@ export async function loadBody(days: Range): Promise<{ name: string; heightCm: n
 
 /** Dygnsvärden (sömn, vilopuls, HRV, steg) för perioden, en punkt per dygn. */
 export async function loadDaily(days: Range): Promise<Record<DailyMetric, Pt[]>> {
-  const empty: Record<DailyMetric, Pt[]> = { steps: [], sleep_h: [], resting_hr: [], hrv: [], active_kcal: [] };
-  if (demo()) return { ...empty, steps: demoSeries(days, 8200, 2500, 1, 6), sleep_h: demoSeries(days, 7.2, 0.6, 1, 7), resting_hr: demoSeries(days, 53, 3, 1, 8), hrv: demoSeries(days, 48, 8, 1, 9) };
+  const empty: Record<DailyMetric, Pt[]> = { steps: [], sleep_h: [], resting_hr: [], hrv: [], active_kcal: [], waist_cm: [] };
+  if (demo()) return { ...empty, steps: demoSeries(days, 8200, 2500, 1, 6), sleep_h: demoSeries(days, 7.2, 0.6, 1, 7), resting_hr: demoSeries(days, 53, 3, 1, 8), hrv: demoSeries(days, 48, 8, 1, 9), waist_cm: demoSeries(days, 98, 0.6, 7, 10) };
   try {
     const sb = await createClient();
     const since = new Date(Date.now() - days * DAY).toISOString().slice(0, 10);

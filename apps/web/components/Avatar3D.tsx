@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useRef } from 'react';
 import type { BufferGeometry, NormalBufferAttributes } from 'three';
+import { BASE_PATH } from '@/lib/paths';
 
 // 3D-kroppen på Hälsa: en gråbeige modell byggd av enkla former (three.js), orange kantljus och en ring under fötterna.
 // Roterar långsamt (ett varv på ~28 s). Reglaget under kroppen vrider den för hand (auto-rotationen pausar en stund).
@@ -8,11 +9,18 @@ import type { BufferGeometry, NormalBufferAttributes } from 'three';
 const SPEED = (Math.PI * 2) / 28; // rad/s
 const HOLD_MS = 4000;
 
-export default function Avatar3D() {
+/** Ankare på kroppen (meter, modellens rum, framsida = +z) som en linje från ett nyckeltal på sidan följer medan kroppen roterar. */
+export type Anchor = { key: string; side: 'l' | 'r'; y: number; p: [number, number, number] };
+const EDGE = { l: 114, r: 306 }; // var tallet slutar i SVG-rutan 420 × 520
+
+export default function Avatar3D({ anchors = [] }: { anchors?: Anchor[] }) {
   const box = useRef<HTMLDivElement>(null);
   const range = useRef<HTMLInputElement>(null);
   const angle = useRef(0.5);
   const hold = useRef(0);
+  const svg = useRef<SVGSVGElement>(null);
+  const A = useRef(anchors);
+  useEffect(() => { A.current = anchors; });
 
   useEffect(() => {
     const el = box.current;
@@ -50,9 +58,11 @@ export default function Avatar3D() {
       const shorts = new THREE.MeshStandardMaterial({ color: 0x1b1b1f, roughness: 0.85, side: THREE.DoubleSide });
       const rig = new THREE.Group();
       scene.add(rig);
+      const proc = new THREE.Group(); // modellen av enkla former; döljs om en egen modell (avatar.glb) finns
+      rig.add(proc);
       const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
       const add = (g: BufferGeometry<NormalBufferAttributes>, m: InstanceType<typeof THREE.Material>, p: [number, number, number], s?: [number, number, number]) => {
-        const mesh = new THREE.Mesh(g, m); mesh.position.set(...p); if (s) mesh.scale.set(...s); rig.add(mesh); return mesh;
+        const mesh = new THREE.Mesh(g, m); mesh.position.set(...p); if (s) mesh.scale.set(...s); proc.add(mesh); return mesh;
       };
       /** Avsmalnande rör mellan två leder, med rundade ändar. */
       const tube = (a: InstanceType<typeof THREE.Vector3>, b: InstanceType<typeof THREE.Vector3>, r0: number, r1: number, m = skin) => {
@@ -60,7 +70,7 @@ export default function Avatar3D() {
         const mesh = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, len, 28, 1, true), m);
         mesh.position.copy(a).add(b).multiplyScalar(0.5);
         mesh.quaternion.setFromUnitVectors(V(0, 1, 0), dir.normalize());
-        rig.add(mesh);
+        proc.add(mesh);
         for (const [p, r] of [[a, r0], [b, r1]] as const) add(new THREE.SphereGeometry(r, 24, 16), m, [p.x, p.y, p.z]);
       };
       /** Rotationskropp ur en jämn kurva (radie, höjd); z tryckt ihop så tvärsnittet blir ovalt. */
@@ -87,8 +97,27 @@ export default function Avatar3D() {
         add(new THREE.SphereGeometry(1, 20, 14), skin, [s * 0.098, 0.04, 0.05], [0.048, 0.04, 0.125]);
         // Shortsens ben
         const sh = new THREE.Mesh(new THREE.CylinderGeometry(0.094, 0.106, 0.24, 28, 1, true), shorts);
-        sh.position.set(s * 0.103, 0.775, 0.002); rig.add(sh);
+        sh.position.set(s * 0.103, 0.775, 0.002); proc.add(sh);
       }
+
+      // Egen modell: lägg filen som public/avatar.glb. Skalas till 1,77 m, centreras och ställs med fötterna på golvet.
+      void (async () => {
+        try {
+          const url = `${BASE_PATH}/avatar.glb`;
+          if (!(await fetch(url, { method: 'HEAD' })).ok) return;
+          const { GLTFLoader } = await import('three/examples/jsm/loaders/GLTFLoader.js');
+          const gltf = await new GLTFLoader().loadAsync(url);
+          if (dead) return;
+          const model = gltf.scene;
+          const bb = new THREE.Box3().setFromObject(model);
+          model.scale.setScalar(1.77 / Math.max(bb.getSize(V(0, 0, 0)).y, 0.01));
+          bb.setFromObject(model);
+          const ctr = bb.getCenter(V(0, 0, 0));
+          model.position.set(-ctr.x, -bb.min.y, -ctr.z);
+          proc.visible = false;
+          rig.add(model);
+        } catch { /* ingen eller trasig modell: enkla kroppen blir kvar */ }
+      })();
 
       // Ring och sken under fötterna (roterar inte)
       const ring = (r0: number, r1: number, op: number) => {
@@ -117,6 +146,22 @@ export default function Avatar3D() {
         if (!reduced && now > hold.current) angle.current += dt * SPEED;
         rig.rotation.y = angle.current;
         renderer.render(scene, camera);
+        const sv = svg.current;
+        if (sv) {
+          const tmp = V(0, 0, 0), axis = V(0, 0, 0);
+          for (const g of Array.from(sv.children) as SVGGElement[]) {
+            const a = A.current.find((x) => x.key === g.dataset.k);
+            if (!a) continue;
+            tmp.set(...a.p).applyMatrix4(rig.matrixWorld);
+            axis.set(0, a.p[1], 0).applyMatrix4(rig.matrixWorld);
+            const behind = tmp.clone().applyMatrix4(camera.matrixWorldInverse).z < axis.applyMatrix4(camera.matrixWorldInverse).z - 0.03;
+            tmp.project(camera);
+            const x = ((tmp.x + 1) / 2) * 420, y = ((1 - tmp.y) / 2) * 520;
+            g.children[0].setAttribute('d', `M${EDGE[a.side]} ${a.y} L${x.toFixed(1)} ${y.toFixed(1)}`);
+            for (const c of [g.children[1], g.children[2]]) { c.setAttribute('cx', x.toFixed(1)); c.setAttribute('cy', y.toFixed(1)); }
+            g.setAttribute('opacity', behind ? '0.3' : '1');
+          }
+        }
         const deg = Math.round(((((angle.current * 180) / Math.PI) % 360) + 360) % 360);
         if (deg !== shown && range.current) { range.current.value = String(deg); shown = deg; }
         if (!ready) { ready = true; el.closest('.h-hud-wrap')?.setAttribute('data-3d', '1'); }
@@ -133,8 +178,8 @@ export default function Avatar3D() {
         scene.traverse((o) => {
           const m = o as InstanceType<typeof THREE.Mesh>;
           m.geometry?.dispose();
-          const mat = m.material as InstanceType<typeof THREE.Material> | undefined;
-          if (mat) { (mat as InstanceType<typeof THREE.MeshBasicMaterial>).map?.dispose(); mat.dispose(); }
+          const mats = ([] as InstanceType<typeof THREE.Material>[]).concat((m.material as InstanceType<typeof THREE.Material> | InstanceType<typeof THREE.Material>[] | undefined) ?? []);
+          for (const mat of mats) { (mat as InstanceType<typeof THREE.MeshBasicMaterial>).map?.dispose(); mat.dispose(); }
         });
         renderer.dispose(); renderer.domElement.remove();
       };
@@ -144,7 +189,18 @@ export default function Avatar3D() {
 
   return (
     <>
-      <div ref={box} className="h-3d" aria-hidden="true" />
+      <div className="h-3d" aria-hidden="true">
+        <div ref={box} className="absolute inset-0" />
+        <svg ref={svg} viewBox="0 0 420 520" className="absolute inset-0 size-full overflow-visible">
+          {anchors.map((a) => (
+            <g key={a.key} data-k={a.key} opacity="0">
+              <path d={`M${EDGE[a.side]} ${a.y} L210 260`} className="h-flow" fill="none" stroke="#FF8A2B" strokeOpacity="0.7" strokeWidth="1.2" strokeDasharray="3 4" />
+              <circle cx="210" cy="260" r="4" fill="#FF8A2B" className="h-ping" />
+              <circle cx="210" cy="260" r="4" fill="#FFE3C7" stroke="#FF7A1A" strokeWidth="2" />
+            </g>
+          ))}
+        </svg>
+      </div>
       <label className="h-rot">
         <span className="h-label">Rotation</span>
         <input ref={range} type="range" min={0} max={359} step={1} defaultValue={29} aria-label="Vrid kroppen"
