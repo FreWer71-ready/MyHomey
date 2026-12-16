@@ -64,6 +64,14 @@ export async function loadBody(days: Range): Promise<{ name: string; series: Rec
     const series = Object.fromEntries(keys.map((k, i) => [k, clean(
       ((rows[i].data ?? []) as { device_id: string; t: string; v: number }[]).filter((r) => r.device_id === dev.id).map((r) => ({ t: Date.parse(r.t), v: r.v })),
     )])) as Record<BodyMetric, Pt[]>;
+    // Homey sparar ingen historik för Withings-värden (bara det senaste): saknas serien används senaste värdet som en enda punkt.
+    if (keys.some((k) => series[k].length === 0)) {
+      const { data: cur } = await sb.from('capability_state').select('capability_id,value_num,last_updated').eq('device_id', dev.id).in('capability_id', keys.map((k) => BODY_CAPS[k]));
+      for (const r of (cur ?? []) as { capability_id: string; value_num: number | null; last_updated: string }[]) {
+        const k = keys.find((x) => BODY_CAPS[x] === r.capability_id);
+        if (k && series[k].length === 0 && r.value_num != null) series[k] = clean([{ t: Date.parse(r.last_updated), v: r.value_num }]);
+      }
+    }
     return { name: dev.name, series };
   } catch {
     return null;
