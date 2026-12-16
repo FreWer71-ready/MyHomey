@@ -409,31 +409,56 @@ html[data-pendling-val] .dolj-vid-val { display: none; }
 /* Historik → Tåg: tryck på rutan Dörr till dörr visar tiden per resa (V1.38.1). */
 body:has(.visa-dorr:checked) .dorr-rad { display: block; }
 
-/* ===== Hälsosidan (/halsa): eget, ljust utseende, medvetet skilt från resten av appen (V1.44.0) ===== */
+/* ===== Hälsosidan (/halsa): eget mörkt glasutseende med orange accent och kroppen som hjälte (V1.45.0) ===== */
 .h-page {
-  --h-bg: #F5F4F0; --h-card: #FFFFFF; --h-ink: #0D0E10; --h-mute: #666A72; --h-line: #E7E5DE; --h-soft: #F0EEE8;
-  --h-body: #2F5BFF; --h-train: #FF5B1F; --h-sleep: #7B5CFA; --h-heart: #E5484D;
-  color-scheme: light;
-  background: var(--h-bg); color: var(--h-ink);
-  margin: -0.75rem -0.75rem -7rem; padding: 1.25rem 1rem 8.5rem; min-height: 100dvh;
+  --h-bg: #0A0705; --h-ink: #F6EFE6; --h-mute: #A99D91; --h-line: rgb(255 255 255 / 0.1); --h-soft: rgb(255 255 255 / 0.08);
+  --h-body: #FF8A2B; --h-train: #FFC46B; --h-sleep: #FFD9B0; --h-heart: #FF5A3C; --h-accent: #FF7A1A;
+  color-scheme: dark;
+  background:
+    radial-gradient(60rem 36rem at 85% -8%, rgb(255 122 26 / 0.22), transparent 62%),
+    radial-gradient(44rem 30rem at -10% 55%, rgb(255 90 40 / 0.12), transparent 60%),
+    var(--h-bg);
+  color: var(--h-ink);
+  margin: -0.75rem -0.75rem -7rem; padding: 1.25rem 0.875rem 8.5rem; min-height: 100dvh;
 }
 @media (min-width: 768px) { .h-page { margin: -1rem -1rem -7rem; padding: 2rem 2rem 8.5rem; } }
-.h-wrap { max-width: 64rem; margin-inline: auto; display: flex; flex-direction: column; gap: 0.875rem; }
-.h-card { background: var(--h-card); border-radius: 1.75rem; padding: 1.25rem; box-shadow: 0 1px 0 rgb(13 14 16 / 0.04), 0 14px 34px -18px rgb(13 14 16 / 0.22); }
-.h-label { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--h-mute); }
-.h-num { font-weight: 800; letter-spacing: -0.05em; line-height: 0.88; font-variant-numeric: tabular-nums; }
-.h-hero { font-size: clamp(4.5rem, 21vw, 7.5rem); }
-.h-big { font-size: clamp(2.75rem, 12vw, 3.75rem); }
-.h-unit { font-size: max(0.28em, 0.75rem); font-weight: 700; letter-spacing: 0; color: var(--h-mute); margin-left: 0.3em; }
-.h-title { font-size: clamp(2.5rem, 11vw, 3.5rem); font-weight: 800; letter-spacing: -0.045em; line-height: 0.95; }
-.h-pill { display: inline-flex; min-height: 2.75rem; align-items: center; padding: 0 1.1rem; border-radius: 999px; font-weight: 700; font-size: 0.9375rem; background: var(--h-card); color: var(--h-mute); box-shadow: inset 0 0 0 1px var(--h-line); }
-.h-pill[aria-current='true'] { background: var(--h-ink); color: #fff; box-shadow: none; }
-.h-chip { display: inline-flex; align-items: center; gap: 0.3rem; border-radius: 999px; padding: 0.3rem 0.7rem; font-size: 0.875rem; font-weight: 700; background: var(--h-soft); color: var(--h-ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.h-chip.flat { color: var(--h-mute); }
+.h-wrap { max-width: 72rem; margin-inline: auto; display: flex; flex-direction: column; gap: 0.875rem; }
+@media (min-width: 1024px) {
+  .h-wrap { border: 1px solid rgb(255 122 26 / 0.35); border-radius: 2.25rem; padding: 1.75rem; box-shadow: 0 0 60px -20px rgb(255 122 26 / 0.4), inset 0 0 40px -30px rgb(255 122 26 / 0.5); }
+}
+.h-card {
+  position: relative; border-radius: 1.5rem; padding: 1.125rem; border: 1px solid rgb(255 255 255 / 0.09);
+  background: linear-gradient(160deg, rgb(255 255 255 / 0.075), rgb(255 255 255 / 0.025));
+  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+  box-shadow: 0 18px 40px -26px rgb(0 0 0 / 0.8);
+}
+.h-label { font-size: 0.75rem; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--h-mute); }
+.h-num { font-weight: 300; letter-spacing: -0.04em; line-height: 0.9; font-variant-numeric: tabular-nums; }
+.h-hero { font-size: clamp(4rem, 19vw, 6rem); }
+.h-big { font-size: clamp(2.5rem, 11vw, 3.25rem); }
+.h-mid { font-size: 1.75rem; }
+.h-unit { font-size: max(0.3em, 0.75rem); font-weight: 500; letter-spacing: 0; color: var(--h-mute); margin-left: 0.3em; }
+.h-title { font-size: clamp(2.25rem, 10vw, 3.25rem); font-weight: 300; letter-spacing: -0.04em; line-height: 0.95; }
+.h-pill { display: inline-flex; min-height: 2.75rem; align-items: center; padding: 0 1.1rem; border-radius: 999px; font-weight: 600; font-size: 0.9375rem; color: var(--h-mute); background: rgb(255 255 255 / 0.05); border: 1px solid rgb(255 255 255 / 0.1); }
+.h-pill[aria-current='true'] { background: linear-gradient(135deg, #FF9A3C, #FF6A12); color: #1A0C03; border-color: transparent; box-shadow: 0 0 22px -4px rgb(255 122 26 / 0.7); }
+.h-chip { display: inline-flex; align-items: center; gap: 0.3rem; border-radius: 999px; padding: 0.3rem 0.7rem; font-size: 0.875rem; font-weight: 600; background: rgb(255 122 26 / 0.16); color: #FFB878; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.h-chip.flat { background: var(--h-soft); color: var(--h-mute); }
 .h-muted { color: var(--h-mute); }
-.h-grid { display: grid; gap: 0.875rem; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.h-dot { border: 3px solid var(--h-bg); }
+.h-grid { display: grid; gap: 0.75rem; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 @media (min-width: 768px) { .h-grid.cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-.h-bar { border-radius: 0.5rem 0.5rem 0.25rem 0.25rem; background: var(--h-soft); transition: height 0.3s; }
-.h-bar.now { background: var(--h-train); }
-.h-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.9rem 0; border-top: 1px solid var(--h-line); }
+.h-bar { border-radius: 0.5rem 0.5rem 0.25rem 0.25rem; background: rgb(255 255 255 / 0.1); transition: height 0.3s; }
+.h-bar.now { background: linear-gradient(180deg, #FFB060, #FF6A12); box-shadow: 0 0 18px -4px rgb(255 122 26 / 0.8); }
+.h-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.85rem 0; border-top: 1px solid var(--h-line); }
 .h-row:first-child { border-top: 0; }
+/* Kroppen: hjälten med mätpunkter. Rutnät: kropp först på mobilen, kolumn till vänster på bred skärm. */
+.h-layout { display: grid; gap: 0.875rem; grid-template-columns: minmax(0, 1fr); grid-template-areas: 'hero' 'side' 'main'; }
+@media (min-width: 900px) { .h-layout { grid-template-columns: 21rem minmax(0, 1fr); grid-template-areas: 'side hero' 'side main'; align-items: start; } }
+.h-a-hero { grid-area: hero; } .h-a-side { grid-area: side; } .h-a-main { grid-area: main; }
+.h-hud { position: relative; width: 100%; max-width: 30rem; margin-inline: auto; aspect-ratio: 420 / 520; }
+.h-hud-chip { position: absolute; width: 27%; transform: translateY(-50%); }
+.h-hud-chip.r { right: 0; text-align: right; }
+.h-hud-chip .h-num { font-size: clamp(1.375rem, 6.4vw, 2rem); }
+@keyframes h-pulse { 0% { transform: scale(1); opacity: 0.9; } 100% { transform: scale(4); opacity: 0; } }
+.h-ping { transform-box: fill-box; transform-origin: center; animation: h-pulse 2.4s ease-out infinite; }
+@media (prefers-reduced-motion: reduce) { .h-ping { animation: none; opacity: 0.35; } }

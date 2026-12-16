@@ -163,3 +163,15 @@ export function dedupeWorkouts(ws: Workout[]): Workout[] {
   }
   return kept.sort((a, b) => Date.parse(b.startedAt) - Date.parse(a.startedAt));
 }
+
+/** Var värdet ligger mellan min och max (0–1). Lika gränser ger mitten. */
+export function gaugeFraction(v: number, min: number, max: number): number {
+  if (!(max > min)) return 0.5;
+  return Math.min(1, Math.max(0, (v - min) / (max - min)));
+}
+
+/** Punkt på en halvcirkelbåge: f = 0 längst till vänster, 1 längst till höger (bågen går över toppen). */
+export function arcPoint(f: number, cx: number, cy: number, r: number): { x: number; y: number } {
+  const a = Math.PI * (1 - Math.min(1, Math.max(0, f)));
+  return { x: Math.round((cx + r * Math.cos(a)) * 10) / 10, y: Math.round((cy - r * Math.sin(a)) * 10) / 10 };
+}
