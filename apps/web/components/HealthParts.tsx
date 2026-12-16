@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import Avatar3D, { type Anchor } from '@/components/Avatar3D';
-import { fmtDay, fmtDelta, spark, trend, type Pt } from '@/lib/health';
+import { fmtDay, fmtDelta, mean, spark, trend, type Pt } from '@/lib/health';
 
 // Byggstenar för hälsosidan (/halsa): kurva, förändringsbricka och kroppen med nyckeltal. Trycker/håller man över ett tal visas dess diagram.
 
@@ -58,6 +58,8 @@ function ChartPop({ id, it, style }: { id: string; it: HudItem; style: React.CSS
     ? { min: Math.min(...all.map((p) => p.v)), max: Math.max(...all.map((p) => p.v)), t0: series[0].t, t1: series[series.length - 1].t }
     : undefined;
   const max = Math.max(...(c.bars ?? []).map((b) => b.v), 0.01);
+  const avg = mean(series);
+  const avgTop = dom && avg !== null && dom.max > dom.min ? ((180 - 8 - ((avg - dom.min) / (dom.max - dom.min)) * (180 - 16)) / 180) * 100 : null;
   return (
     <div id={id} role="tooltip" className="h-pop" style={style}>
       <div className="flex items-start justify-between gap-2">
@@ -69,10 +71,11 @@ function ChartPop({ id, it, style }: { id: string; it: HudItem; style: React.CSS
           <div className="grid pt-2">
             {c.smooth && c.smooth.length > 0 && <div style={{ gridArea: '1 / 1' }}><Curve pts={series} color="rgb(255 255 255 / 0.28)" id={`${id}-r`} w={600} h={180} thin dot={false} dom={dom} /></div>}
             <div style={{ gridArea: '1 / 1' }}><Curve pts={c.smooth && c.smooth.length > 0 ? c.smooth : series} color={c.color} id={id} w={600} h={180} dom={dom} /></div>
+            {avgTop !== null && <div aria-hidden className="h-avg" style={{ gridArea: '1 / 1', top: `${avgTop}%` }}><span>Snitt {fmtNum(avg!, c.d)}</span></div>}
           </div>
           <div className="h-muted flex justify-between gap-2 pt-1 text-[0.6875rem] font-semibold">
             <span>{fmtDay(series[0].t)}</span>
-            <span>Lägst {fmtNum(dom.min, c.d)} · Högst {fmtNum(dom.max, c.d)}</span>
+            <span>Lägst {fmtNum(dom.min, c.d)} · Snitt {fmtNum(avg ?? dom.min, c.d)} · Högst {fmtNum(dom.max, c.d)}</span>
             <span>{fmtDay(series[series.length - 1].t)}</span>
           </div>
         </>
@@ -191,12 +194,16 @@ export function BodyHud({ items, scale, waterPct, fatPct }: {
           ? <button key={it.key} type="button" {...ev(it.key)} className={cls} style={style}>{inner}</button>
           : <div key={it.key} className={cls} style={style}>{inner}</div>;
       })}
-      {shown && <ChartPop id={`pop-${shown.key}`} it={shown} style={shown.y < 260 ? { top: '50%' } : { top: '5%' }} />}
     </div>
     {scale && (scale.key
         ? <button type="button" {...ev(scale.key)} className="h-scale-link" aria-label={`Vikt ${scale.text} kg, visa diagram`} />
         : <span className="sr-only">Vikt {scale.text} kg</span>)}
     <p className="h-credit">Kroppsmodell: <a href="https://sketchfab.com/3d-models/base-human-9e68c90a0ac14c9eae50a6611cb0ea13" target="_blank" rel="noopener noreferrer">Base Human</a> av krishgamehacker (CC BY-ND)</p>
+    <div className="h-pop-slot">
+      {shown
+        ? <ChartPop id={`pop-${shown.key}`} it={shown} style={{ ['--pop-top' as string]: shown.y < 260 ? '50%' : '5%' }} />
+        : <p className="h-pop-hint">Håll muspekaren över ett värde för att se diagrammet</p>}
+    </div>
     <Avatar3D
       anchors={items.filter((it) => it.a && !it.flat).map((it) => ({ key: it.key, side: it.side, y: it.y, p: it.a!, c: it.tint }))}
       weight={scale?.text ?? null} waterPct={waterPct ?? null} fatPct={fatPct ?? null} />

@@ -21,6 +21,31 @@ const byTime = (a: Pt, b: Pt) => a.t - b.t;
 /** Punkter i tidsordning, utan ogiltiga värden. */
 export const clean = (pts: Pt[]): Pt[] => pts.filter((p) => Number.isFinite(p.t) && Number.isFinite(p.v)).sort(byTime);
 
+/** Rimliga värden per mått (min, max). Utanför räknas som mätfel och visas inte; rådatan i databasen rörs aldrig. */
+export const PLAUSIBLE: Record<string, [number, number]> = {
+  weight: [30, 250], fat: [3, 60], muscle: [15, 100], fatMass: [1, 150], leanMass: [20, 150], water: [15, 100], bone: [1, 8],
+  steps: [0, 60000], sleep_h: [3, 14], resting_hr: [30, 110], hrv: [5, 250], active_kcal: [0, 6000], waist_cm: [50, 200],
+  sleep_deep_h: [0, 5], sleep_rem_h: [0, 5], sleep_core_h: [0, 9], sleep_awake_h: [0, 5],
+  spo2: [80, 100], resp_rate: [6, 40], vo2max: [15, 80], walking_hr: [50, 160], hr_avg: [35, 180], hr_max: [60, 230],
+  exercise_min: [0, 600], stand_h: [0, 24], flights: [0, 300], distance_km: [0, 100], basal_kcal: [800, 4000],
+  bmi: [12, 50], bp_sys: [70, 230], bp_dia: [40, 140], body_temp: [34, 42], wrist_temp: [30, 40],
+};
+/** Släpper bara rimliga punkter för måttet `key` (okänt mått: allt behålls). */
+export const plausible = (key: string, pts: Pt[]): Pt[] => {
+  const r = PLAUSIBLE[key];
+  return r ? pts.filter((p) => p.v >= r[0] && p.v <= r[1]) : pts;
+};
+/** Medelvärdet av punkterna (null utan punkter). */
+export const mean = (pts: Pt[]): number | null => (pts.length ? pts.reduce((a, p) => a + p.v, 0) / pts.length : null);
+
+/** Pass som troligen är mätfel (under 2 minuter eller över 6 timmar) och orimlig puls/distans rensas bort. */
+export function sanePass(w: Workout): Workout | null {
+  if (w.durationS < 120 || w.durationS > 6 * 3600) return null;
+  const ok = (v: number | null, lo: number, hi: number) => (v !== null && v >= lo && v <= hi ? v : null);
+  const dist = w.distanceM !== null && w.distanceM > 0 && w.distanceM / 1000 / (w.durationS / 3600) <= 60 && w.distanceM <= 250_000 ? w.distanceM : null;
+  return { ...w, distanceM: dist, avgHr: ok(w.avgHr, 40, 220), maxHr: ok(w.maxHr, 60, 230), calories: ok(w.calories, 1, 6000), elevationM: ok(w.elevationM, 0, 6000) };
+}
+
 export const latest = (pts: Pt[]): Pt | null => clean(pts).at(-1) ?? null;
 
 export type Trend = { from: number; to: number; delta: number; dir: 'up' | 'down' | 'flat' };

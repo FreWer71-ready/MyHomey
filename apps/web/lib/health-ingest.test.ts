@@ -67,3 +67,20 @@ test('midja: tum och m räknas om till cm', () => {
   assert.equal(Math.round(w[0].value), 98);
   assert.equal(w[1].value, 98);
 });
+
+test('fler mått: sömnfaser, puls min/max, syremättnad, kJ→kcal, blodtryck, distans, temperatur', () => {
+  const d = '2026-12-15 00:00:00 +0100';
+  const { daily } = mapHealthExport({ data: { metrics: [
+    { name: 'sleep_analysis', units: 'hr', data: [{ date: d, totalSleep: 7, deep: 1.2, rem: 1.6, core: 4.2, awake: 0.5 }] },
+    { name: 'heart_rate', units: 'count/min', data: [{ date: d, Min: 48, Avg: 71, Max: 152 }] },
+    { name: 'blood_oxygen_saturation', units: '%', data: [{ date: d, qty: 0.97 }, { date: '2026-12-15 12:00:00 +0100', qty: 0.95 }] },
+    { name: 'active_energy', units: 'kJ', data: [{ date: d, qty: 2092 }] },
+    { name: 'blood_pressure', units: 'mmHg', data: [{ date: d, systolic: 120, diastolic: 80 }] },
+    { name: 'walking_running_distance', units: 'mi', data: [{ date: d, qty: 1 }] },
+    { name: 'body_temperature', units: 'degF', data: [{ date: d, qty: 98.6 }] },
+    { name: 'vo2_max', units: 'ml/(kg·min)', data: [{ date: d, qty: 44.2 }] },
+  ] } });
+  const by = Object.fromEntries(daily.map((r) => [r.metric, r.value]));
+  assert.deepEqual(by, { sleep_h: 7, sleep_deep_h: 1.2, sleep_rem_h: 1.6, sleep_core_h: 4.2, sleep_awake_h: 0.5, hr_avg: 71, hr_max: 152,
+    spo2: 96, active_kcal: 500, bp_sys: 120, bp_dia: 80, distance_km: 1.61, body_temp: 37, vo2max: 44.2 });
+});

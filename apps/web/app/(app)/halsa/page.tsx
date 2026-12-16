@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { after } from 'next/server';
 import WorkoutCard from '@/components/WorkoutCard';
+import { SleepPhases, TileGrid, type Tile, type TileGroup } from '@/components/DayTiles';
 import { BodyHud, type HudChart, type HudItem } from '@/components/HealthParts';
 import { loadBody, loadDaily, loadWorkouts } from '@/lib/health-source';
 import { stravaState, syncStrava } from '@/lib/strava-source';
@@ -50,7 +51,7 @@ export default async function HalsaPage({ searchParams }: { searchParams: Promis
   const weightSmooth = weight.filter((p) => p.t >= since).length >= 5 ? movingAvg(weight, 7) : [];
   const trainChart: HudChart | undefined = workouts.length > 0
     ? { title: 'Träning · per vecka', unit: byKm ? 'km' : 'h', d: 0, eps: 0.01, color: C.train, bars: weeks.map((w) => ({ label: `v${isoWeek(w.start)}`, v: metric(w) })),
-        note: `${cur.count} pass denna vecka${byKm && cur.seconds > 0 ? ` · ${fmtDuration(cur.seconds)}` : ''}` }
+        note: `${cur.count} pass denna vecka${byKm && cur.seconds > 0 ? ` · ${fmtDuration(cur.seconds)}` : ''} · snitt ${sv(weeks.reduce((a, w) => a + metric(w), 0) / weeks.length, byKm ? 1 : 1)} ${byKm ? 'km' : 'tim'}/vecka` }
     : undefined;
 
   // ----- Kroppen (hjälten): ett nyckeltal per kroppsdel, bara det som har data -----
@@ -72,6 +73,31 @@ export default async function HalsaPage({ searchParams }: { searchParams: Promis
   if (muscleNow) hud.push({ key: 'muscle', label: 'Muskler', value: sv(muscleNow.v, 1), unit: 'kg', side: 'r', y: 200, hx: 284, hy: 160, a: [0.245, 1.27, 0], chart: line('Muskler', S?.muscle ?? [], 'kg', 1, 0.05, C.body) });
   if (waterPct !== null) hud.push({ key: 'water', label: 'Kroppsvatten', value: sv(waterPct, 1), unit: '%', side: 'r', y: 290, hx: 240, hy: 300, a: [0.1, Math.min(waterPct / 100, 1) * 1.77, 0.07], tint: BLUE, chart: line('Kroppsvatten', S?.water ?? [], 'kg', 1, 0.05, BLUE) });
   if (workouts.length > 0) hud.push({ key: 'train', label: 'Träning vecka', value: byKm ? sv(cur.km, cur.km < 100 ? 1 : 0) : fmtDuration(cur.seconds), unit: byKm ? 'km' : 'tim', side: 'r', y: 385, hx: 240, hy: 320, a: [0.1, 0.2, 0.06], chart: trainChart });
+
+  // ----- Övriga mått (inte knutna till en kroppsdel): grupperade rutor, bara de som har data -----
+  const tile = (key: string, label: string, pts: Pt[], unit: string, d: number, color: string, value?: string): Tile | null =>
+    pts.length > 0 ? { key, label, pts, unit, d, color, value } : null;
+  const bp = latest(daily.bp_sys), bpd = latest(daily.bp_dia);
+  const groups: TileGroup[] = ([
+    { title: 'Hjärta och andning', tiles: [
+      tile('hr_avg', 'Puls, snitt', daily.hr_avg, 'slag', 0, C.heart), tile('hr_max', 'Puls, högsta', daily.hr_max, 'slag', 0, C.heart),
+      tile('walking_hr', 'Gångpuls', daily.walking_hr, 'slag', 0, C.heart), tile('spo2', 'Syremättnad', daily.spo2, '%', 0, C.sleep),
+      tile('resp_rate', 'Andning', daily.resp_rate, '/min', 1, C.sleep), tile('vo2max', 'VO₂ max', daily.vo2max, '', 1, C.train),
+    ] },
+    { title: 'Rörelse', tiles: [
+      tile('exercise_min', 'Träningsminuter', daily.exercise_min, 'min', 0, C.train), tile('distance_km', 'Distans', daily.distance_km, 'km', 1, C.train),
+      tile('flights', 'Trappor', daily.flights, 'vån', 0, C.train), tile('stand_h', 'Stå-timmar', daily.stand_h, 'tim', 0, C.train),
+      tile('active_kcal', 'Aktiv energi', daily.active_kcal, 'kcal', 0, C.train), tile('basal_kcal', 'Vilokalorier', daily.basal_kcal, 'kcal', 0, C.train),
+    ] },
+    { title: 'Kropp', tiles: [
+      tile('bmi', 'BMI', daily.bmi, '', 1, C.body), tile('bone', 'Benmassa', S?.bone ?? [], 'kg', 1, C.body),
+      tile('bp', 'Blodtryck', daily.bp_sys, 'mmHg', 0, C.heart, bp && bpd ? `${Math.round(bp.v)}/${Math.round(bpd.v)}` : undefined),
+      tile('body_temp', 'Kroppstemp.', daily.body_temp, '°C', 1, C.body), tile('wrist_temp', 'Handled, natt', daily.wrist_temp, '°C', 1, C.sleep),
+    ] },
+  ] as { title: string; tiles: (Tile | null)[] }[]).map((g) => ({ title: g.title, tiles: g.tiles.filter((t): t is Tile => t !== null) })).filter((g) => g.tiles.length > 0);
+  const night = latest(daily.sleep_h);
+  const atNight = (pts: Pt[]) => (night ? pts.find((p) => Math.abs(p.t - night.t) < DAY / 2)?.v : undefined);
+  const phases = { deep: atNight(daily.sleep_deep_h), rem: atNight(daily.sleep_rem_h), core: atNight(daily.sleep_core_h), awake: atNight(daily.sleep_awake_h) };
 
   return (
     <div className="h-page">
@@ -103,14 +129,19 @@ export default async function HalsaPage({ searchParams }: { searchParams: Promis
             </section>
           )}
 
+          <div className="h-a-main flex min-w-0 flex-col gap-3.5">
+          {night && <SleepPhases vals={phases} total={night.v} day={night.t} />}
+          <TileGrid groups={groups} now={now} />
+
           {workouts.length > 0 && (
-            <section className="h-card h-a-main" aria-label="Senaste passen">
+            <section className="h-card" aria-label="Senaste passen">
               <h3 className="h-label pb-1">Senaste pass</h3>
               <ul className="h-wo-grid">
                 {workouts.slice(0, 6).map((w) => <WorkoutCard key={w.id} w={w} />)}
               </ul>
             </section>
           )}
+          </div>
         </div>
 
         {strava?.configured && !strava.connected && (
