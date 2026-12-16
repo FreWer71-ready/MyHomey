@@ -63,14 +63,23 @@ export default async function HalsaPage({ searchParams }: { searchParams: Promis
 
   // ----- Kroppen (hjälten): ett nyckeltal per kroppsdel, bara det som har data -----
   const fatNow = S ? latest(S.fat) : null, muscleNow = S ? latest(S.muscle) : null;
+  const waterNow = S ? latest(S.water) : null;
+  const waterPct = waterNow && weightNow ? Math.round((waterNow.v / weightNow.v) * 1000) / 10 : null;
+  const fatPct = fatNow ? fatNow.v : null;
+  const AMBER = '#FFB347', BLUE = '#5CC4FF';
   const hud: HudItem[] = [];
+  // Vänster: sömn (huvudet), midja (+ längd), fett (nivån i benen), steg. Höger: vilopuls, muskler, vatten (nivån), träning.
+  // Vikten visas på vågen under kroppen (egen tryckyta); den platta reservkroppen (utan WebGL) får den som vanlig ruta.
   if (sleep) hud.push({ key: 'sleep', label: 'Sömn', value: hm(sleep.v), unit: 'tim', side: 'l', y: 62, hx: 210, hy: 48, a: [0, 1.68, 0.04] });
-  if (weightNow) hud.push({ key: 'weight', label: 'Vikt', value: sv(weightNow.v, 1), unit: 'kg', sub: [body?.heightCm ? `${body.heightCm}\u00a0cm` : '', fatNow ? `Fett\u00a0${sv(fatNow.v, 1)}\u00a0%` : ''].filter(Boolean).join(' · ') || undefined, side: 'l', y: 170, hx: 210, hy: 215, a: [0, 1.22, 0.1] });
-  if (waist) hud.push({ key: 'waist', label: 'Midja', value: String(Math.round(waist.v)), unit: 'cm', side: 'l', y: 268, hx: 210, hy: 205, a: [0, 1.06, 0.12] });
-  if (steps) hud.push({ key: 'steps', label: 'Steg', value: int(steps.v), unit: '', side: 'l', y: 368, hx: 180, hy: 320, a: [-0.1, 0.7, 0.06] });
-  if (rhr) hud.push({ key: 'rhr', label: 'Vilopuls', value: String(Math.round(rhr.v)), unit: 'slag', sub: hrv ? `HRV ${Math.round(hrv.v)} ms` : undefined, side: 'r', y: 135, hx: 224, hy: 142, a: [0.06, 1.32, 0.1] });
-  if (muscleNow) hud.push({ key: 'muscle', label: 'Muskler', value: sv(muscleNow.v, 1), unit: 'kg', side: 'r', y: 232, hx: 284, hy: 160, a: [0.245, 1.27, 0] });
-  if (workouts.length > 0) hud.push({ key: 'train', label: 'Träning vecka', value: byKm ? sv(cur.km, cur.km < 100 ? 1 : 0) : fmtDuration(cur.seconds), unit: byKm ? 'km' : 'tim', side: 'r', y: 345, hx: 240, hy: 320, a: [0.1, 0.7, 0.06] });
+  if (weightNow) hud.push({ key: 'weight', label: 'Vikt', value: sv(weightNow.v, 1), unit: 'kg', side: 'l', y: 215, hx: 210, hy: 215, flat: true });
+  if (waist) hud.push({ key: 'waist', label: 'Midja', value: String(Math.round(waist.v)), unit: 'cm', sub: body?.heightCm ? `Längd\u00a0${body.heightCm}\u00a0cm` : undefined, side: 'l', y: 165, hx: 210, hy: 205, a: [0, 1.06, 0.12] });
+  else if (body?.heightCm) hud.push({ key: 'height', label: 'Längd', value: String(body.heightCm), unit: 'cm', side: 'l', y: 165, hx: 210, hy: 205, a: [0, 1.0, 0.12] });
+  if (fatPct !== null) hud.push({ key: 'fat', label: 'Fett', value: sv(fatPct, 1), unit: '%', side: 'l', y: 275, hx: 190, hy: 330, a: [-0.1, Math.min(fatPct / 100, 1) * 1.77, 0.07], tint: AMBER });
+  if (steps) hud.push({ key: 'steps', label: 'Steg', value: int(steps.v), unit: '', side: 'l', y: 375, hx: 180, hy: 320, a: [-0.1, 0.2, 0.06] });
+  if (rhr) hud.push({ key: 'rhr', label: 'Vilopuls', value: String(Math.round(rhr.v)), unit: 'slag', sub: hrv ? `HRV ${Math.round(hrv.v)} ms` : undefined, side: 'r', y: 112, hx: 224, hy: 142, a: [0.06, 1.32, 0.1] });
+  if (muscleNow) hud.push({ key: 'muscle', label: 'Muskler', value: sv(muscleNow.v, 1), unit: 'kg', side: 'r', y: 200, hx: 284, hy: 160, a: [0.245, 1.27, 0] });
+  if (waterPct !== null) hud.push({ key: 'water', label: 'Kroppsvatten', value: sv(waterPct, 1), unit: '%', side: 'r', y: 290, hx: 240, hy: 300, a: [0.1, Math.min(waterPct / 100, 1) * 1.77, 0.07], tint: BLUE });
+  if (workouts.length > 0) hud.push({ key: 'train', label: 'Träning vecka', value: byKm ? sv(cur.km, cur.km < 100 ? 1 : 0) : fmtDuration(cur.seconds), unit: byKm ? 'km' : 'tim', side: 'r', y: 385, hx: 240, hy: 320, a: [0.1, 0.2, 0.06] });
   for (const h of hud) h.href = href({ m: h.key });
 
   const series = sel && sel.key !== 'train' ? sel.pts : [];
@@ -108,7 +117,8 @@ export default async function HalsaPage({ searchParams }: { searchParams: Promis
         <div className="h-layout">
           {hud.length > 0 && (
             <section className="h-card h-a-hero" aria-label="Kroppen">
-              <BodyHud items={hud} selected={sel?.key} />
+              <BodyHud items={hud} selected={sel?.key} waterPct={waterPct} fatPct={fatPct}
+                scale={weightNow ? { text: sv(weightNow.v, 1), href: trends.some((t) => t.key === 'weight') ? href({ m: 'weight' }) : undefined } : undefined} />
             </section>
           )}
 

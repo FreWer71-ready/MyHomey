@@ -42,7 +42,7 @@ export function Delta({ pts, d = 1, unit = '', eps = 0, label }: { pts: Pt[]; d?
   );
 }
 
-export type HudItem = { key: string; label: string; value: string; unit: string; sub?: string; side: 'l' | 'r'; y: number; hx: number; hy: number; a: Anchor['p']; href?: string };
+export type HudItem = { key: string; label: string; value: string; unit: string; sub?: string; side: 'l' | 'r'; y: number; hx: number; hy: number; a?: Anchor['p']; href?: string; tint?: string; flat?: boolean };
 
 // Kroppen byggs av enkla former. Armar och ben är tjocka linjer med runda ändar. Samma former ritas två gånger:
 // först som kontur (något tjockare), sedan som fyllning, så att armar och bål smälter ihop till en silhuett.
@@ -67,7 +67,9 @@ function Shapes({ paint, grow = 0 }: { paint: string; grow?: number }) {
 }
 
 /** Kroppen i mitten med pulserande mätpunkter, streck ut till nyckeltalen på sidorna. Rutor utan data utelämnas av anroparen. */
-export function BodyHud({ items, selected }: { items: HudItem[]; selected?: string }) {
+export function BodyHud({ items, selected, scale, waterPct, fatPct }: {
+  items: HudItem[]; selected?: string; scale?: { text: string; href?: string }; waterPct?: number | null; fatPct?: number | null;
+}) {
   return (
     <div className="h-hud-wrap">
     <div className="h-hud" role="group" aria-label="Kroppen">
@@ -113,18 +115,23 @@ export function BodyHud({ items, selected }: { items: HudItem[]; selected?: stri
         const inner = (
           <>
             <p className="h-label" style={{ fontSize: '0.6875rem', letterSpacing: '0.08em' }}>{it.label}</p>
-            <p className="h-num">{it.value}<span className="h-unit">{it.unit}</span></p>
+            <p className="h-num" style={it.tint ? { color: it.tint } : undefined}>{it.value}<span className="h-unit">{it.unit}</span></p>
             {it.sub && <p className="h-muted text-[0.75rem] font-semibold leading-tight">{it.sub}</p>}
           </>
         );
-        const cls = `h-hud-chip ${it.side === 'r' ? 'r' : ''} ${selected === it.key ? 'on' : ''}`;
+        const cls = `h-hud-chip ${it.side === 'r' ? 'r' : ''} ${selected === it.key ? 'on' : ''} ${it.flat ? 'h-flat-chip' : ''}`;
         const style = { top: `${(it.y / 520) * 100}%`, ...(it.side === 'l' ? { left: 0 } : {}) };
         return it.href
           ? <Link key={it.key} href={it.href} scroll={false} aria-current={selected === it.key ? 'true' : undefined} className={cls} style={style}>{inner}</Link>
           : <div key={it.key} className={cls} style={style}>{inner}</div>;
       })}
     </div>
-    <Avatar3D anchors={items.map((it) => ({ key: it.key, side: it.side, y: it.y, p: it.a }))} />
+    {scale && (scale.href
+        ? <Link href={scale.href} scroll={false} className="h-scale-link" aria-label={`Vikt ${scale.text} kg, visa trend`} />
+        : <span className="sr-only">Vikt {scale.text} kg</span>)}
+    <Avatar3D
+      anchors={items.filter((it) => it.a && !it.flat).map((it) => ({ key: it.key, side: it.side, y: it.y, p: it.a!, c: it.tint }))}
+      weight={scale?.text ?? null} waterPct={waterPct ?? null} fatPct={fatPct ?? null} />
     </div>
   );
 }

@@ -6,13 +6,14 @@ import { clean, dedupeWorkouts, type Pt, type Range, type Workout } from './heal
 // Hälsosidans data. Vikt och kroppssammansättning kommer ur Homey (Withings, `history`), träning och dygnsvärden ur
 // tabellerna workouts och health_daily (Strava, Apple Hälsa). Saknas en tabell eller källa blir svaret tomt, aldrig fel.
 
-export type BodyMetric = 'weight' | 'fat' | 'muscle' | 'fatMass' | 'leanMass';
+export type BodyMetric = 'weight' | 'fat' | 'muscle' | 'fatMass' | 'leanMass' | 'water';
 export const BODY_CAPS: Record<BodyMetric, string> = {
   weight: 'nh_measure_weight',
   fat: 'nh_measure_fat_ratio',
   muscle: 'nh_measure_muscle_mass',
   fatMass: 'nh_measure_fat_mass_weight',
   leanMass: 'nh_measure_fat_free_mass',
+  water: 'nh_measure_hydration',
 };
 export type DailyMetric = 'steps' | 'sleep_h' | 'resting_hr' | 'hrv' | 'active_kcal' | 'waist_cm';
 
@@ -50,7 +51,7 @@ export async function loadBody(days: Range): Promise<{ name: string; heightCm: n
     return { name: 'Våg Demo', heightCm: 177, series: {
       weight: demoSeries(days, 85.6, 0.5, days > 90 ? 7 : 1, 1), fat: demoSeries(days, 23.3, 0.3, days > 90 ? 7 : 1, 2),
       muscle: demoSeries(days, 62.5, 0.2, days > 90 ? 7 : 1, 3), fatMass: demoSeries(days, 19.9, 0.3, days > 90 ? 7 : 1, 4),
-      leanMass: demoSeries(days, 65.7, 0.2, days > 90 ? 7 : 1, 5),
+      leanMass: demoSeries(days, 65.7, 0.2, days > 90 ? 7 : 1, 5), water: demoSeries(days, 45.3, 0.3, days > 90 ? 7 : 1, 11),
     } };
   }
   const dev = await loadBodyDevice();
