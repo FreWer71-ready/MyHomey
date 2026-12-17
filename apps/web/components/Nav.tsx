@@ -8,6 +8,7 @@ import { LegendButton } from './LegendButton';
 import { RefreshButton } from './RefreshButton';
 import { Icon, type IconName } from './Icon';
 import { APP_VERSION } from '@/lib/version';
+import { pageOn } from '@/lib/settings';
 
 const ITEMS: { href: string; label: string; icon: IconName; ready: boolean }[] = [
   { href: '/', label: 'Hem', icon: 'home', ready: true },
@@ -43,7 +44,7 @@ function useNewAlarms(alarms: string[], onLarm: boolean) {
   return fresh;
 }
 
-export function Nav({ alarms = [], calendar = false, health = false }: { alarms?: string[]; calendar?: boolean; health?: boolean }) {
+export function Nav({ alarms = [], calendar = false, health = false, hidden }: { alarms?: string[]; calendar?: boolean; health?: boolean; hidden?: string[] }) {
   const path = usePathname();
   const fresh = useNewAlarms(alarms, path.startsWith('/larm'));
   const active = (href: string) => (href === '/' ? path === '/' : path.startsWith(href) || (href === '/favoriter' && path.startsWith('/rum')));
@@ -59,7 +60,8 @@ export function Nav({ alarms = [], calendar = false, health = false }: { alarms?
       <span title={`Version ${APP_VERSION.replace(/^V/, '')}`} className="hidden pt-1 pb-0.5 text-center text-[0.625rem] leading-tight font-semibold tracking-wide text-mute md:block">
         {APP_VERSION}
       </span>
-      {ITEMS.filter((it) => it.href !== '/pendling' || process.env.NEXT_PUBLIC_COMMUTE !== 'off')
+      {ITEMS.filter((it) => pageOn(hidden, it.href) || path.startsWith(it.href)) // sidor som stängts av på Inställningar (öppen sida visas ändå)
+        .filter((it) => it.href !== '/pendling' || process.env.NEXT_PUBLIC_COMMUTE !== 'off')
         .filter((it) => it.href !== '/kalender' || calendar) // bara när en kalender är kopplad
         .filter((it) => it.href !== '/halsa' || health || path.startsWith('/halsa')) // bara när det finns hälsodata
         // Bara väg (utan tåg): sidan heter Trafik.

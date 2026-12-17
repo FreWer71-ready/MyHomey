@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseSettings, pickQuick, showPerson } from './settings.ts';
+import { pageOn, parseSettings, pickQuick, showPerson } from './settings.ts';
 
 test('inställningar: bara giltiga fält, snabbval i vald ordning, närvaro på förnamn', () => {
   const s = parseSettings({ quick: ['Städ', 'Städ', ' Släck alla lampor ', 3], nameDays: false, colors: 'lila', fixedPriceOre: 171.6, greetName: '  Fredrik ', okänd: 1 });
@@ -32,4 +32,12 @@ test('inställningar: rumsknappar (högst tre, giltiga) och Spotify', () => {
   });
   assert.deepEqual(s.roomButtons?.['zon-1'], [{ kind: 'scene', scene: 'mys' }, { kind: 'mood', id: 'm1', name: 'Kväll' }, { kind: 'flow', id: 'f1', name: 'Film', advanced: true }]);
   assert.equal(s.spotify, false);
+});
+
+test('inställningar: avstängda sidor valideras, låsta sidor går inte att stänga av', () => {
+  const s = parseSettings({ hiddenPages: ['/energi', '/energi', '/', '/favoriter', '/okänd', 4, '/halsa'] });
+  assert.deepEqual(s.hiddenPages, ['/energi', '/halsa']);
+  assert.equal(parseSettings({ hiddenPages: ['/'] }).hiddenPages, undefined);
+  assert.equal(pageOn(['/energi'], '/energi'), false);
+  assert.equal(pageOn(undefined, '/energi'), true);
 });

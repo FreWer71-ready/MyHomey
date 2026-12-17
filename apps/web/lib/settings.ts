@@ -36,7 +36,24 @@ export type Settings = {
   roomButtons?: Record<string, RoomButton[]>;
   /** Spotify-kortet på Styrning. */
   spotify?: boolean;
+  /** Sidor som är avstängda i menyn (adresser, t.ex. "/energi"). Saknas = alla sidor på. */
+  hiddenPages?: string[];
 };
+
+/** Sidorna i menyn. Låsta sidor kan inte stängas av (Styrning behövs för att nå Inställningar på mobilen). */
+export const PAGES: { href: string; label: string; locked?: string }[] = [
+  { href: '/', label: 'Hem', locked: 'Startsidan är alltid på.' },
+  { href: '/favoriter', label: 'Styrning', locked: 'Alltid på: på mobilen når du Inställningar härifrån.' },
+  { href: '/energi', label: 'Energi' },
+  { href: '/pendling', label: 'Pendling' },
+  { href: '/kalender', label: 'Kalender' },
+  { href: '/historik', label: 'Historik' },
+  { href: '/halsa', label: 'Hälsa' },
+  { href: '/larm', label: 'Larm' },
+];
+const HIDEABLE = new Set(PAGES.filter((p) => !p.locked).map((p) => p.href));
+/** Sant om sidan är på i menyn. */
+export const pageOn = (hidden: string[] | undefined, href: string) => !hidden?.includes(href);
 
 export const TOPIC_RE = /^[\w-]{12,64}$/;
 
@@ -102,6 +119,7 @@ export function parseSettings(raw: unknown): Settings {
         (/^[\w-]{1,64}$/.test(zone) && Array.isArray(list) ? [[zone, list.map(roomButton).filter((b): b is RoomButton => !!b).slice(0, ROOM_BUTTONS)]] : [])))
       : undefined,
     spotify: bool(x.spotify),
+    hiddenPages: Array.isArray(x.hiddenPages) ? (() => { const h = [...new Set(x.hiddenPages.filter((v): v is string => typeof v === 'string' && HIDEABLE.has(v)))]; return h.length ? h : undefined; })() : undefined,
   };
   return Object.fromEntries(Object.entries(s).filter(([, v]) => v !== undefined)) as Settings;
 }
