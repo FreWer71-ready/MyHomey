@@ -14,12 +14,12 @@ import { mirrorConfigured } from '@/lib/calendar-mirror';
 import { loadHealthAvail } from '@/lib/health-source';
 
 /** Menyn med larmmarkering. Datat hämtas strömmande, så att sidan inte väntar på det. Får aldrig stoppa sidan. */
-async function AlarmNav({ calendar }: { calendar: boolean }) {
+async function AlarmNav({ calendar, hidden }: { calendar: boolean; hidden?: string[] }) {
   const alarms = await Promise.all([loadHome(), loadWeather(), loadNet()])
     .then(async ([h, w, n]) => alarmKeys(h, w, n, await loadWarnings(w)))
     .catch(() => []);
   const health = await loadHealthAvail().catch(() => false);
-  return <Nav alarms={alarms} calendar={calendar} health={health} />;
+  return <Nav alarms={alarms} calendar={calendar} health={health} hidden={hidden} />;
 }
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
@@ -29,7 +29,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const calendar = calendarConfigured() || mirrorConfigured();
   return (
     <div className="flex min-h-dvh">
-      <Suspense fallback={<Nav calendar={calendar} />}><AlarmNav calendar={calendar} /></Suspense>
+      <Suspense fallback={<Nav calendar={calendar} hidden={st.hiddenPages} />}><AlarmNav calendar={calendar} hidden={st.hiddenPages} /></Suspense>
       <LiveRefresh />
       <SparadSida />
       <PageTint />

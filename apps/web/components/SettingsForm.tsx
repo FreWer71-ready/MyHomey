@@ -2,7 +2,7 @@
 import { useEffect, useState, useTransition } from 'react';
 import { BASE_PATH } from '@/lib/paths';
 import { saveSettings } from '@/app/actions/settings';
-import { COLOR_SCHEMES, MAX_QUICK, type ColorScheme, type Settings } from '@/lib/settings';
+import { COLOR_SCHEMES, MAX_QUICK, PAGES, pageOn, type ColorScheme, type Settings } from '@/lib/settings';
 import { Icon } from './Icon';
 import { iconFor } from './ActionTiles';
 
@@ -35,9 +35,32 @@ function Switch({ label, detail, on, set }: { label: string; detail?: string; on
   );
 }
 
+/** Dialogruta: bottenark på mobilen, mitt på skärmen på större. Esc eller tryck utanför stänger. */
+function Dialog({ title, onClose, footer, children }: { title: string; onClose: () => void; footer: React.ReactNode; children: React.ReactNode }) {
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    window.addEventListener('keydown', key);
+    return () => { window.removeEventListener('keydown', key); document.body.style.overflow = prev; };
+  }, [onClose]);
+  return (
+    <div role="dialog" aria-modal="true" aria-label={title} className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 sm:items-center sm:p-4" onClick={onClose}>
+      <div className="flex max-h-[92dvh] w-full max-w-2xl flex-col rounded-t-[1.5rem] bg-ground sm:rounded-[1.5rem]" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-3">
+          <h2 className="text-[1.25rem] font-bold">{title}</h2>
+          <button type="button" onClick={onClose} aria-label="Stäng" className="btn !min-h-11 !w-11 !p-0">✕</button>
+        </div>
+        <div className="flex min-h-0 grow flex-col gap-3 overflow-y-auto overscroll-contain p-4">{children}</div>
+        <div className="flex items-center justify-end gap-3 border-t border-line p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">{footer}</div>
+      </div>
+    </div>
+  );
+}
+
 const Section = ({ title, children }: { title: string; children: React.ReactNode }) => (
   <section className="flex min-w-0 flex-col gap-2 rounded-[1.25rem] bg-card p-4 lg:p-5">
-    <h2 className="text-[1.125rem] font-bold">{title}</h2>
+    <h3 className="text-[1.0625rem] font-bold">{title}</h3>
     {children}
   </section>
 );
@@ -48,6 +71,9 @@ export function SettingsForm({ initial, quick, people, defaults, envBirthdays, e
   envBirthdays: { name: string; date: string }[]; envPhones: string[]; ntfyServer: string;
 }) {
   const [s, setS] = useState<Settings>(initial);
+  const [saved, setSaved] = useState(JSON.stringify(initial));
+  const [open, setOpen] = useState<string | null>(null);
+  const dirty = JSON.stringify(s) !== saved;
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, start] = useTransition();
   const set = <K extends keyof Settings>(k: K, v: Settings[K]) => { setMsg(null); setS((x) => ({ ...x, [k]: v })); };
@@ -87,13 +113,57 @@ export function SettingsForm({ initial, quick, people, defaults, envBirthdays, e
     setPName(''); setHelp(p);
   };
 
-  const save = () => start(async () => {
+  const save = (close = false) => start(async () => {
     const r = await saveSettings(s);
+    if (r.ok) setSaved(JSON.stringify(s));
     setMsg(r.ok ? { ok: true, text: 'Sparat ✓' } : { ok: false, text: r.error ?? 'Kunde inte spara' });
+    if (r.ok && close) setOpen(null);
   });
 
+  const togglePage = (href: string) => {
+    const h = s.hiddenPages ?? [];
+    set('hiddenPages', pageOn(h, href) ? [...h, href] : h.filter((x) => x !== href));
+  };
+  // Vilka sidor som har egna inställningar (resten visas utan knapp).
+  const HAS: Record<string, string> = { '/': 'hem', '/favoriter': 'favoriter', '/energi': 'energi', '/pendling': 'pendling' };
+  const tiles = [
+    ...PAGES.filter((p) => pageOn(s.hiddenPages, p.href) && HAS[p.href]).map((p) => ({ id: HAS[p.href], label: p.label })),
+    { id: 'allmant', label: 'Utseende' },
+  ];
+  const titles: Record<string, string> = { hem: 'Hem', favoriter: 'Styrning', energi: 'Energi', pendling: 'Pendling', allmant: 'Utseende' };
+
   return (
-    <div className="grid items-start gap-4 pb-24 lg:grid-cols-2">
+    <div className="flex flex-col gap-5 pb-28">
+      <section aria-labelledby="h-pages" className="flex flex-col gap-2">
+        <h2 id="h-pages" className="text-[1.125rem] font-bold">1. Aktiva sidor</h2>
+        <p className="text-[0.875rem] text-dim">Välj vilka sidor som finns i menyn.</p>
+        <div className="rounded-[1.25rem] bg-card px-4 py-1 lg:px-5">
+          {PAGES.map((p) => p.locked
+            ? <div key={p.href} className="flex min-h-12 items-center justify-between gap-4 border-b border-line py-2 last:border-b-0"><span className="flex min-w-0 flex-col"><span className="font-semibold">{p.label}</span><span className="text-[0.875rem] text-dim">{p.locked}</span></span><span aria-hidden="true" className="text-dim">🔒</span></div>
+            : <Switch key={p.href} label={p.label} on={pageOn(s.hiddenPages, p.href)} set={() => togglePage(p.href)} />)}
+        </div>
+      </section>
+
+      <section aria-labelledby="h-set" className="flex flex-col gap-2">
+        <h2 id="h-set" className="text-[1.125rem] font-bold">2. Inställningar per sida</h2>
+        <p className="text-[0.875rem] text-dim">Tryck på en sida för dess inställningar.</p>
+        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          {tiles.map((t) => (
+            <button key={t.id} type="button" onClick={() => setOpen(t.id)} className="flex min-h-14 items-center justify-between gap-3 rounded-[1.25rem] bg-card px-4 text-left font-semibold">
+              {t.label}<span aria-hidden="true" className="text-dim">›</span>
+            </button>
+          ))}
+        </div>
+        <p className="text-[0.875rem] text-dim">Övriga aktiva sidor har inga egna inställningar.</p>
+      </section>
+
+      {open && (
+        <Dialog title={titles[open] ?? 'Inställningar'} onClose={() => setOpen(null)} footer={<>
+          {msg && <span role="status" className={`mr-auto text-[0.9375rem] font-semibold ${msg.ok ? 'text-ok' : 'text-danger'}`}>{msg.text}</span>}
+          <button type="button" onClick={() => setOpen(null)} className="pill min-h-12 px-5">Stäng</button>
+          <button type="button" onClick={() => save(true)} disabled={busy || !dirty} className={`pill min-h-12 !bg-sun px-6 font-bold !text-ink disabled:opacity-40 ${busy ? 'animate-pulse' : ''}`}>{busy ? 'Sparar …' : 'Spara'}</button>
+        </>}>
+          {open === 'hem' && (<>
       <Section title="Snabbval på Hem">
         <p className="text-[0.875rem] text-dim">{chosen.length ? `Valda i den här ordningen (högst ${MAX_QUICK}).` : 'Inga valda: Hem väljer automatiskt (Kväll, Släck, Städ, Chill).'}</p>
         {chosen.length > 0 && (
@@ -125,8 +195,6 @@ export function SettingsForm({ initial, quick, people, defaults, envBirthdays, e
           <span className="text-[0.875rem] text-dim">Visas som &quot;Hej, …&quot; i rutan Nästa händelse.</span>
         </label>
         <Switch label="Namnsdag" detail="Under klockan" on={s.nameDays !== false} set={(v) => set('nameDays', v)} />
-        <Switch label="Elpris" detail="Elpriskortet, eller raden med fast pris i Hemmet" on={s.elpris !== false} set={(v) => set('elpris', v)} />
-        <Switch label="Vägläget" detail="Väg 56/E18 på Hem och Pendling (bilresor finns alltid i Sök resa)" on={s.road ?? defaults.road} set={(v) => set('road', v)} />
         <Switch label="För ett år sedan" detail="Vädret samma dag i fjol, i Ute-kortet" on={s.yearAgo !== false} set={(v) => set('yearAgo', v)} />
         <Switch label="Läs upp rapport" detail="Knappen i varningsraden" on={s.briefing !== false} set={(v) => set('briefing', v)} />
         <Switch label="Ringa mobilen" detail="Knapparna i varningsraden" on={s.ping !== false} set={(v) => set('ping', v)} />
@@ -194,8 +262,53 @@ export function SettingsForm({ initial, quick, people, defaults, envBirthdays, e
         </div>
       </Section>
 
+          </>)}
+          {open === 'favoriter' && (<>
+      <Section title="Spotify">
+        <Switch label="Spotify-spelaren" detail="Kortet på Styrning" on={s.spotify !== false} set={(v) => set('spotify', v)} />
+        <SpotifyConnect />
+      </Section>
+
+          </>)}
+          {open === 'energi' && (<>
+      <Section title="Elpris">
+        <Switch label="Elpris" detail="Elpriskortet, eller raden med fast pris i Hemmet" on={s.elpris !== false} set={(v) => set('elpris', v)} />
+        <label className="flex flex-col gap-1">
+          <span className="font-semibold">Fast pris att jämföra med</span>
+          <span className="flex items-center gap-2">
+            <input type="number" inputMode="numeric" min={0} max={1000} value={s.fixedPriceOre ?? defaults.fixedPriceOre}
+              onChange={(e) => set('fixedPriceOre', Number(e.target.value) || 0)} className="min-h-11 w-28 rounded-xl border border-line bg-black/20 px-3 text-[1rem] tabular-nums" />
+            <span className="text-dim">öre/kWh inkl. moms</span>
+          </span>
+          <span className="text-[0.875rem] text-dim">0 = ingen jämförelse (då visas elpriskortet).</span>
+        </label>
+      </Section>
+
+          </>)}
+          {open === 'pendling' && (<>
+      <Section title="Vägläget">
+        <Switch label="Vägläget" detail="Väg 56/E18 på Hem och Pendling (bilresor finns alltid i Sök resa)" on={s.road ?? defaults.road} set={(v) => set('road', v)} />
+      </Section>
+
+          </>)}
+          {open === 'allmant' && (<>
+      <Section title="Färgschema">
+        <div className="flex flex-col gap-1.5" role="radiogroup" aria-label="Färgschema">
+          {(Object.keys(COLOR_SCHEMES) as ColorScheme[]).map((k) => (
+            <label key={k} className="flex min-h-12 cursor-pointer items-center gap-3 rounded-xl bg-white/[0.04] px-3">
+              <input type="radio" name="colors" checked={(s.colors ?? defaults.colors) === k} onChange={() => set('colors', k)} className="size-5 accent-[var(--color-sun)]" />
+              <span className="font-semibold">{COLOR_SCHEMES[k]}</span>
+            </label>
+          ))}
+        </div>
+      </Section>
+
+          </>)}
+        </Dialog>
+      )}
+
       {help && (
-        <div role="dialog" aria-modal="true" aria-label={`Koppla ${help.name}s mobil`} className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-3 sm:items-center" onClick={() => setHelp(null)}>
+        <div role="dialog" aria-modal="true" aria-label={`Koppla ${help.name}s mobil`} className="fixed inset-0 z-[60] flex items-end justify-center bg-black/60 p-3 sm:items-center" onClick={() => setHelp(null)}>
           <div className="max-h-[85dvh] w-full max-w-lg overflow-y-auto rounded-[1.25rem] bg-card p-5 text-[0.9375rem]" onClick={(e) => e.stopPropagation()}>
             <div className="mb-3 flex items-center justify-between gap-3">
               <h2 className="text-[1.25rem] font-bold">Koppla {help.name}s mobil</h2>
@@ -223,38 +336,14 @@ export function SettingsForm({ initial, quick, people, defaults, envBirthdays, e
         </div>
       )}
 
-      <Section title="Spotify">
-        <Switch label="Spotify-spelaren" detail="Kortet på Styrning" on={s.spotify !== false} set={(v) => set('spotify', v)} />
-        <SpotifyConnect />
-      </Section>
 
-      <Section title="Färgschema">
-        <div className="flex flex-col gap-1.5" role="radiogroup" aria-label="Färgschema">
-          {(Object.keys(COLOR_SCHEMES) as ColorScheme[]).map((k) => (
-            <label key={k} className="flex min-h-12 cursor-pointer items-center gap-3 rounded-xl bg-white/[0.04] px-3">
-              <input type="radio" name="colors" checked={(s.colors ?? defaults.colors) === k} onChange={() => set('colors', k)} className="size-5 accent-[var(--color-sun)]" />
-              <span className="font-semibold">{COLOR_SCHEMES[k]}</span>
-            </label>
-          ))}
+      {dirty && !open && (
+        <div className="fixed inset-x-3 bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] z-10 flex items-center justify-end gap-3 rounded-2xl border border-white/10 bg-[#1D222A]/95 p-2 shadow-lg md:right-4 md:bottom-4 md:left-[5rem]">
+          {msg && <span role="status" className={`text-[0.9375rem] font-semibold ${msg.ok ? 'text-ok' : 'text-danger'}`}>{msg.text}</span>}
+          <button type="button" onClick={() => save()} disabled={busy} className={`pill min-h-12 !bg-sun px-6 font-bold !text-ink ${busy ? 'animate-pulse' : ''}`}>{busy ? 'Sparar …' : 'Spara'}</button>
         </div>
-      </Section>
-
-      <Section title="Elpris">
-        <label className="flex flex-col gap-1">
-          <span className="font-semibold">Fast pris att jämföra med</span>
-          <span className="flex items-center gap-2">
-            <input type="number" inputMode="numeric" min={0} max={1000} value={s.fixedPriceOre ?? defaults.fixedPriceOre}
-              onChange={(e) => set('fixedPriceOre', Number(e.target.value) || 0)} className="min-h-11 w-28 rounded-xl border border-line bg-black/20 px-3 text-[1rem] tabular-nums" />
-            <span className="text-dim">öre/kWh inkl. moms</span>
-          </span>
-          <span className="text-[0.875rem] text-dim">0 = ingen jämförelse (då visas elpriskortet).</span>
-        </label>
-      </Section>
-
-      <div className="fixed inset-x-3 bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] z-10 flex items-center justify-end gap-3 rounded-2xl border border-white/10 bg-[#1D222A]/95 p-2 shadow-lg md:right-4 md:bottom-4 md:left-[5rem]">
-        {msg && <span role="status" className={`text-[0.9375rem] font-semibold ${msg.ok ? 'text-ok' : 'text-danger'}`}>{msg.text}</span>}
-        <button type="button" onClick={save} disabled={busy} className={`pill min-h-12 !bg-sun px-6 font-bold !text-ink ${busy ? 'animate-pulse' : ''}`}>{busy ? 'Sparar …' : 'Spara'}</button>
-      </div>
+      )}
+      {!dirty && !open && msg?.ok && <p role="status" className="text-[0.9375rem] font-semibold text-ok">{msg.text}</p>}
     </div>
   );
 }
