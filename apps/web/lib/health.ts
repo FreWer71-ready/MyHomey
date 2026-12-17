@@ -1,6 +1,7 @@
 // Hälsosidan (/halsa): ren logik för trender, kurvor och formatering. Testad i health.test.ts.
 
-export type Pt = { t: number; v: number };
+/** `u` = när värdet senast sparades (dygnsvärden); används för att se om ett dygn bara är en ögonblicksbild. */
+export type Pt = { t: number; v: number; u?: number };
 export type Range = 1 | 7 | 30 | 90 | 365;
 
 export const RANGES: { d: Range; label: string }[] = [
@@ -246,21 +247,29 @@ export function summarizeMeds(doses: MedDose[], now: number, days = 7): MedSumma
   return out.sort((a, b) => a.name.localeCompare(b.name, 'sv'));
 }
 
-/** Dygnsvärden för idag är ofullständiga (steg, energi m.m.) och tas bort ur diagram och snitt. Sömn undantas: nattens värde hör till dagens datum och är komplett. */
+/** Mått som växer under dygnet (summor och max): ett dygn som sparades före dygnets slut är en ögonblicksbild, inte dygnets värde. */
+export const CUMULATIVE = new Set<string>(['steps', 'active_kcal', 'basal_kcal', 'distance_km', 'exercise_min', 'stand_h', 'flights', 'hr_avg', 'hr_max']);
+/** Ögonblicksbild: sparades samma svenska dygn som värdet gäller (kan alltså ha ökat sedan). */
+export const isSnapshot = (metric: string, p: Pt): boolean => CUMULATIVE.has(metric) && p.u !== undefined && stockholmDay(p.u) === stockholmDay(p.t);
+/** Klockslag (svensk tid) för en sparning, t.ex. "14:42". */
+export const clockSv = (ms: number): string => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Stockholm', hour: '2-digit', minute: '2-digit' }).format(ms);
+
+/** Diagram och snitt: dygnsvärden för idag tas bort (ofullständiga), liksom ögonblicksbilder av summamått (steg, energi m.m.) från tidigare dygn.
+ *  Sömn undantas: nattens värde hör till dagens datum och är komplett. */
 const KEEP_TODAY = new Set(['sleep_h', 'sleep_deep_h', 'sleep_rem_h', 'sleep_core_h', 'sleep_awake_h']);
 export function withoutToday<T extends string>(daily: Record<T, Pt[]>, now: number): Record<T, Pt[]> {
   const today = stockholmDay(now);
   const out = {} as Record<T, Pt[]>;
-  for (const k of Object.keys(daily) as T[]) out[k] = KEEP_TODAY.has(k) ? daily[k] : daily[k].filter((p) => stockholmDay(p.t) !== today);
+  for (const k of Object.keys(daily) as T[]) out[k] = KEEP_TODAY.has(k) ? daily[k] : daily[k].filter((p) => stockholmDay(p.t) !== today && !isSnapshot(k, p));
   return out;
 }
 
 // --- Färskhet (läget "Nu"): hur gammalt det senaste värdet är ---
 export type Fresh = { days: number; color: string; text: string };
 /** Grönt (idag/igår) → limegrönt (2 d) → gult (3–6 d) → grått (7 d eller äldre, ej aktuellt). Dagar räknas i Stockholmstid. */
-export function freshness(t: number, now: number): Fresh {
+export function freshness(t: number, now: number, partial = false): Fresh {
   const days = Math.max(0, Math.round((Date.parse(stockholmDay(now)) - Date.parse(stockholmDay(t))) / 86_400_000));
-  const color = days <= 1 ? '#4ADE80' : days === 2 ? '#A3E635' : days < 7 ? '#FACC15' : '#7C7C7C';
+  const color = days >= 7 ? '#7C7C7C' : partial || days >= 3 ? '#FACC15' : days === 2 ? '#A3E635' : '#4ADE80'; // ofullständigt dygn (ögonblicksbild) aldrig grönt
   return { days, color, text: days === 0 ? 'idag' : days === 1 ? 'igår' : `${days} d sedan` };
 }
 export const FRESH_LEGEND: { color: string; text: string }[] = [

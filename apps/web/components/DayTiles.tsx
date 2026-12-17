@@ -2,7 +2,7 @@ import { Curve } from '@/components/HealthParts';
 import { fmtDay, freshness, mean, sv, type Pt } from '@/lib/health';
 
 // Dygnsmått utan egen plats på kroppen (Apple Hälsa, Withings): rutor med senaste värde och en liten kurva. Bara rutor med data visas.
-export type Tile = { key: string; label: string; pts: Pt[]; unit: string; d: number; color: string; value?: string };
+export type Tile = { key: string; label: string; pts: Pt[]; unit: string; d: number; color: string; value?: string; note?: string };
 export type TileGroup = { title: string; tiles: Tile[] };
 
 const num = (v: number, d: number) => (d === 0 ? String(Math.round(v)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') : sv(v, d));
@@ -19,13 +19,13 @@ export function TileGrid({ groups, now, period, latestOnly = false }: { groups: 
               const last = t.pts[t.pts.length - 1];
               const stale = now - last.t > 3 * 86_400_000;
               const avg = mean(t.pts);
-              const fr = freshness(last.t, now);
+              const fr = freshness(last.t, now, !!t.note);
               return (
                 <li key={t.key} className="h-tile">
                   <p className="h-label !text-[0.6875rem]">{t.label}</p>
                   <p className="h-num pt-1.5 text-[1.625rem]" style={latestOnly && fr.days >= 7 ? { opacity: 0.5 } : undefined}>{t.value ?? num(last.v, t.d)}{t.unit ? <span className="h-unit">{t.unit}</span> : null}</p>
                   <p className="h-muted text-[0.6875rem] font-medium">
-                    {latestOnly ? <><i aria-hidden className="h-fresh" style={{ background: fr.color }} />{fr.text}</> : stale ? `senast ${fmtDay(last.t)} · ` : ''}{!latestOnly && t.pts.length >= 2 && avg !== null && t.key !== 'bp' ? `snitt ${num(avg, t.d)}` : ''}
+                    {latestOnly ? <><i aria-hidden className="h-fresh" style={{ background: fr.color }} />{fr.text}{t.note ? ` · ${t.note}` : ''}</> : stale ? `senast ${fmtDay(last.t)} · ` : ''}{!latestOnly && t.pts.length >= 2 && avg !== null && t.key !== 'bp' ? `snitt ${num(avg, t.d)}` : ''}
                   </p>
                   {!latestOnly && t.pts.length >= 2 && <div className="pt-2"><Curve pts={t.pts} color={t.color} id={`tl-${t.key}`} w={240} h={56} thin dot={false} /></div>}
                 </li>

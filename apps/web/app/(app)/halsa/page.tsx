@@ -8,7 +8,7 @@ import { loadBody, loadDaily, loadMeds, loadWorkouts } from '@/lib/health-source
 import { stravaState, syncStrava } from '@/lib/strava-source';
 import { syncDue } from '@/lib/strava-map';
 import { BASE_PATH } from '@/lib/paths';
-import { RANGES, fmtDelta, freshness, medsToday, mean, trendDir, withoutToday, summarizeMeds, latest, movingAvg, parseRange, sv, type Pt } from '@/lib/health';
+import { RANGES, fmtDelta, CUMULATIVE, clockSv, freshness, isSnapshot, medsToday, mean, trendDir, withoutToday, summarizeMeds, latest, movingAvg, parseRange, sv, type Pt } from '@/lib/health';
 
 export const dynamic = 'force-dynamic';
 
@@ -31,6 +31,9 @@ export default async function HalsaPage({ searchParams }: { searchParams: Promis
   const [body, dailyAll, workouts, strava, medDoses] = await Promise.all([loadBody(load), loadDaily(load), loadWorkouts(load), stravaState(), loadMeds()]);
   const daily = nowMode ? dailyAll : withoutToday(dailyAll, now);
   const meds = summarizeMeds(medDoses, now);
+  // Läget Nu: när dygnsdatan senast sparades (visar hur aktuell siffrorna är)
+  const savedAt = Math.max(0, ...Object.values(dailyAll).flat().map((p) => p.u ?? 0));
+  const updated = nowMode && savedAt > 0 ? `Dygnsdata sparad ${freshness(savedAt, now).text} kl ${clockSv(savedAt)}` : undefined;
   // Träning: sammanfattning för vald period (Nu = senaste 7 d)
   const wDays = nowMode ? 7 : days;
   const periodWorkouts = workouts.filter((w) => Date.parse(w.startedAt) >= now - wDays * DAY);
@@ -51,6 +54,11 @@ export default async function HalsaPage({ searchParams }: { searchParams: Promis
   const line = (title: string, pts: Pt[], unit: string, d: number, eps: number, color: string, smooth: Pt[] = [], asHm = false): HudChart | undefined =>
     !nowMode && pts.length >= 2 ? { title: `${title} · ${period(days)}`, unit, d, eps, color, pts, smooth, hm: asHm } : undefined;
   const weightSmooth = !nowMode && weight.filter((p) => p.t >= since).length >= 5 ? movingAvg(weight, 7) : [];
+
+  // Läget Nu: summamått (steg, energi m.m.) sparade före dygnets slut är en ögonblicksbild; säg det och när den togs i stället för att presentera den som dygnets värde
+  const today0 = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Stockholm' }).format(now);
+  const snapNote = (metric: string, p: Pt | null | undefined): string | undefined =>
+    p && CUMULATIVE.has(metric) && isSnapshot(metric, p) ? `${new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Stockholm' }).format(p.t) === today0 ? 'hittills' : 'delvis'} kl ${clockSv(p.u!)}` : undefined;
 
   // ----- Kroppen (hjälten): ett nyckeltal per kroppsdel, bara det som har data -----
   const fatNow = S ? latest(S.fat) : null, muscleNow = S ? latest(S.muscle) : null;
@@ -81,7 +89,8 @@ export default async function HalsaPage({ searchParams }: { searchParams: Promis
   if (nowMode) {
     const at: Record<string, number | undefined> = { sleep: sleep?.t, vo2: vo2?.t, weight: weightNow?.t, waist: waist?.t, fat: fatNow?.t, steps: steps?.t, rhr: rhr?.t,
       muscle: muscleNow?.t, basal: basal?.t, active: active?.t, water: waterNow?.t };
-    for (const h of hud) { const t = at[h.key]; if (t) h.fresh = freshness(t, now); }
+    const note: Record<string, string | undefined> = { steps: snapNote('steps', steps), basal: snapNote('basal_kcal', basal), active: snapNote('active_kcal', active) };
+    for (const h of hud) { const t = at[h.key]; if (t) { h.note = note[h.key]; h.fresh = freshness(t, now, !!h.note); } }
   }
   // Jämn fördelning av måtten på varje sida (2–5 st), uppifrån och ned
   for (const side of ['l', 'r'] as const) {
@@ -91,7 +100,7 @@ export default async function HalsaPage({ searchParams }: { searchParams: Promis
 
   // ----- Övriga mått (inte knutna till en kroppsdel): grupperade rutor, bara de som har data -----
   const tile = (key: string, label: string, pts: Pt[], unit: string, d: number, color: string, value?: string): Tile | null =>
-    pts.length > 0 ? { key, label, pts, unit, d, color, value } : null;
+    pts.length > 0 ? { key, label, pts, unit, d, color, value, note: nowMode ? snapNote(key, pts[pts.length - 1]) : undefined } : null;
   const bp = latest(daily.bp_sys), bpd = latest(daily.bp_dia);
   const groups: TileGroup[] = ([
     { title: 'Hjärta och andning', tiles: [
@@ -139,7 +148,7 @@ export default async function HalsaPage({ searchParams }: { searchParams: Promis
         <div className="h-layout">
           {hud.length > 0 && (
             <section className="h-card h-a-hero" aria-label="Kroppen">
-              <BodyHud items={hud} heightCm={body?.heightCm ?? null} waterPct={waterPct} fatPct={fatPct}
+              <BodyHud items={hud} updated={updated} heightCm={body?.heightCm ?? null} waterPct={waterPct} fatPct={fatPct}
                 scale={weightNow ? { text: sv(weightNow.v, 1), key: weight.length >= 2 ? 'weight' : undefined, trend: hud.find((h) => h.key === 'weight')?.trend?.dir } : undefined} />
             </section>
           )}
