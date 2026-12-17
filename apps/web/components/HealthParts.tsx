@@ -46,7 +46,7 @@ export function Delta({ pts, d = 1, unit = '', eps = 0, label }: { pts: Pt[]; d?
 
 /** Diagram som visas när man pekar på ett tal: kurva (pts, ev. jämnad smooth) eller staplar (bars). */
 export type HudChart = { title: string; unit: string; d: number; eps: number; color: string; hm?: boolean; pts?: Pt[]; smooth?: Pt[]; bars?: { label: string; v: number }[]; note?: string };
-export type HudItem = { key: string; label: string; value: string; unit: string; sub?: string; side: 'l' | 'r'; y: number; hx: number; hy: number; a?: Anchor['p']; lv?: Anchor['lv']; beat?: number; chart?: HudChart; tint?: string; flat?: boolean; fresh?: Fresh; trend?: { dir: 'up' | 'down' | 'flat'; text: string } };
+export type HudItem = { key: string; label: string; value: string; unit: string; sub?: string; side: 'l' | 'r'; y: number; hx: number; hy: number; a?: Anchor['p']; lv?: Anchor['lv']; beat?: number; chart?: HudChart; tint?: string; flat?: boolean; fresh?: Fresh; note?: string; trend?: { dir: 'up' | 'down' | 'flat'; text: string } };
 
 /** Trendpil som fylld ikon (skalar med texten): upp, ned eller oförändrat (åt höger). */
 function TrendIcon({ dir, label }: { dir: 'up' | 'down' | 'flat'; label: string }) {
@@ -129,8 +129,8 @@ function Shapes({ paint, grow = 0 }: { paint: string; grow?: number }) {
 /** Överkant huvud och figurens mitt i HUD:ens koordinater (viewBox 420×520), för längdmarkeringen. */
 const HEAD_X = 210, HEAD_TOP = 24;
 
-export function BodyHud({ items, scale, waterPct, fatPct, heightCm }: {
-  items: HudItem[]; scale?: { text: string; key?: string; trend?: 'up' | 'down' | 'flat' }; waterPct?: number | null; fatPct?: number | null; heightCm?: number | null;
+export function BodyHud({ items, scale, waterPct, fatPct, heightCm, updated }: {
+  items: HudItem[]; scale?: { text: string; key?: string; trend?: 'up' | 'down' | 'flat' }; waterPct?: number | null; fatPct?: number | null; heightCm?: number | null; updated?: string;
 }) {
   const [open, setOpen] = useState<string | null>(null);
   const ptr = useRef('touch');
@@ -205,6 +205,7 @@ export function BodyHud({ items, scale, waterPct, fatPct, heightCm }: {
             <p className="h-label">{it.label}{it.fresh && <span className="sr-only"> ({it.fresh.text})</span>}</p>
             <p className={`h-num ${it.beat ? 'h-beat' : ''}`} style={{ ...(it.fresh && it.fresh.days >= 7 ? { opacity: 0.5 } : {}), ...(it.tint ? { color: it.tint } : {}), ...(it.beat ? { ['--beat' as string]: `${(60 / it.beat).toFixed(3)}s` } : {}) }}>{it.value}<span className="h-unit">{it.unit}</span>{it.trend && <TrendIcon dir={it.trend.dir} label={it.trend.text} />}{it.fresh && <i aria-hidden className="h-fresh !ml-1.5 !mr-0" style={{ background: it.fresh.color }} />}</p>
             {it.sub && <p className="h-muted text-[0.75rem] font-semibold leading-tight">{it.sub}</p>}
+            {it.note && <p className="text-[0.75rem] font-semibold leading-tight" style={{ color: it.fresh?.color }}>{it.note}</p>}
           </>
         );
         const cls = `h-hud-chip ${it.side === 'r' ? 'r' : ''} ${open === it.key ? 'on' : ''} ${it.flat ? 'h-flat-chip' : ''}`;
@@ -220,6 +221,7 @@ export function BodyHud({ items, scale, waterPct, fatPct, heightCm }: {
     {items.some((it) => it.fresh) && (
       <p className="h-fresh-legend" aria-label="Färgerna visar hur gammalt värdet är">
         {FRESH_LEGEND.map((l) => <span key={l.text}><i className="h-fresh" style={{ background: l.color }} />{l.text}</span>)}
+        {updated && <span className="basis-full text-center">{updated}</span>}
       </p>
     )}
     <p className="h-credit">Kroppsmodell: <a href="https://sketchfab.com/3d-models/base-human-9e68c90a0ac14c9eae50a6611cb0ea13" target="_blank" rel="noopener noreferrer">Base Human</a> av krishgamehacker (CC BY-ND)</p>

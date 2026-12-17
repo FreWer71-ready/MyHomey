@@ -92,14 +92,16 @@ export async function loadDaily(days: Range): Promise<Record<DailyMetric, Pt[]>>
       spo2: d(96.5, 0.8, 17), resp_rate: d(14.5, 0.8, 18), vo2max: d(44, 0.8, 19, 3), walking_hr: d(96, 4, 20), hr_avg: d(72, 5, 21), hr_max: d(148, 14, 22),
       exercise_min: d(42, 18, 23), stand_h: d(11, 2, 24), flights: d(9, 5, 25), distance_km: d(7.5, 2.5, 26), active_kcal: d(640, 200, 27), basal_kcal: d(1850, 60, 28),
       bmi: d(27.3, 0.2, 29, 7), bp_sys: d(121, 5, 30, 3), bp_dia: d(78, 4, 31, 3), body_temp: d(36.7, 0.2, 32, 3), wrist_temp: d(36.1, 0.3, 33) };
+    // Demo: dagens steg och aktiv energi är en ögonblicksbild (sparad två timmar efter dygnets mitt), som riktig data från en tidig export
+    for (const k of ['steps', 'active_kcal'] as const) { const l = demoDaily[k][demoDaily[k].length - 1]; if (l) l.u = l.t + 2 * 3_600_000; }
     return Object.fromEntries(DAILY_METRICS.map((k) => [k, plausible(k, demoDaily[k])])) as Record<DailyMetric, Pt[]>;
   }
   try {
     const sb = await createClient();
     const since = new Date(Date.now() - days * DAY).toISOString().slice(0, 10);
-    const { data } = await sb.from('health_daily').select('day,metric,value').gte('day', since).order('day');
-    for (const r of (data ?? []) as { day: string; metric: DailyMetric; value: number }[]) {
-      if (r.metric in empty) empty[r.metric].push({ t: Date.parse(`${r.day}T12:00:00Z`), v: r.value });
+    const { data } = await sb.from('health_daily').select('day,metric,value,updated_at').gte('day', since).order('day');
+    for (const r of (data ?? []) as { day: string; metric: DailyMetric; value: number; updated_at: string }[]) {
+      if (r.metric in empty) empty[r.metric].push({ t: Date.parse(`${r.day}T12:00:00Z`), v: r.value, u: Date.parse(r.updated_at) });
     }
     for (const k of DAILY_METRICS) empty[k] = plausible(k, empty[k]);
   } catch { /* tabellen saknas: inga dygnsvärden */ }

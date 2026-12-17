@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { dedupeWorkouts, doseState, medsToday, freshness, summarizeWorkouts, trendDir, summarizeMeds, withoutToday, mean, plausible, sanePass, fmtDelta, isoWeek, fmtDuration, fmtPace, movingAvg, parseRange, sportKind, sportName, spark, sv, trend, weekStart, weekly, type Pt, type Workout } from './health.ts';
+import { dedupeWorkouts, doseState, isSnapshot, medsToday, freshness, summarizeWorkouts, trendDir, summarizeMeds, withoutToday, mean, plausible, sanePass, fmtDelta, isoWeek, fmtDuration, fmtPace, movingAvg, parseRange, sportKind, sportName, spark, sv, trend, weekStart, weekly, type Pt, type Workout } from './health.ts';
 
 const D = 86_400_000;
 const t0 = Date.parse('2026-12-01T12:00:00Z');
@@ -175,4 +175,14 @@ test('medsToday: tagna av planerade idag', () => {
   const now = Date.parse('2026-12-16T12:00:00Z');
   const d = (at: string, status: string, archived = false) => ({ name: 'A', dose: 1, unit: 'st', status, at, archived });
   assert.deepEqual(medsToday([d('2026-12-16T06:00:00Z', 'Tagen'), d('2026-12-16T19:00:00Z', 'Ej Interagerat'), d('2026-12-15T06:00:00Z', 'Tagen'), d('2026-12-16T06:00:00Z', 'Tagen', true)], now), { taken: 1, planned: 2 });
+});
+
+test('ögonblicksbild: summamått sparade samma dygn tas ur diagram, färdiga dygn behålls', () => {
+  const now = Date.parse('2026-12-17T06:00:00Z'), at = (d: string, h = 12) => Date.parse(`${d}T${String(h).padStart(2, '0')}:00:00Z`);
+  const snap = { t: at('2026-12-16'), v: 5723, u: at('2026-12-16', 13) }, done = { t: at('2026-12-15'), v: 9398, u: at('2026-12-16', 14) };
+  assert.equal(isSnapshot('steps', snap), true); assert.equal(isSnapshot('steps', done), false);
+  assert.equal(isSnapshot('resting_hr', snap), false); assert.equal(isSnapshot('steps', { t: snap.t, v: 1 }), false);
+  const r = withoutToday({ steps: [done, snap], resting_hr: [snap] }, now);
+  assert.deepEqual(r.steps, [done]); assert.deepEqual(r.resting_hr, [snap]);
+  assert.equal(freshness(snap.t, now, true).color, '#FACC15'); assert.equal(freshness(snap.t, now).color, '#4ADE80');
 });
