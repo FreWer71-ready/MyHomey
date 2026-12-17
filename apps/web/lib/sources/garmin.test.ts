@@ -56,6 +56,12 @@ test('garmin: tokenanrop med ApiKey-header; ogiltig nyckel och 429', async () =>
   await assert.rejects(fetchToken('x', NOW, mock(() => json('', 429, { 'retry-after': '120' })).f), (e: GarminError) => e.kind === 'rate' && e.retryAfter === 120);
 });
 
+test('garmin: felsvar visas kort och utan nyckel', async () => {
+  const r = await syncGarmin({ key: 'HEMLIG-NYCKEL-123456', metrics: [] }, NOW, mock(() => json('Internal error for HEMLIG-NYCKEL-123456 \n details', 500)).f);
+  assert.equal(r.status, 'error');
+  assert.equal(r.error, 'Token: Garmin svarade 500 (Internal error for *** details)');
+});
+
 test('garmin: synk hämtar bara valda anrop, återanvänder giltig token, loggar aldrig nyckeln i felet', async () => {
   const m = mock((url) => url.includes('usersummary') ? json({ totalSteps: 4000 }) : json([]));
   const r = await syncGarmin({ key: 'HEMLIG', token: 'tok-giltig', tokenExp: new Date(NOW.getTime() + 3_600_000), metrics: ['steps'] }, NOW, m.f);
