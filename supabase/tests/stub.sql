@@ -8,5 +8,5 @@ create function auth.uid() returns uuid language sql stable as $$ select nullif(
 grant usage on schema auth to anon, authenticated;
 create publication supabase_realtime;
 create schema vault;
-create view vault.decrypted_secrets as select 'homey_ingest_secret'::text as name, 'test-secret'::text as decrypted_secret;
+create view vault.decrypted_secrets as select 'homey_ingest_secret'::text as name, 'test-secret'::text as decrypted_secret union all select 'cron_secret', 'cron-test';
 create schema if not exists extensions;

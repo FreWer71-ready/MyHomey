@@ -23,6 +23,7 @@ import { TransitLegs, tripDelay } from '@/components/TransitTrip';
 import { LeaveIn } from '@/components/LeaveIn';
 import { Briefing } from '@/components/Briefing';
 import { Suspense } from 'react';
+import { GarminCards } from '@/components/GarminCards';
 import { earlierLabel, onPlan, progress } from '@/lib/transit';
 import type { TransitLeg } from '@/lib/transit';
 import { HourStrip } from '@/components/HourStrip';
@@ -1072,6 +1073,9 @@ export default async function HomePage() {
         </div>
 
       </div>
+
+      {/* GARMIN: ett kort per hushållsmedlem som kopplat sitt konto (Inställningar); inget kort om ingen kopplat. */}
+      <GarminCards />
 
       {/* SNABBVAL: fast underst ovanpå innehållet i alla dashboards (utanför HomeShells förskjutna ram, `footer`, eftersom
           transform och skrollrutor bryter både sticky och fixed), med luft under sidan. Bara det mest använda, resten på Styrning. */}
