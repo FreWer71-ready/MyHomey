@@ -203,7 +203,7 @@ export function BodyHud({ items, scale, waterPct, fatPct, heightCm, updated }: {
         const inner = (
           <>
             <p className="h-label">{it.label}{it.fresh && <span className="sr-only"> ({it.fresh.text})</span>}</p>
-            <p className={`h-num ${it.beat ? 'h-beat' : ''}`} style={{ ...(it.fresh && it.fresh.days >= 7 ? { opacity: 0.5 } : {}), ...(it.tint ? { color: it.tint } : {}), ...(it.beat ? { ['--beat' as string]: `${(60 / it.beat).toFixed(3)}s` } : {}) }}>{it.value}<span className="h-unit">{it.unit}</span>{it.trend && <TrendIcon dir={it.trend.dir} label={it.trend.text} />}{it.fresh && <i aria-hidden className="h-fresh !ml-1.5 !mr-0" style={{ background: it.fresh.color }} />}</p>
+            <p className={`h-num ${it.beat ? 'h-beat' : ''}`} style={{ ...(it.fresh && it.fresh.hours >= 168 ? { opacity: 0.5 } : {}), ...(it.tint ? { color: it.tint } : {}), ...(it.beat ? { ['--beat' as string]: `${(60 / it.beat).toFixed(3)}s` } : {}) }}>{it.value}<span className="h-unit">{it.unit}</span>{it.trend && <TrendIcon dir={it.trend.dir} label={it.trend.text} />}{it.fresh && <i aria-hidden className="h-fresh !ml-1.5 !mr-0" style={{ background: it.fresh.color }} />}</p>
             {it.sub && <p className="h-muted text-[0.75rem] font-semibold leading-tight">{it.sub}</p>}
             {it.note && <p className="text-[0.75rem] font-semibold leading-tight" style={{ color: it.fresh?.color }}>{it.note}</p>}
           </>

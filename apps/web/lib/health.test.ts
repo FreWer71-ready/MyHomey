@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { dedupeWorkouts, doseState, isSnapshot, medsToday, freshness, summarizeWorkouts, trendDir, summarizeMeds, withoutToday, mean, plausible, sanePass, fmtDelta, isoWeek, fmtDuration, fmtPace, movingAvg, parseRange, sportKind, sportName, spark, sv, trend, weekStart, weekly, type Pt, type Workout } from './health.ts';
+import { dedupeWorkouts, doseState, asOfDaily, isSnapshot, medsToday, freshness, summarizeWorkouts, trendDir, summarizeMeds, withoutToday, mean, plausible, sanePass, fmtDelta, isoWeek, fmtDuration, fmtPace, movingAvg, parseRange, sportKind, sportName, spark, sv, trend, weekStart, weekly, type Pt, type Workout } from './health.ts';
 
 const D = 86_400_000;
 const t0 = Date.parse('2026-12-01T12:00:00Z');
@@ -147,14 +147,6 @@ test('withoutToday: idag tas bort utom sömn', () => {
   assert.deepEqual(r.steps.map((p) => p.v), [9000]); assert.deepEqual(r.sleep_h.map((p) => p.v), [7]);
 });
 
-test('freshness: färg och text efter ålder', () => {
-  const now = Date.parse('2026-12-16T12:00:00Z'), at = (day: string) => Date.parse(`${day}T12:00:00Z`);
-  assert.deepEqual(freshness(at('2026-12-16'), now), { days: 0, color: '#4ADE80', text: 'idag' });
-  assert.equal(freshness(at('2026-12-15'), now).text, 'igår');
-  assert.equal(freshness(at('2026-12-14'), now).color, '#A3E635');
-  assert.equal(freshness(at('2026-12-11'), now).color, '#FACC15');
-  assert.deepEqual(freshness(at('2026-12-09'), now), { days: 7, color: '#7C7C7C', text: '7 d sedan' });
-});
 
 test('trendDir: tredjedelssnitt, jämnt och med tröskel', () => {
   const p = (vs: number[]) => vs.map((v, i) => ({ t: i * 86_400_000, v }));
@@ -184,5 +176,13 @@ test('ögonblicksbild: summamått sparade samma dygn tas ur diagram, färdiga dy
   assert.equal(isSnapshot('resting_hr', snap), false); assert.equal(isSnapshot('steps', { t: snap.t, v: 1 }), false);
   const r = withoutToday({ steps: [done, snap], resting_hr: [snap] }, now);
   assert.deepEqual(r.steps, [done]); assert.deepEqual(r.resting_hr, [snap]);
-  assert.equal(freshness(snap.t, now, true).color, '#FACC15'); assert.equal(freshness(snap.t, now).color, '#4ADE80');
+  assert.equal(asOfDaily(snap), snap.u); assert.equal(asOfDaily(done), Date.parse('2026-12-15T23:00:00Z'));
+});
+
+test('freshness: timgränser grönt/gult/orange/grått', () => {
+  const now = Date.parse('2026-12-17T12:00:00Z'), ago = (h: number) => now - h * 3_600_000;
+  assert.equal(freshness(ago(0.5), now).text, 'nyss'); assert.equal(freshness(ago(1.9), now).color, '#4ADE80');
+  assert.equal(freshness(ago(2), now).color, '#FACC15'); assert.equal(freshness(ago(4.9), now).color, '#FACC15');
+  assert.equal(freshness(ago(5), now).color, '#FF9A3C'); assert.equal(freshness(ago(7.9), now).color, '#FF9A3C');
+  assert.equal(freshness(ago(8), now).color, '#7C7C7C'); assert.equal(freshness(ago(30), now).text, '1 d sedan'); assert.equal(freshness(ago(6), now).text, '6 tim sedan');
 });

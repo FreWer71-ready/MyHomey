@@ -8,7 +8,7 @@ import { loadBody, loadDaily, loadMeds, loadWorkouts } from '@/lib/health-source
 import { stravaState, syncStrava } from '@/lib/strava-source';
 import { syncDue } from '@/lib/strava-map';
 import { BASE_PATH } from '@/lib/paths';
-import { RANGES, fmtDelta, CUMULATIVE, clockSv, freshness, isSnapshot, medsToday, mean, trendDir, withoutToday, summarizeMeds, latest, movingAvg, parseRange, sv, type Pt } from '@/lib/health';
+import { RANGES, fmtDelta, CUMULATIVE, asOfDaily, clockSv, freshness, whenSv, isSnapshot, medsToday, mean, trendDir, withoutToday, summarizeMeds, latest, movingAvg, parseRange, sv, type Pt } from '@/lib/health';
 
 export const dynamic = 'force-dynamic';
 
@@ -33,7 +33,7 @@ export default async function HalsaPage({ searchParams }: { searchParams: Promis
   const meds = summarizeMeds(medDoses, now);
   // Läget Nu: när dygnsdatan senast sparades (visar hur aktuell siffrorna är)
   const savedAt = Math.max(0, ...Object.values(dailyAll).flat().map((p) => p.u ?? 0));
-  const updated = nowMode && savedAt > 0 ? `Dygnsdata sparad ${freshness(savedAt, now).text} kl ${clockSv(savedAt)}` : undefined;
+  const updated = nowMode && savedAt > 0 ? `Dygnsdata sparad ${whenSv(savedAt, now)}` : undefined;
   // Träning: sammanfattning för vald period (Nu = senaste 7 d)
   const wDays = nowMode ? 7 : days;
   const periodWorkouts = workouts.filter((w) => Date.parse(w.startedAt) >= now - wDays * DAY);
@@ -87,10 +87,11 @@ export default async function HalsaPage({ searchParams }: { searchParams: Promis
   }
   // "Nu": färg efter hur gammalt senaste värdet är (grönt → gult, grått = ej aktuellt)
   if (nowMode) {
-    const at: Record<string, number | undefined> = { sleep: sleep?.t, vo2: vo2?.t, weight: weightNow?.t, waist: waist?.t, fat: fatNow?.t, steps: steps?.t, rhr: rhr?.t,
-      muscle: muscleNow?.t, basal: basal?.t, active: active?.t, water: waterNow?.t };
+    const d = (p: Pt | null) => (p ? asOfDaily(p) : undefined); // dygnsvärden: per ögonblicksbildens tid eller dygnets slut
+    const at: Record<string, number | undefined> = { sleep: d(sleep), vo2: d(vo2), weight: weightNow?.t, waist: d(waist), fat: fatNow?.t, steps: d(steps), rhr: d(rhr),
+      muscle: muscleNow?.t, basal: d(basal), active: d(active), water: waterNow?.t };
     const note: Record<string, string | undefined> = { steps: snapNote('steps', steps), basal: snapNote('basal_kcal', basal), active: snapNote('active_kcal', active) };
-    for (const h of hud) { const t = at[h.key]; if (t) { h.note = note[h.key]; h.fresh = freshness(t, now, !!h.note); } }
+    for (const h of hud) { const t = at[h.key]; if (t) { h.note = note[h.key]; h.fresh = freshness(t, now); } }
   }
   // Jämn fördelning av måtten på varje sida (2–5 st), uppifrån och ned
   for (const side of ['l', 'r'] as const) {
@@ -100,7 +101,7 @@ export default async function HalsaPage({ searchParams }: { searchParams: Promis
 
   // ----- Övriga mått (inte knutna till en kroppsdel): grupperade rutor, bara de som har data -----
   const tile = (key: string, label: string, pts: Pt[], unit: string, d: number, color: string, value?: string): Tile | null =>
-    pts.length > 0 ? { key, label, pts, unit, d, color, value, note: nowMode ? snapNote(key, pts[pts.length - 1]) : undefined } : null;
+    pts.length > 0 ? { key, label, pts, unit, d, color, value, note: nowMode ? snapNote(key, pts[pts.length - 1]) : undefined, at: nowMode && key === 'bone' ? pts[pts.length - 1].t : undefined } : null;
   const bp = latest(daily.bp_sys), bpd = latest(daily.bp_dia);
   const groups: TileGroup[] = ([
     { title: 'Hjärta och andning', tiles: [
@@ -154,7 +155,7 @@ export default async function HalsaPage({ searchParams }: { searchParams: Promis
           )}
 
           <div className="h-a-main flex min-w-0 flex-col gap-3.5">
-          {night && <SleepPhases vals={phases} total={nowMode ? night.v : mean(daily.sleep_h)} latestOnly={nowMode} nights={daily.sleep_h.length} last={{ v: night.v, day: night.t }} period={`senaste ${period(days).replace('på ', '')}`} />}
+          {night && <SleepPhases vals={phases} total={nowMode ? night.v : mean(daily.sleep_h)} latestOnly={nowMode} nights={daily.sleep_h.length} last={{ v: night.v, day: night.t, asOf: asOfDaily(night) }} period={`senaste ${period(days).replace('på ', '')}`} />}
           <WorkoutsSection workouts={periodWorkouts} days={wDays} period={nowMode ? 'senaste 7 d' : `senaste ${period(days).replace('på ', '')}`} />
           <MedsCard meds={meds} today={medsToday(medDoses, now)} />
           <TileGrid groups={groups} now={now} latestOnly={nowMode} period={nowMode ? 'senaste värde' : `senaste ${period(days).replace('på ', '')}`} />
