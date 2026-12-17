@@ -75,13 +75,20 @@ export function parseToken(body: string, now: Date): { token: string; exp: Date 
   return { token, exp: new Date(now.getTime() + (secs ? Math.min(secs, 86_400) : 82_800) * 1000) };
 }
 
-function fail(res: Response, what: string): never {
+/** Kort, rensad text ur ett felsvar (högst 120 tecken) så att orsaken syns i Inställningar; nyckel och token tas bort. */
+async function snippet(res: Response, secrets: string[]): Promise<string> {
+  let t = (await res.text().catch(() => '')).replace(/\s+/g, ' ').trim().slice(0, 120);
+  for (const s of secrets) if (s) t = t.split(s).join('***');
+  return t ? ` (${t})` : '';
+}
+
+async function fail(res: Response, what: string, secrets: string[] = []): Promise<never> {
   const ra = Number(res.headers.get('retry-after'));
   const retryAfter = Number.isFinite(ra) && ra > 0 ? ra : undefined;
   if (res.status === 429) throw new GarminError('rate', 'Garmin begränsar anropen just nu (429)', 429, retryAfter);
   if (res.status === 401) throw new GarminError('auth', `${what}: ej behörig (401)`, 401);
   if (res.status === 403) throw new GarminError('auth', `${what}: nekad (403)`, 403);
-  throw new GarminError('server', `${what}: Garmin svarade ${res.status}`, res.status, retryAfter);
+  throw new GarminError('server', `${what}: Garmin svarade ${res.status}${await snippet(res, secrets)}`, res.status, retryAfter);
 }
 
 async function call(f: Fetch, url: string, init: RequestInit): Promise<Response> {
@@ -94,16 +101,16 @@ async function call(f: Fetch, url: string, init: RequestInit): Promise<Response>
 
 /** Byter API-nyckeln mot en access-token. 400/401/403 = nyckeln är ogiltig eller har gått ut. */
 export async function fetchToken(apiKey: string, now = new Date(), f: Fetch = fetch): Promise<{ token: string; exp: Date }> {
-  const res = await call(f, GARMIN_TOKEN_URL, { method: 'POST', headers: { Authorization: `ApiKey ${apiKey}` } });
+  const res = await call(f, GARMIN_TOKEN_URL, { method: 'POST', headers: { Authorization: `ApiKey ${apiKey}`, Accept: 'application/json' } });
   if (res.status === 400 || res.status === 401 || res.status === 403) throw new GarminError('invalid', `Garmin avvisade nyckeln (${res.status}). Skapa en ny i Garmin Connect.`, res.status);
-  if (!res.ok) fail(res, 'Token');
+  if (!res.ok) await fail(res, 'Token', [apiKey]);
   return parseToken(await res.text(), now);
 }
 
 async function getJson(f: Fetch, token: string, path: string, what: string): Promise<unknown> {
   const res = await call(f, `${GARMIN_BASE}${path}`, { headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' } });
   if (res.status === 204 || res.status === 404) return null;
-  if (!res.ok) fail(res, what);
+  if (!res.ok) await fail(res, what, [token]);
   try { return await res.json(); } catch { return null; }
 }
 
