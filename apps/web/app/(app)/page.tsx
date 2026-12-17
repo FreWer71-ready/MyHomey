@@ -928,7 +928,7 @@ export default async function HomePage() {
         })()}
 
         {/* VARNINGAR: en kompakt rad över hela bredden. Den viktigaste dominerar (bärnsten/röd), övriga dämpas, resten bakom "+N". */}
-        <section aria-label="Varningar" className={`order-2 min-w-0 md:col-span-2 lg:order-none ${kpiOn ? 'lg:col-span-8' : 'lg:col-span-12'} lg:row-start-2 cols2:lg:col-span-2 cols2:lg:row-start-2`}>
+        <section aria-label="Varningar" className={`order-2 min-w-0 md:col-span-2 lg:order-none ${kpiOn ? 'lg:col-span-8' : 'lg:col-span-12'} lg:row-start-2 ${kpiOn ? 'cols2:lg:col-span-1 cols2:lg:col-start-1' : 'cols2:lg:col-span-2'} cols2:lg:row-start-2`}>
           {/* Läs upp rapport (webbläsarens röst, startar vid tryck) och Hitta mobilen (ntfy) till höger i raden; tomma utan talsyntes. */}
           {(() => {
             const actions = (
@@ -952,7 +952,7 @@ export default async function HomePage() {
 
         {/* NÄRVARO (höger, egen yta): vem är hemma, var de andra är. Källa (Life360/Smart Presence) visas på Hitta. */}
         {(people.length > 0 || (calFocus && outTemp != null)) && (
-          <div className={`order-2 min-w-0 md:col-span-2 lg:order-none ${kpiOn ? 'lg:col-span-4 lg:col-start-9 lg:row-start-2 lg:self-center' : 'lg:col-span-4 lg:col-start-9 lg:row-start-1 lg:self-start 2xl:col-span-3 2xl:col-start-10'} cols2:lg:col-span-1 cols2:2xl:col-span-1 cols2:lg:col-start-2 cols2:lg:row-start-1 flex flex-col gap-3`}>
+          <div className={`order-2 min-w-0 md:col-span-2 lg:order-none ${kpiOn ? 'lg:col-span-4 lg:col-start-9 lg:row-start-2 lg:self-center' : 'lg:col-span-4 lg:col-start-9 lg:row-start-1 lg:self-start 2xl:col-span-3 2xl:col-start-10'} cols2:lg:col-span-1 cols2:2xl:col-span-1 cols2:lg:col-start-2 ${kpiOn ? 'cols2:lg:row-start-2' : 'cols2:lg:row-start-1'} flex flex-col gap-3`}>
           {/* Kalenderfokus (Ulrika): utetemperaturen stort överst till höger, i klockans storlek men vit. */}
           {calFocus && outTemp != null && (
             <Link href="/vader" aria-label={`Ute ${fmtTemp(outTemp)}. Visa väderprognosen.`}
