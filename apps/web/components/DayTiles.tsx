@@ -1,8 +1,8 @@
 import { Curve } from '@/components/HealthParts';
-import { fmtDay, freshness, mean, sv, type Pt } from '@/lib/health';
+import { asOfDaily, fmtDay, freshness, mean, sv, type Pt } from '@/lib/health';
 
 // Dygnsmått utan egen plats på kroppen (Apple Hälsa, Withings): rutor med senaste värde och en liten kurva. Bara rutor med data visas.
-export type Tile = { key: string; label: string; pts: Pt[]; unit: string; d: number; color: string; value?: string; note?: string };
+export type Tile = { key: string; label: string; pts: Pt[]; unit: string; d: number; color: string; value?: string; note?: string; at?: number };
 export type TileGroup = { title: string; tiles: Tile[] };
 
 const num = (v: number, d: number) => (d === 0 ? String(Math.round(v)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') : sv(v, d));
@@ -19,11 +19,11 @@ export function TileGrid({ groups, now, period, latestOnly = false }: { groups: 
               const last = t.pts[t.pts.length - 1];
               const stale = now - last.t > 3 * 86_400_000;
               const avg = mean(t.pts);
-              const fr = freshness(last.t, now, !!t.note);
+              const fr = freshness(t.at ?? asOfDaily(last), now);
               return (
                 <li key={t.key} className="h-tile">
                   <p className="h-label !text-[0.6875rem]">{t.label}</p>
-                  <p className="h-num pt-1.5 text-[1.625rem]" style={latestOnly && fr.days >= 7 ? { opacity: 0.5 } : undefined}>{t.value ?? num(last.v, t.d)}{t.unit ? <span className="h-unit">{t.unit}</span> : null}</p>
+                  <p className="h-num pt-1.5 text-[1.625rem]" style={latestOnly && fr.hours >= 168 ? { opacity: 0.5 } : undefined}>{t.value ?? num(last.v, t.d)}{t.unit ? <span className="h-unit">{t.unit}</span> : null}</p>
                   <p className="h-muted text-[0.6875rem] font-medium">
                     {latestOnly ? <><i aria-hidden className="h-fresh" style={{ background: fr.color }} />{fr.text}{t.note ? ` · ${t.note}` : ''}</> : stale ? `senast ${fmtDay(last.t)} · ` : ''}{!latestOnly && t.pts.length >= 2 && avg !== null && t.key !== 'bp' ? `snitt ${num(avg, t.d)}` : ''}
                   </p>
@@ -46,9 +46,9 @@ const PHASES = [
 /** Sömnen som ett segmenterat band: djup, REM, kärn och vaken, som snitt per natt under perioden. `vals` i timmar; saknade faser utelämnas.
  *  `last` = senaste natten (visas som en rad under bandet). */
 export function SleepPhases({ vals, total, period, nights, last, latestOnly = false }: {
-  vals: Partial<Record<(typeof PHASES)[number]['k'], number>>; total: number | null; period: string; nights: number; last: { v: number; day: number } | null; latestOnly?: boolean;
+  vals: Partial<Record<(typeof PHASES)[number]['k'], number>>; total: number | null; period: string; nights: number; last: { v: number; day: number; asOf: number } | null; latestOnly?: boolean;
 }) {
-  const fr = last ? freshness(last.day, Date.now()) : null;
+  const fr = last ? freshness(last.asOf, Date.now()) : null;
   const ph = PHASES.filter((p) => (vals[p.k] ?? 0) > 0);
   if (ph.length === 0) return null;
   const sum = ph.reduce((a, p) => a + (vals[p.k] ?? 0), 0);

@@ -264,17 +264,28 @@ export function withoutToday<T extends string>(daily: Record<T, Pt[]>, now: numb
   return out;
 }
 
-// --- Färskhet (läget "Nu"): hur gammalt det senaste värdet är ---
-export type Fresh = { days: number; color: string; text: string };
-/** Grönt (idag/igår) → limegrönt (2 d) → gult (3–6 d) → grått (7 d eller äldre, ej aktuellt). Dagar räknas i Stockholmstid. */
-export function freshness(t: number, now: number, partial = false): Fresh {
-  const days = Math.max(0, Math.round((Date.parse(stockholmDay(now)) - Date.parse(stockholmDay(t))) / 86_400_000));
-  const color = days >= 7 ? '#7C7C7C' : partial || days >= 3 ? '#FACC15' : days === 2 ? '#A3E635' : '#4ADE80'; // ofullständigt dygn (ögonblicksbild) aldrig grönt
-  return { days, color, text: days === 0 ? 'idag' : days === 1 ? 'igår' : `${days} d sedan` };
+// --- Färskhet (läget "Nu"): hur gammalt det senaste värdet är, i timmar ---
+export type Fresh = { hours: number; color: string; text: string };
+/** Grönt under 2 tim, gult 2–5, orange 5–8, grått 8 tim och mer (ej aktuellt). */
+export function freshness(asOf: number, now: number): Fresh {
+  const hours = Math.max(0, (now - asOf) / 3_600_000);
+  const color = hours < 2 ? '#4ADE80' : hours < 5 ? '#FACC15' : hours < 8 ? '#FF9A3C' : '#7C7C7C';
+  const text = hours < 1 ? 'nyss' : hours < 24 ? `${Math.floor(hours)} tim sedan` : `${Math.floor(hours / 24)} d sedan`;
+  return { hours, color, text };
 }
 export const FRESH_LEGEND: { color: string; text: string }[] = [
-  { color: '#4ADE80', text: 'idag/igår' }, { color: '#A3E635', text: '2 d' }, { color: '#FACC15', text: '3–6 d' }, { color: '#7C7C7C', text: 'äldre' },
+  { color: '#4ADE80', text: '< 2 tim' }, { color: '#FACC15', text: '2–5 tim' }, { color: '#FF9A3C', text: '5–8 tim' }, { color: '#7C7C7C', text: '8 tim +' },
 ];
+/** Första ögonblicket efter svenskt dygn `day` (YYYY-MM-DD). */
+const endOfDay = (day: string): number => [22, 23].map((h) => Date.parse(`${day}T${h}:00:00Z`)).find((ms) => stockholmDay(ms) !== day) ?? Date.parse(`${day}T23:00:00Z`);
+/** Tidpunkten ett dygnsvärde gäller "per": sparades det samma dygn är det läget då (ögonblicksbild), annars dygnets slut. */
+export const asOfDaily = (p: Pt): number => (p.u !== undefined && stockholmDay(p.u) === stockholmDay(p.t) ? p.u : endOfDay(stockholmDay(p.t)));
+/** "idag kl 14:42", "igår kl 14:42" eller "12 dec kl 14:42". */
+export function whenSv(ms: number, now: number): string {
+  const d = stockholmDay(ms), today = stockholmDay(now);
+  const word = d === today ? 'idag' : d === stockholmDay(now - 86_400_000) ? 'igår' : fmtDay(ms);
+  return `${word} kl ${clockSv(ms)}`;
+}
 
 /** Trendriktning för pilen vid ett mått: snitt av periodens sista tredjedel mot första tredjedelen (jämnare än första mot sista värdet). Under sex punkter: första mot sista. */
 export function trendDir(pts: Pt[], eps = 0): { dir: 'up' | 'down' | 'flat'; delta: number } | null {
