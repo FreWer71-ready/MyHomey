@@ -41,6 +41,13 @@ Lokalt demoläge utan Supabase: `DEMO_DATA=$PWD/demo/demo.json npm run dev` (bar
 - Nås på **https://trand.se/mydashboard** – projektet `trand-se` skriver om `/mydashboard/*` till `myhomey.vercel.app` (appen har `basePath: /mydashboard`).
 - Supabase Auth → URL Configuration måste tillåta `https://trand.se/mydashboard/**`.
 
+## Datakällor per användare (Garmin)
+
+- Varje användare kopplar sitt eget Garmin-konto i **Inställningar → Garmin**: skapa en Personal API Key i Garmin Connect (webben) och klistra in den. Nyckeln krypteras på servern (AES-256-GCM, `SOURCES_ENC_KEY`), skickas aldrig till webbläsaren och loggas aldrig.
+- pg_cron anropar `POST /api/refresh?what=garmin` en gång i timmen (`cron_secret` ur Vault). Jobbet byter nyckeln mot en access-token (giltig 24 h, förnyas automatiskt), hämtar steg, sömn, puls, Body Battery, stress och senaste aktivitet och sparar resultatet i `source_cache`. Hem läser bara därifrån. Vid fel gäller backoff (10 min, 20, 40 … högst 6 h; 429 följer `Retry-After`) och status syns i Inställningar. Ogiltig eller utgången nyckel stoppar hämtningen tills en ny nyckel lagts in.
+- Admin: `update public.app_users set is_admin = true where email = '<e-post>';` ger en lista över vilka som kopplat vad (aldrig nycklar).
+- Miljövariabel: `SOURCES_ENC_KEY` (se `apps/web/.env.example`), samma värde i båda Vercel-projekten. Strukturen (`data_sources`, `source_cache`, `lib/sources/`) är generell; nästa källa blir en Android-webhook (Tasker).
+
 ## Tester
 
 ```bash

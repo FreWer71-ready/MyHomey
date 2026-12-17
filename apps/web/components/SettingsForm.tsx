@@ -5,6 +5,8 @@ import { saveSettings } from '@/app/actions/settings';
 import { COLOR_SCHEMES, MAX_QUICK, PAGES, pageOn, type ColorScheme, type Settings } from '@/lib/settings';
 import { Icon } from './Icon';
 import { iconFor } from './ActionTiles';
+import { GarminSettings } from './GarminSettings';
+import type { AdminSourceRow, MySource } from '@/lib/sources/types';
 
 type Defaults = { greetName: string; colors: ColorScheme; fixedPriceOre: number; road: boolean };
 
@@ -66,8 +68,8 @@ const Section = ({ title, children }: { title: string; children: React.ReactNode
 );
 
 /** Formuläret på Inställningar. Allt sparas på en gång med Spara. */
-export function SettingsForm({ initial, quick, people, defaults, envBirthdays, envPhones, ntfyServer }: {
-  initial: Settings; quick: string[]; people: string[]; defaults: Defaults;
+export function SettingsForm({ initial, quick, people, defaults, envBirthdays, envPhones, ntfyServer, garmin }: {
+  initial: Settings; garmin: { mine: MySource | null; configured: boolean; admin: AdminSourceRow[] | null }; quick: string[]; people: string[]; defaults: Defaults;
   envBirthdays: { name: string; date: string }[]; envPhones: string[]; ntfyServer: string;
 }) {
   const [s, setS] = useState<Settings>(initial);
@@ -128,9 +130,10 @@ export function SettingsForm({ initial, quick, people, defaults, envBirthdays, e
   const HAS: Record<string, string> = { '/': 'hem', '/favoriter': 'favoriter', '/energi': 'energi', '/pendling': 'pendling' };
   const tiles = [
     ...PAGES.filter((p) => pageOn(s.hiddenPages, p.href) && HAS[p.href]).map((p) => ({ id: HAS[p.href], label: p.label })),
+    { id: 'garmin', label: 'Garmin' },
     { id: 'allmant', label: 'Utseende' },
   ];
-  const titles: Record<string, string> = { hem: 'Hem', favoriter: 'Styrning', energi: 'Energi', pendling: 'Pendling', allmant: 'Utseende' };
+  const titles: Record<string, string> = { hem: 'Hem', favoriter: 'Styrning', energi: 'Energi', pendling: 'Pendling', garmin: 'Garmin', allmant: 'Utseende' };
 
   return (
     <div className="flex flex-col gap-5 pb-28">
@@ -159,9 +162,9 @@ export function SettingsForm({ initial, quick, people, defaults, envBirthdays, e
 
       {open && (
         <Dialog title={titles[open] ?? 'Inställningar'} onClose={() => setOpen(null)} footer={<>
-          {msg && <span role="status" className={`mr-auto text-[0.9375rem] font-semibold ${msg.ok ? 'text-ok' : 'text-danger'}`}>{msg.text}</span>}
+          {msg && open !== 'garmin' && <span role="status" className={`mr-auto text-[0.9375rem] font-semibold ${msg.ok ? 'text-ok' : 'text-danger'}`}>{msg.text}</span>}
           <button type="button" onClick={() => setOpen(null)} className="pill min-h-12 px-5">Stäng</button>
-          <button type="button" onClick={() => save(true)} disabled={busy || !dirty} className={`pill min-h-12 !bg-sun px-6 font-bold !text-ink disabled:opacity-40 ${busy ? 'animate-pulse' : ''}`}>{busy ? 'Sparar …' : 'Spara'}</button>
+          {open !== 'garmin' && <button type="button" onClick={() => save(true)} disabled={busy || !dirty} className={`pill min-h-12 !bg-sun px-6 font-bold !text-ink disabled:opacity-40 ${busy ? 'animate-pulse' : ''}`}>{busy ? 'Sparar …' : 'Spara'}</button>}
         </>}>
           {open === 'hem' && (<>
       <Section title="Snabbval på Hem">
@@ -291,6 +294,7 @@ export function SettingsForm({ initial, quick, people, defaults, envBirthdays, e
       </Section>
 
           </>)}
+          {open === 'garmin' && <GarminSettings initial={garmin.mine} configured={garmin.configured} admin={garmin.admin} />}
           {open === 'allmant' && (<>
       <Section title="Färgschema">
         <div className="flex flex-col gap-1.5" role="radiogroup" aria-label="Färgschema">

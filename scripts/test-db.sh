@@ -21,4 +21,5 @@ cat "$ROOT/supabase/tests/stub.sql" $(ls "$ROOT"/supabase/migrations/*.sql | gre
 "${P[@]}" -f "$ROOT/supabase/tests/rls.test.sql"
 "${P[@]}" -f "$ROOT/supabase/tests/briefing.test.sql"
 "${P[@]}" -f "$ROOT/supabase/tests/health.test.sql"
+"${P[@]}" -f "$ROOT/supabase/tests/sources.test.sql"
 echo "Alla databastester OK"

@@ -3,10 +3,12 @@ import { buildCalendar, calendarConfigured } from '@/lib/calendar-source';
 import { monthsWindow } from '@/lib/calendar-view';
 import { calKey, household, writeSnapshot } from '@/lib/snapshot-source';
 import { createClient, SUPABASE_URL } from '@/lib/supabase/server';
+import { encryptionConfigured } from '@/lib/crypto';
+import { syncAllGarmin } from '@/lib/sources-source';
 
 // Hämtar data i förväg och sparar den i tabellen snapshots, så att Hem läser färdigt i stället för att anropa källorna.
 // Anropas av pg_cron (header x-refresh-secret = cron_secret ur Vault; databasen kontrollerar den, webben sparar ingen egen)
-// och av knappen "Hämta färsk data" (inloggad). ?what=trafik | cal | all (standard all).
+// och av knappen "Hämta färsk data" (inloggad). ?what=trafik | cal | all (standard all) | garmin (varje timme, bara med nyckel: alla användares Garmin-data).
 export const dynamic = 'force-dynamic';
 export const maxDuration = 30;
 
@@ -37,6 +39,17 @@ export async function POST(req: Request) {
       const cal = await buildCalendar(range).catch(() => null);
       done[calKey(range)] = !!cal && await writeSnapshot(household(), calKey(range), cal, secret);
     }
+  }
+
+  // Datakällor per användare (Garmin): bara bakgrundsjobbet, ingår inte i all. Utan SOURCES_ENC_KEY görs inget (inga felmarkeringar).
+  if (what === 'garmin' && secret) {
+    if (!encryptionConfigured()) {
+      console.info('Garmin: SOURCES_ENC_KEY saknas, hoppar över');
+      return NextResponse.json({ ok: true, skipped: 'SOURCES_ENC_KEY saknas' });
+    }
+    const g = await syncAllGarmin(secret).catch(() => null);
+    console.info(`Garmin due=${g?.due ?? '?'} ok=${g?.ok ?? '?'} fel=${g?.failed ?? '?'} ms=${Date.now() - t0}`);
+    return NextResponse.json({ ok: !!g && g.failed === 0, ...g, ms: Date.now() - t0 }, { status: g && g.failed === 0 ? 200 : 207 });
   }
 
   const ok = Object.values(done).every(Boolean);
