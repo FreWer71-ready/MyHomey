@@ -1074,8 +1074,9 @@ export default async function HomePage() {
 
       </div>
 
-      {/* GARMIN: ett kort per hushållsmedlem som kopplat sitt konto (Inställningar); inget kort om ingen kopplat. */}
-      <GarminCards />
+      {/* GARMIN: ett kort per hushållsmedlem som kopplat sitt konto (Inställningar); inget kort om ingen kopplat.
+          Bara på mobil (under 768 px): surfplattan/datorn är en skärm som ska rymma hela Hem utan att skrolla. */}
+      <div className="md:hidden"><GarminCards /></div>
 
       {/* SNABBVAL: fast underst ovanpå innehållet i alla dashboards (utanför HomeShells förskjutna ram, `footer`, eftersom
           transform och skrollrutor bryter både sticky och fixed), med luft under sidan. Bara det mest använda, resten på Styrning. */}
