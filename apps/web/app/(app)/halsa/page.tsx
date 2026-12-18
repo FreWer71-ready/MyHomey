@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { after } from 'next/server';
 import WorkoutsSection from '@/components/WorkoutsSection';
 import MedsCard from '@/components/MedsCard';
+import EkgStrip, { type EkgSeries } from '@/components/EkgStrip';
 import { SleepPhases, TileGrid, type Tile, type TileGroup } from '@/components/DayTiles';
 import { BodyHud, type HudChart, type HudItem } from '@/components/HealthParts';
 import { loadBody, loadDaily, loadMeds, loadWorkouts } from '@/lib/health-source';
@@ -119,6 +120,10 @@ export default async function HalsaPage({ searchParams }: { searchParams: Promis
       tile('body_temp', 'Kroppstemp.', daily.body_temp, '°C', 1, C.body), tile('wrist_temp', 'Handled, natt', daily.wrist_temp, '°C', 1, C.sleep),
     ] },
   ] as { title: string; tiles: (Tile | null)[] }[]).map((g) => ({ title: g.title, tiles: g.tiles.filter((t): t is Tile => t !== null) })).filter((g) => g.tiles.length > 0);
+  // EKG-remsa: Hjärta och Rörelse som ett gemensamt, rullande diagram (inte i "Nu": där finns bara enstaka värden). Kropp förblir rutor.
+  const ekg: EkgSeries[] = nowMode ? [] : groups.filter((g) => g.title !== 'Kropp').flatMap((g) => g.tiles).filter((t) => t.pts.length >= 2);
+  const useEkg = ekg.length >= 2;
+  const tileGroups = useEkg ? groups.filter((g) => g.title === 'Kropp') : groups;
   const night = latest(daily.sleep_h);
   const atNight = (pts: Pt[]) => (night ? pts.find((p) => Math.abs(p.t - night.t) < DAY / 2)?.v : undefined);
   const val = (pts: Pt[]) => (nowMode ? atNight(pts) : mean(pts) ?? undefined);
@@ -158,10 +163,12 @@ export default async function HalsaPage({ searchParams }: { searchParams: Promis
           {night && <SleepPhases vals={phases} total={nowMode ? night.v : mean(daily.sleep_h)} latestOnly={nowMode} nights={daily.sleep_h.length} last={{ v: night.v, day: night.t, asOf: asOfDaily(night) }} period={`senaste ${period(days).replace('på ', '')}`} />}
           <WorkoutsSection workouts={periodWorkouts} days={wDays} period={nowMode ? 'senaste 7 d' : `senaste ${period(days).replace('på ', '')}`} />
           <MedsCard meds={meds} today={medsToday(medDoses, now)} />
-          <TileGrid groups={groups} now={now} latestOnly={nowMode} period={nowMode ? 'senaste värde' : `senaste ${period(days).replace('på ', '')}`} />
+          <TileGrid groups={tileGroups} now={now} latestOnly={nowMode} period={nowMode ? 'senaste värde' : `senaste ${period(days).replace('på ', '')}`} />
 
           </div>
         </div>
+
+        {useEkg && <EkgStrip series={ekg} period={period(days).replace('på ', '')} initial={(['hr_avg', 'spo2', 'exercise_min', 'distance_km'].filter((k) => ekg.some((e) => e.key === k)).length ? ['hr_avg', 'spo2', 'exercise_min', 'distance_km'] : ekg.slice(0, 3).map((e) => e.key))} />}
 
         {strava?.configured && !strava.connected && (
           <a href={`${BASE_PATH}/api/strava/login`} className="h-card flex min-h-14 items-center justify-between gap-3 text-[1.0625rem] font-semibold">

@@ -72,6 +72,9 @@ Svara och skriv på svenska (kommentarer, UI-text, commit-meddelanden).
 - **Hämtning:** pg_cron varje timme (minut 7) → `/api/refresh?what=garmin` (ingår inte i `all`); utan `SOURCES_ENC_KEY` görs inget. Backoff 10/20/40 min … 6 h, 429 följer Retry-After, ogiltig nyckel (400/401/403 från token-anropet) stoppar tills nyckeln byts. Ny källa: ny `lib/sources/<namn>.ts`, ny `provider` i `data_sources`, eget kort och egen sektion i Inställningar.
 - **Integritet:** nyckel och token loggas aldrig och returneras aldrig av server actions; admin ser bara status.
 
+## EKG-remsa på Hälsa (V2.10.0)
+`components/EkgStrip.tsx` + `lib/ekg.ts`: Hjärta och Rörelse (≥2 mått med ≥2 punkter, inte i "Nu") som ett brett diagram som rullar åt vänster (två kopior, bara transform). Varje kurva skalas efter eget min/max. Pekar man (mus/fingret) stannar rullningen och knapparna visar värdena vid markören; knapparna slår på/av mått. Kropp förblir rutor (`TileGrid`). Färg per mått i `COLORS`.
+
 ## Färgschema Neon (V2.9.0)
 Utseende → "Neon (futuristisk)" (`settings.colors = 'neon'`, `data-farger="neon"`). Allt i ett block i `globals.css` (efter `lugn`): svartblå bas, glaskort med cyan/magenta/lime-kant och pulserande glöd (`main .surface::after`, bara opacity), versala rubriker med glöd och linje, ljussvep på knappar, roterande färgkant på vald flik, glödande ring i menyn. Loopar bara med transform/opacity. Mobil (<768 px): ingen bakgrundsrörelse, svagare glöd. `prefers-reduced-motion`: allt statiskt. Ny effekt = lägg i samma block.
 
