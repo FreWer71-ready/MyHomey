@@ -225,7 +225,7 @@ export function BodyHud({ items, scale, waterPct, fatPct, heightCm, updated, idl
         {updated && <span className="basis-full text-center">{updated}</span>}
       </p>
     )}
-    <p className="h-credit">Kroppsmodell: <a href="https://sketchfab.com/3d-models/base-human-9e68c90a0ac14c9eae50a6611cb0ea13" target="_blank" rel="noopener noreferrer">Base Human</a> av krishgamehacker (CC BY-ND)</p>
+    <p className="h-credit">Kroppsmodell: Avaturn</p>
     {shown && <div className="h-pop-m"><ChartPop id={`pop-${shown.key}`} it={shown} style={{ ['--pop-top' as string]: shown.y < 260 ? '50%' : '5%' }} /></div>}
     <Avatar3D
       anchors={items.filter((it) => it.a && !it.flat).map((it) => ({ key: it.key, side: it.side, y: it.y, p: it.a!, c: it.tint, lv: it.lv }))}
