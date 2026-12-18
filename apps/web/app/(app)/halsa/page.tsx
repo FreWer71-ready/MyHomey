@@ -158,7 +158,7 @@ export default async function HalsaPage({ searchParams }: { searchParams: Promis
         <div className="h-layout">
           {hud.length > 0 && (
             <section className="h-card h-a-hero" aria-label="Kroppen">
-              <BodyHud items={hud} updated={updated} heightCm={body?.heightCm ?? null} waterPct={waterPct} fatPct={fatPct}
+              <BodyHud idle={useEkg ? <EkgStrip bare series={ekg} period={period(days).replace('på ', '')} initial={(['hr_avg', 'spo2', 'exercise_min', 'distance_km'].filter((k) => ekg.some((e) => e.key === k)).length ? ['hr_avg', 'spo2', 'exercise_min', 'distance_km'] : ekg.slice(0, 3).map((e) => e.key))} /> : undefined} items={hud} updated={updated} heightCm={body?.heightCm ?? null} waterPct={waterPct} fatPct={fatPct}
                 scale={weightNow ? { text: sv(weightNow.v, 1), key: weight.length >= 2 ? 'weight' : undefined, trend: hud.find((h) => h.key === 'weight')?.trend?.dir } : undefined} />
             </section>
           )}
@@ -172,7 +172,7 @@ export default async function HalsaPage({ searchParams }: { searchParams: Promis
           </div>
         </div>
 
-        {useEkg && <EkgStrip series={ekg} period={period(days).replace('på ', '')} initial={(['hr_avg', 'spo2', 'exercise_min', 'distance_km'].filter((k) => ekg.some((e) => e.key === k)).length ? ['hr_avg', 'spo2', 'exercise_min', 'distance_km'] : ekg.slice(0, 3).map((e) => e.key))} />}
+        {useEkg && hud.length === 0 && <EkgStrip series={ekg} period={period(days).replace('på ', '')} initial={(['hr_avg', 'spo2', 'exercise_min', 'distance_km'].filter((k) => ekg.some((e) => e.key === k)).length ? ['hr_avg', 'spo2', 'exercise_min', 'distance_km'] : ekg.slice(0, 3).map((e) => e.key))} />}
 
         {strava?.configured && !strava.connected && (
           <a href={`${BASE_PATH}/api/strava/login`} className="h-card flex min-h-14 items-center justify-between gap-3 text-[1.0625rem] font-semibold">
