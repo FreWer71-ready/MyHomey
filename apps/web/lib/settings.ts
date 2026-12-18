@@ -1,3 +1,4 @@
+import { SECTIONS, type Section } from './briefing.ts';
 // Inställningar per hushåll (sidan Inställningar, tabellen `settings`). Ren logik, klientsäker.
 // Det som inte är satt här faller tillbaka på Vercel-variablerna, som förut.
 
@@ -24,6 +25,8 @@ export type Settings = {
   road?: boolean;
   /** Knappen Läs upp rapport. */
   briefing?: boolean;
+  /** Vilka delar rapporten läser upp (saknas = automatiskt: alla utom hälsa; tom = inga). Går före BRIEFING. */
+  briefingSections?: Section[];
   /** Knapparna Ringa mobilen. */
   ping?: boolean;
   /** Födelsedagar att fira (går före BIRTHDAYS): förnamn, "MM-DD" och valfritt födelseår. */
@@ -101,6 +104,7 @@ export function parseSettings(raw: unknown): Settings {
     yearAgo: bool(x.yearAgo),
     road: bool(x.road),
     briefing: bool(x.briefing),
+    briefingSections: Array.isArray(x.briefingSections) ? SECTIONS.filter((k) => (x.briefingSections as unknown[]).includes(k)) : undefined,
     ping: bool(x.ping),
     birthdays: Array.isArray(x.birthdays) ? x.birthdays.flatMap((b) => {
       const o = b as Record<string, unknown>;

@@ -310,3 +310,32 @@ test('rapport: valda tåg (BRIEFING_TAG): tider, urval och meningar', () => {
     ['Tåget sex femtiosju är två minuter försenat.', 'Tåget sju noll fyra går i tid.']);
   assert.deepEqual(briefingParts({ trains: [], train: { dep: at(9, 0), delay: 0, leave: at(8, 40) } }, on).slice(0, 1), ['Tåget nio går i tid, så du bör gå åtta fyrtio.']);
 });
+
+import { bigNum, healthSentences, DEFAULT_SECTIONS, HEALTH_SECTIONS, SECTIONS } from './briefing.ts';
+
+test('bigNum: tal i ord avrundat till hundratal', () => {
+  assert.equal(bigNum(7059), 'sju tusen ett hundra');
+  assert.equal(bigNum(12340), 'tolv tusen tre hundra');
+  assert.equal(bigNum(10000), 'tio tusen');
+  assert.equal(bigNum(950), 'tusen');
+  assert.equal(bigNum(1520), 'tusen fem hundra');
+  assert.equal(bigNum(420), 'fyra hundra');
+  assert.equal(bigNum(42), 'fyrtiotvå');
+});
+test('healthSentences: bara valda delar med värde', () => {
+  const h = { sleepH: 6.88, steps: 7059, restingHr: 52, hrv: 46, workouts: 3, weightKg: 84.9 };
+  assert.deepEqual(healthSentences(h, new Set(['somn'])), ['Du sov sex timmar och femtiotre minuter i natt.']);
+  assert.deepEqual(healthSentences(h, new Set(['steg'])), ['Igår tog du sju tusen ett hundra steg.']);
+  assert.deepEqual(healthSentences(h, new Set(['puls'])), ['Din vilopuls är femtiotvå slag per minut och din HRV är fyrtiosex.']);
+  assert.deepEqual(healthSentences(h, new Set(['traning'])), ['Du har tränat tre gånger den senaste veckan.']);
+  assert.deepEqual(healthSentences(h, new Set(['vikt'])), ['Din vikt är åttiofyra komma nio kilo.']);
+  assert.deepEqual(healthSentences({ workouts: 0 }, new Set(['traning', 'somn'])), ['Du har inte tränat den senaste veckan.']);
+  assert.deepEqual(healthSentences(h, new Set()), []);
+});
+test('sectionsOn: valda delar går före automatik, hälsa är aldrig på av sig självt', () => {
+  const has = { vader: true, tag: true, pendlar: true, bil: true, hemma: true, skola: true, kalender: true };
+  assert.deepEqual([...sectionsOn(undefined, has, ['vader', 'somn', 'finnsinte'])], ['vader', 'somn']);
+  assert.equal(sectionsOn(undefined, has, []).size, 0);
+  assert.ok(!HEALTH_SECTIONS.some((k) => sectionsOn(undefined, has).has(k)));
+  assert.equal(DEFAULT_SECTIONS.length, SECTIONS.length - HEALTH_SECTIONS.length);
+});

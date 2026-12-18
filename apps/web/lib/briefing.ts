@@ -96,7 +96,11 @@ export const spokenTitle = (t: string) => { const m = matchOf(t); return m ? `ma
 export const joinList = (xs: string[]) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} och ${xs.at(-1)}`);
 
 // ---- Delar ----
-export const SECTIONS = ['vader', 'namnsdag', 'tag', 'forsta', 'hemresa', 'bil', 'skola', 'hemma', 'kvall', 'avslut'] as const;
+export const SECTIONS = ['vader', 'namnsdag', 'tag', 'forsta', 'hemresa', 'bil', 'skola', 'hemma', 'kvall', 'avslut', 'somn', 'steg', 'puls', 'traning', 'vikt'] as const;
+/** Hälsodelarna: känsliga, läses bara upp med inloggning (knappen i appen), aldrig via genvägsadressen, och är avstängda om man inte väljer dem. */
+export const HEALTH_SECTIONS = ['somn', 'steg', 'puls', 'traning', 'vikt'] as const;
+/** Delarna som är på när inget valts i Inställningar (alla utom hälsa; delar utan data hoppas ändå över). */
+export const DEFAULT_SECTIONS: readonly Section[] = SECTIONS.filter((x) => !(HEALTH_SECTIONS as readonly string[]).includes(x));
 export type Section = (typeof SECTIONS)[number];
 
 /**
@@ -104,7 +108,9 @@ export type Section = (typeof SECTIONS)[number];
  * delarna alltid läses) styr; utan värdet väljs delar efter vad hushållet har: väder, tåg/hemresa för den som pendlar
  * med tåg, första/nästa händelse för alla med kalender, bil för den som kör, skolan när barnens scheman finns, hemmet, kvällens händelser och avslut för alla.
  */
-export function sectionsOn(raw: string | undefined, has: { vader: boolean; tag: boolean; pendlar: boolean; bil: boolean; hemma?: boolean; skola?: boolean; kalender?: boolean }): Set<Section> {
+export function sectionsOn(raw: string | undefined, has: { vader: boolean; tag: boolean; pendlar: boolean; bil: boolean; hemma?: boolean; skola?: boolean; kalender?: boolean }, chosen?: readonly string[]): Set<Section> {
+  // Valda delar i Inställningar går före BRIEFING och automatiken (tom lista = inga delar).
+  if (chosen) return new Set(chosen.filter((x): x is Section => (SECTIONS as readonly string[]).includes(x)));
   const listed = (raw ?? '').split(',').map((s) => s.trim().toLowerCase()).filter((s): s is Section => (SECTIONS as readonly string[]).includes(s));
   if (listed.length) return new Set(listed);
   return new Set<Section>([...(has.vader ? ['vader' as const] : []), 'namnsdag', ...(has.tag ? ['tag' as const] : []),
@@ -244,7 +250,42 @@ function trainSentence(t: TrainInfo): string {
   return go ? `Tåget ${at} går i tid, så du bör gå ${go}.` : `Tåget ${at} går i tid.`;
 }
 
+export type HealthInput = {
+  /** Sömn senaste natten, timmar. */ sleepH?: number | null;
+  /** Steg igår. */ steps?: number | null;
+  /** Vilopuls (slag/min) och HRV (ms). */ restingHr?: number | null; hrv?: number | null;
+  /** Antal träningspass senaste sju dygnen. */ workouts?: number | null;
+  /** Senaste vikt, kg. */ weightKg?: number | null;
+};
+
+/** Tal över 99 i ord, avrundat till hundratal: 7059 → "sju tusen ett hundra", 12300 → "tolv tusen tre hundra", 950 → "nio hundra femtio"; under 100 som vanligt. */
+export function bigNum(n: number): string {
+  const r = Math.round(n);
+  if (r < 100) return numWords(Math.max(0, r));
+  const h = Math.round(r / 100) * 100, th = Math.floor(h / 1000), hu = (h % 1000) / 100;
+  const hundreds = hu ? `${hu === 1 ? 'ett' : numWords(hu)} hundra` : '';
+  if (th === 0) return `${hu === 1 ? '' : `${numWords(hu)} `}hundra`.trim();
+  return [th === 1 ? 'tusen' : `${th < 100 ? numWords(th) : String(th)} tusen`, hundreds].filter(Boolean).join(' ');
+}
+/** Hälsan i korta meningar (sömn, steg, vilopuls/HRV, träning, vikt). Delar utan värde hoppas över. */
+export function healthSentences(h: HealthInput, on: Set<Section>): string[] {
+  const out: string[] = [];
+  if (on.has('somn') && h.sleepH != null && h.sleepH > 0) {
+    const tot = Math.round(h.sleepH * 60), hh = Math.floor(tot / 60), mm = tot % 60;
+    out.push(`Du sov ${cnt(hh)} ${hh === 1 ? 'timme' : 'timmar'}${mm ? ` och ${minutes(mm)}` : ''} i natt.`);
+  }
+  if (on.has('steg') && h.steps != null && h.steps > 0) out.push(`Igår tog du ${bigNum(h.steps)} steg.`);
+  if (on.has('puls') && h.restingHr != null) out.push(`Din vilopuls är ${cnt(Math.round(h.restingHr))} slag per minut${h.hrv != null ? ` och din HRV är ${cnt(Math.round(h.hrv))}` : ''}.`);
+  if (on.has('traning') && h.workouts != null) out.push(h.workouts > 0 ? `Du har tränat ${h.workouts === 1 ? 'en gång' : `${cnt(h.workouts)} gånger`} den senaste veckan.` : 'Du har inte tränat den senaste veckan.');
+  if (on.has('vikt') && h.weightKg != null && h.weightKg > 0) {
+    const w = Math.round(h.weightKg * 10) / 10, whole = Math.floor(w), dec = Math.round((w - whole) * 10);
+    out.push(`Din vikt är ${cnt(whole)}${dec ? ` komma ${numWords(dec)}` : ''} kilo.`);
+  }
+  return out;
+}
+
 export type BriefingInput = {
+  /** Hälsodata (bara med inloggning). */ health?: HealthInput | null;
   /** Nästa tåg: planerad avgång, förseningen i minuter och när man behöver gå. */ train?: { dep: number; delay: number; leave: number } | null;
   /** Valda tåg (BRIEFING_TAG), i tidsordning; `leave` null när gå-tiden passerat eller saknas. Går före `train`. */ trains?: TrainInfo[];
   first?: { title: string; start: number; next: boolean; meetings: boolean } | null;
@@ -270,6 +311,7 @@ export function nameDaysFor(data: unknown, date: string): string[] {
 export function briefingParts(i: BriefingInput, on: Set<Section>): string[] {
   const out: string[] = [];
   if (on.has('namnsdag') && i.nameDays?.length) out.push(`${joinList(i.nameDays)} har namnsdag.`);
+  if (i.health) out.push(...healthSentences(i.health, on));
   if (on.has('tag')) for (const t of i.trains?.length ? i.trains : i.train ? [i.train] : []) out.push(trainSentence(t));
   // Är nästa händelse en av kvällens sägs den bara i kvällsmeningen ("Ikväll har …"), inte två gånger.
   const inEvening = on.has('kvall') && !!i.first && !!i.evening?.some((e) => e.start === i.first!.start && e.title === i.first!.title);
