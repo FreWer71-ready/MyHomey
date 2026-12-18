@@ -163,7 +163,7 @@ export default async function HalsaPage({ searchParams }: { searchParams: Promis
             </section>
           )}
 
-          <div className="h-a-main flex min-w-0 flex-col gap-3.5">
+          <div className="h-a-main grid min-w-0 grid-cols-1 gap-3.5">
           {night && <SleepPhases vals={phases} total={nowMode ? night.v : mean(daily.sleep_h)} latestOnly={nowMode} nights={daily.sleep_h.length} last={{ v: night.v, day: night.t, asOf: asOfDaily(night) }} period={`senaste ${period(days).replace('på ', '')}`} />}
           <WorkoutsSection workouts={periodWorkouts} days={wDays} period={nowMode ? 'senaste 7 d' : `senaste ${period(days).replace('på ', '')}`} />
           <MedsCard meds={meds} today={medsToday(medDoses, now)} />

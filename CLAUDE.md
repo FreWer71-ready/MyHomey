@@ -72,6 +72,9 @@ Svara och skriv på svenska (kommentarer, UI-text, commit-meddelanden).
 - **Hämtning:** pg_cron varje timme (minut 7) → `/api/refresh?what=garmin` (ingår inte i `all`); utan `SOURCES_ENC_KEY` görs inget. Backoff 10/20/40 min … 6 h, 429 följer Retry-After, ogiltig nyckel (400/401/403 från token-anropet) stoppar tills nyckeln byts. Ny källa: ny `lib/sources/<namn>.ts`, ny `provider` i `data_sources`, eget kort och egen sektion i Inställningar.
 - **Integritet:** nyckel och token loggas aldrig och returneras aldrig av server actions; admin ser bara status.
 
+## Hälsa: layout (V2.14.1)
+Avataren med EKG ligger över hela bredden (ingen maxbredd), datakorten (sömn, träning, läkemedel, Kropp) under i `.h-a-main` (1 kolumn mobil, 2 från 900 px, 4 från 1500 px). EKG-knapparna ligger i ett fast rutnät (`.ekg-chips`) så att inget hoppar när värden ändras; värdets bredd är reserverad.
+
 ## Avatar (V2.14.0)
 `public/avatar.glb` = Avaturn-kropp (skelett, hudtextur, shorts; ansiktslik, skallig). `public/avatar-pose.json` = vilopose (första bilden i animationen IdleV4.2 ur Avaturn-modellen med kläder): `Avatar3D` sätter benens rotationer, bakar nätet i den ställningen (`getVertexPosition`) och ger skalet hudtexturen (opacitet 0,56 så att vatten/fett syns). Utan skelett i GLB gäller äldre vägen (största nätet + armsänkning `ARM_TILT`). Byte av kropp: ny GLB med samma benamn, pose genereras ur en animation.
 
