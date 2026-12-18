@@ -277,21 +277,27 @@ export default function Avatar3D({ anchors = [], weight = null, weightTrend = nu
           // ställningen (UV-koordinaterna behålls för hudtexturen). Utan skelett (Base Human) gäller armsänkningen längre ned.
           const skinned = parts.find((m) => (m as InstanceType<typeof THREE.SkinnedMesh>).isSkinnedMesh) as InstanceType<typeof THREE.SkinnedMesh> | undefined;
           let geo: InstanceType<typeof THREE.BufferGeometry<import("three").NormalBufferAttributes>>;
-          if (skinned) {
-            const pose = (await (await fetch(`${BASE_PATH}/avatar-pose.json`)).json()) as { r: Record<string, number[]>; t?: Record<string, number[]> };
-            gltf.scene.traverse((o) => {
+          // Sätter vilopositionen på modellens skelett och bakar nätet i den (för kroppen och håret).
+          let pose: { r: Record<string, number[]>; t?: Record<string, number[]> } | null = null;
+          const bake = (scene: InstanceType<typeof THREE.Object3D>, sk: InstanceType<typeof THREE.SkinnedMesh>) => {
+            scene.traverse((o) => {
               const bone = o as InstanceType<typeof THREE.Bone>;
-              if (!bone.isBone) return;
+              if (!bone.isBone || !pose) return;
               if (pose.r[bone.name]) bone.quaternion.fromArray(pose.r[bone.name]);
               if (pose.t?.[bone.name]) bone.position.fromArray(pose.t[bone.name]);
             });
-            gltf.scene.updateMatrixWorld(true);
-            skinned.skeleton.update();
-            geo = skinned.geometry.clone();
-            const pos = geo.attributes.position as InstanceType<typeof THREE.BufferAttribute>, tmp = V(0, 0, 0);
-            for (let i = 0; i < pos.count; i++) { skinned.getVertexPosition(i, tmp); tmp.applyMatrix4(skinned.matrixWorld); pos.setXYZ(i, tmp.x, tmp.y, tmp.z); }
-            geo.deleteAttribute('skinIndex'); geo.deleteAttribute('skinWeight');
-            geo.computeVertexNormals();
+            scene.updateMatrixWorld(true);
+            sk.skeleton.update();
+            const g = sk.geometry.clone() as InstanceType<typeof THREE.BufferGeometry<import("three").NormalBufferAttributes>>;
+            const pos = g.attributes.position as InstanceType<typeof THREE.BufferAttribute>, tmp = V(0, 0, 0);
+            for (let i = 0; i < pos.count; i++) { sk.getVertexPosition(i, tmp); tmp.applyMatrix4(sk.matrixWorld); pos.setXYZ(i, tmp.x, tmp.y, tmp.z); }
+            g.deleteAttribute('skinIndex'); g.deleteAttribute('skinWeight');
+            g.computeVertexNormals();
+            return g;
+          };
+          if (skinned) {
+            pose = (await (await fetch(`${BASE_PATH}/avatar-pose.json`)).json()) as NonNullable<typeof pose>;
+            geo = bake(gltf.scene, skinned);
             // Skalet får hudens färg och struktur ur modellen (halvgenomskinligt, så att vätskorna syns genom huden).
             const sm = skinned.material as InstanceType<typeof THREE.MeshStandardMaterial>;
             // Kroppen är glas där vätskorna fyller den (lågt täckande), ansiktet och halsen är nästan täta så att likheten syns.
@@ -329,6 +335,23 @@ export default function Avatar3D({ anchors = [], weight = null, weightTrend = nu
           geo.computeBoundingBox();
           const b1 = geo.boundingBox!, sc = H / Math.max(b1.max.y - b1.min.y, 0.01), c1 = b1.getCenter(V(0, 0, 0));
           geo.translate(-c1.x, -b1.min.y, -c1.z); geo.scale(sc, sc, sc);
+          // Hår (avatar-hair.glb: samma skelett, hårnätet med alfatextur) bakas i samma ställning och mått som kroppen.
+          let hair: InstanceType<typeof THREE.Mesh> | null = null;
+          if (skinned) {
+            try {
+              const hg = await new GLTFLoader().loadAsync(`${BASE_PATH}/avatar-hair.glb`);
+              let hs: InstanceType<typeof THREE.SkinnedMesh> | null = null;
+              hg.scene.traverse((o) => { if ((o as InstanceType<typeof THREE.SkinnedMesh>).isSkinnedMesh) hs = o as InstanceType<typeof THREE.SkinnedMesh>; });
+              const hsm = hs as InstanceType<typeof THREE.SkinnedMesh> | null;
+              if (hsm && !dead) {
+                const hgeo = bake(hg.scene, hsm);
+                hgeo.translate(-c1.x, -b1.min.y, -c1.z); hgeo.scale(sc, sc, sc);
+                const hm = hsm.material as InstanceType<typeof THREE.MeshStandardMaterial>;
+                hm.transparent = false; hm.alphaTest = 0.45; hm.depthWrite = true; hm.side = THREE.DoubleSide; hm.roughness = 0.9; hm.metalness = 0;
+                hair = new THREE.Mesh(hgeo, hm);
+              }
+            } catch { /* ingen hårfil: kala huvudet */ }
+          }
           snapMesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial()); snapMesh.updateMatrixWorld(true); snapped.clear();
           profile = volumeProfile(geo);
           el.closest('.h-hud-wrap')?.setAttribute('data-profile', [0.25, 0.5, 0.75].map((f) => levelFromProfile(profile, f).toFixed(2)).join(','));
@@ -342,6 +365,7 @@ export default function Avatar3D({ anchors = [], weight = null, weightTrend = nu
               pre.scale.set(l.k, 1, l.k); pre.renderOrder = l.order; l.g.add(pre);
             }
             const me = new THREE.Mesh(geo, l.m); me.scale.set(l.k, 1, l.k); me.renderOrder = l.m === shell ? l.order + 1 : l.order; l.g.add(me);
+            if (hair && l.m === shell) { hair.renderOrder = l.order + 2; l.g.add(hair); }
           }
         } catch { /* ingen eller trasig modell: enkla kroppen blir kvar */ }
       })();
