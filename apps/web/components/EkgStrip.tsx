@@ -17,7 +17,7 @@ const COLORS: Record<string, string> = {
 };
 const num = (v: number, d: number) => (d === 0 ? String(Math.round(v)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') : sv(v, d));
 
-export default function EkgStrip({ series: raw, period, initial }: { series: EkgSeries[]; period: string; initial: string[] }) {
+export default function EkgStrip({ series: raw, period, initial, bare = false }: { series: EkgSeries[]; period: string; initial: string[]; bare?: boolean }) {
   const series = raw.map((s) => ({ ...s, color: COLORS[s.key] ?? s.color }));
   const [on, setOn] = useState<string[]>(initial);
   const [at, setAt] = useState<{ x: number; t: number } | null>(null);
@@ -60,7 +60,7 @@ export default function EkgStrip({ series: raw, period, initial }: { series: Ekg
   );
 
   return (
-    <section className="h-card" aria-label="Hjärta, andning och rörelse">
+    <Wrap bare={bare}>
       <div className="flex items-baseline justify-between gap-3 pb-3">
         <h3 className="h-label">Hjärta och rörelse · {period}</h3>
         <p className="h-muted shrink-0 text-[0.875rem] font-semibold whitespace-nowrap" aria-live="off">{at ? fmtDay(at.t) : 'senaste värde'}</p>
@@ -86,6 +86,10 @@ export default function EkgStrip({ series: raw, period, initial }: { series: Ekg
         })}
       </ul>
       <p className="h-muted pt-2 text-[0.75rem]">Varje kurva skalas efter sitt eget lägsta och högsta värde, så formen går att jämföra men inte höjden.</p>
-    </section>
+    </Wrap>
   );
+}
+
+function Wrap({ bare, children }: { bare: boolean; children: React.ReactNode }) {
+  return bare ? <div className="ekg-wrap" aria-label="Hjärta, andning och rörelse" role="group">{children}</div> : <section className="h-card" aria-label="Hjärta, andning och rörelse">{children}</section>;
 }

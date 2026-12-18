@@ -574,7 +574,7 @@ body:has(.visa-dorr:checked) .dorr-rad { display: block; }
 .h-row:first-child { border-top: 0; }
 /* Kroppen: hjälten med mätpunkter. Rutnät: kropp först på mobilen, kolumn till vänster på bred skärm. */
 .h-layout { display: grid; gap: 0.875rem; grid-template-columns: minmax(0, 1fr); grid-template-areas: 'hero' 'main'; }
-@media (min-width: 900px) { .h-layout { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); grid-template-areas: 'hero main'; align-items: start; } }
+@media (min-width: 900px) { .h-layout { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); grid-template-areas: 'hero main'; align-items: start; } }
 @media (min-width: 1280px) { .h-wrap { max-width: 110rem; } }
 .h-a-hero { grid-area: hero; } .h-a-main { grid-area: main; }
 .h-hud-wrap { position: relative; width: 100%; max-width: 30rem; margin-inline: auto; }
@@ -635,11 +635,19 @@ button.h-hud-chip:focus-visible, .h-scale-link:focus-visible { outline: 2px soli
 .h-avg::before { content: ''; position: absolute; left: 0; right: 0; top: 0; border-top: 1.5px dashed rgb(255 255 255 / 0.45); }
 .h-avg span { position: absolute; right: 0; top: -1.15rem; font-size: 0.625rem; font-weight: 700; letter-spacing: 0.04em; color: rgb(255 255 255 / 0.7); }
 
-/* Liten skärm: diagrammet ligger över figuren. Stor skärm: under figuren, med reserverad plats så att sidan inte hoppar. */
-.h-pop-slot { display: contents; }
-.h-pop-hint { display: none; }
+/* Liten skärm: diagrammet ligger över figuren (.h-pop-m i figurens ruta), EKG-remsan under. Stor skärm: diagrammet ligger under figuren på kortets
+   hela bredd, över EKG-remsan, med reserverad plats så att sidan inte hoppar. */
+.h-pop-m { display: contents; }
+.h-pop-w, .h-pop-hint { display: none; }
+.h-idle { margin-top: 0.5rem; }
 @media (min-width: 900px) {
+  .h-pop-m { display: none; }
   .h-pop-slot { display: block; min-height: 14.5rem; padding-top: 0.5rem; }
+  .h-pop-slot.has-idle { display: grid; min-height: 0; padding-top: 0; }
+  .h-pop-slot.has-idle > * { grid-area: 1 / 1; }
+  .h-pop-slot.has-idle .h-pop-w { display: block; align-self: start; margin-top: 0.5rem; z-index: 2; background: rgb(18 12 8 / 0.97); border-radius: 1.25rem; }
+  .h-pop-slot.has-idle[data-pop] .h-idle { opacity: 0.12; pointer-events: none; }
+  .h-pop-w { display: block; }
   .h-pop { position: static; animation: none; box-shadow: none; background: rgb(255 255 255 / 0.04); backdrop-filter: none; }
   .h-pop-hint { display: grid; place-items: center; min-height: 14rem; border-radius: 1.25rem; border: 1px dashed rgb(255 255 255 / 0.12); color: var(--h-mute); font-size: 0.875rem; font-weight: 500; text-align: center; padding: 1rem; }
 }

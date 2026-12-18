@@ -129,8 +129,8 @@ function Shapes({ paint, grow = 0 }: { paint: string; grow?: number }) {
 /** Överkant huvud och figurens mitt i HUD:ens koordinater (viewBox 420×520), för längdmarkeringen. */
 const HEAD_X = 210, HEAD_TOP = 24;
 
-export function BodyHud({ items, scale, waterPct, fatPct, heightCm, updated }: {
-  items: HudItem[]; scale?: { text: string; key?: string; trend?: 'up' | 'down' | 'flat' }; waterPct?: number | null; fatPct?: number | null; heightCm?: number | null; updated?: string;
+export function BodyHud({ items, scale, waterPct, fatPct, heightCm, updated, idle }: {
+  idle?: React.ReactNode; items: HudItem[]; scale?: { text: string; key?: string; trend?: 'up' | 'down' | 'flat' }; waterPct?: number | null; fatPct?: number | null; heightCm?: number | null; updated?: string;
 }) {
   const [open, setOpen] = useState<string | null>(null);
   const ptr = useRef('touch');
@@ -152,6 +152,7 @@ export function BodyHud({ items, scale, waterPct, fatPct, heightCm, updated }: {
   });
   const shown = items.find((it) => it.key === open && it.chart);
   return (
+    <div className="h-hud-root">
     <div className="h-hud-wrap">
     <div className="h-hud" role="group" aria-label="Kroppen">
       <svg viewBox="0 0 420 520" className="absolute inset-0 size-full" aria-hidden="true">
@@ -225,14 +226,18 @@ export function BodyHud({ items, scale, waterPct, fatPct, heightCm, updated }: {
       </p>
     )}
     <p className="h-credit">Kroppsmodell: <a href="https://sketchfab.com/3d-models/base-human-9e68c90a0ac14c9eae50a6611cb0ea13" target="_blank" rel="noopener noreferrer">Base Human</a> av krishgamehacker (CC BY-ND)</p>
-    <div className="h-pop-slot">
-      {shown
-        ? <ChartPop id={`pop-${shown.key}`} it={shown} style={{ ['--pop-top' as string]: shown.y < 260 ? '50%' : '5%' }} />
-        : items.some((it) => it.chart) ? <p className="h-pop-hint">Håll muspekaren över ett värde för att se diagrammet</p> : null}
-    </div>
+    {shown && <div className="h-pop-m"><ChartPop id={`pop-${shown.key}`} it={shown} style={{ ['--pop-top' as string]: shown.y < 260 ? '50%' : '5%' }} /></div>}
     <Avatar3D
       anchors={items.filter((it) => it.a && !it.flat).map((it) => ({ key: it.key, side: it.side, y: it.y, p: it.a!, c: it.tint, lv: it.lv }))}
       weight={scale?.text ?? null} weightTrend={scale?.trend ?? null} waterPct={waterPct ?? null} fatPct={fatPct ?? null} bpm={items.find((it) => it.key === 'rhr')?.beat ?? null} />
+    </div>
+    {/* Under figuren, hela kortets bredd: EKG-remsan, och på stor skärm läggs ett pekat värdes diagram över den. */}
+    <div className={`h-pop-slot ${idle ? 'has-idle' : ''}`} data-pop={shown ? '' : undefined}>
+      {idle && <div className="h-idle">{idle}</div>}
+      {shown
+        ? <div className="h-pop-w"><ChartPop id={`popw-${shown.key}`} it={shown} style={{}} /></div>
+        : !idle && items.some((it) => it.chart) ? <p className="h-pop-hint">Håll muspekaren över ett värde för att se diagrammet</p> : null}
+    </div>
     </div>
   );
 }
