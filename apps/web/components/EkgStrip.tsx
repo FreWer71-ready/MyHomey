@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { fmtDay, sv, type Pt } from '@/lib/health';
-import { EKG_W, ekgPath, ekgRange, ekgT, valueAt } from '@/lib/ekg';
+import { EKG_W, ekgPath, ekgRange, ekgT, ekgX, valueAt } from '@/lib/ekg';
 
 // EKG-remsa: flera dygnsmått i ett bredare diagram som rullar sakta åt vänster. Pekar man (mus, eller håller med fingret) stannar
 // rörelsen och alla måttens värden vid markören visas i knapparna. Knapparna slår också på och av måtten.
@@ -13,6 +13,7 @@ const H = 200, M = 14;
 const COLORS: Record<string, string> = {
   hr_avg: '#FF5A3C', hr_max: '#FF8FB0', walking_hr: '#FF9A3C', spo2: '#5CC4FF', resp_rate: '#B58CFF',
   exercise_min: '#FFD23C', distance_km: '#9BE564', flights: '#FF6AD9', stand_h: '#4FE8C8',
+  resting_hr: '#FFA66B', hrv: '#A0FFE0', sleep_h: '#7C83FF', steps: '#E6F05A', active_kcal: '#FF7A00', vo2max: '#E0A8FF',
 };
 const num = (v: number, d: number) => (d === 0 ? String(Math.round(v)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') : sv(v, d));
 
@@ -41,8 +42,11 @@ export default function EkgStrip({ series: raw, period, initial }: { series: Ekg
   };
   const leave = () => setAt(null);
   const toggle = (k: string) => setOn((v) => (v.includes(k) ? (v.length > 1 ? v.filter((x) => x !== k) : v) : [...v, k]));
+  // Tunn tidsaxel längst ned: fem datum jämnt fördelade (rullar med kurvorna).
+  const ticks = [0, 1, 2, 3, 4].map((k) => r.t0 + (k * (r.t1 - r.t0)) / 4);
   const copy = (i: number) => (
-    <svg key={i} viewBox={`0 0 ${EKG_W} ${H}`} preserveAspectRatio="none" className="ekg-svg" aria-hidden="true">
+    <div key={i} className="ekg-copy" aria-hidden="true">
+    <svg viewBox={`0 0 ${EKG_W} ${H}`} preserveAspectRatio="none" className="ekg-svg">
       {shown.map((s) => {
         const d = ekgPath(s.pts, r, H, M);
         return <g key={s.key}>
@@ -51,6 +55,8 @@ export default function EkgStrip({ series: raw, period, initial }: { series: Ekg
         </g>;
       })}
     </svg>
+    <div className="ekg-axis">{ticks.map((t, k) => <span key={t} className={k === 0 ? 'first' : k === ticks.length - 1 ? 'last' : undefined} style={{ left: `${(ekgX(t, r) / EKG_W) * 100}%` }}>{fmtDay(t)}</span>)}</div>
+    </div>
   );
 
   return (

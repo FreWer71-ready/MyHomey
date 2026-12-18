@@ -121,7 +121,11 @@ export default async function HalsaPage({ searchParams }: { searchParams: Promis
     ] },
   ] as { title: string; tiles: (Tile | null)[] }[]).map((g) => ({ title: g.title, tiles: g.tiles.filter((t): t is Tile => t !== null) })).filter((g) => g.tiles.length > 0);
   // EKG-remsa: Hjärta och Rörelse som ett gemensamt, rullande diagram (inte i "Nu": där finns bara enstaka värden). Kropp förblir rutor.
-  const ekg: EkgSeries[] = nowMode ? [] : groups.filter((g) => g.title !== 'Kropp').flatMap((g) => g.tiles).filter((t) => t.pts.length >= 2);
+  const extra = ([
+    ['resting_hr', 'Vilopuls', daily.resting_hr, 'slag', 0, C.heart], ['hrv', 'HRV', daily.hrv, 'ms', 0, C.heart], ['sleep_h', 'Sömn', daily.sleep_h, 'tim', 1, C.sleep],
+    ['steps', 'Steg', daily.steps, '', 0, C.train], ['active_kcal', 'Aktiva kcal', daily.active_kcal, 'kcal', 0, C.train], ['vo2max', 'VO₂ max', daily.vo2max, '', 1, C.body],
+  ] as [string, string, Pt[], string, number, string][]).map(([key, label, pts, unit, d, color]) => ({ key, label, pts, unit, d, color }));
+  const ekg: EkgSeries[] = nowMode ? [] : [...groups.filter((g) => g.title !== 'Kropp').flatMap((g) => g.tiles), ...extra].filter((t) => t.pts.length >= 2);
   const useEkg = ekg.length >= 2;
   const tileGroups = useEkg ? groups.filter((g) => g.title === 'Kropp') : groups;
   const night = latest(daily.sleep_h);
