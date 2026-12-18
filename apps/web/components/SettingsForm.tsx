@@ -3,6 +3,7 @@ import { useEffect, useState, useTransition } from 'react';
 import { BASE_PATH } from '@/lib/paths';
 import { saveSettings } from '@/app/actions/settings';
 import { COLOR_SCHEMES, MAX_QUICK, PAGES, pageOn, type ColorScheme, type Settings } from '@/lib/settings';
+import { DEFAULT_SECTIONS, HEALTH_SECTIONS, SECTIONS, type Section } from '@/lib/briefing';
 import { Icon } from './Icon';
 import { iconFor } from './ActionTiles';
 import { GarminSettings } from './GarminSettings';
@@ -68,6 +69,14 @@ const Section = ({ title, children }: { title: string; children: React.ReactNode
 );
 
 /** Formuläret på Inställningar. Allt sparas på en gång med Spara. */
+const REPORT_LABELS: Record<Section, [string, string]> = {
+  vader: ['Väder', 'Nu, och imorgon från klockan 20'], namnsdag: ['Namnsdag', 'Dagens namnsdagar'], tag: ['Tåget', 'Avgång och när du ska gå'],
+  forsta: ['Första/nästa händelse', 'Ur kalendern'], hemresa: ['Hemresan', 'Efter sista mötet'], bil: ['Bilresan', 'Restid och vägvarningar'],
+  skola: ['Skolan', 'Barnens start och slut'], hemma: ['Hemmet', 'Lampor, temperatur, vem som är hemma, internet, fukt och batterier'],
+  kvall: ['Kvällens händelser', 'Efter klockan 16'], avslut: ['Avslut', 'Ha en trevlig dag'],
+  somn: ['Sömn', 'Hur länge du sov i natt'], steg: ['Steg', 'Igår'], puls: ['Vilopuls och HRV', 'Senaste värdet'], traning: ['Träning', 'Antal pass senaste veckan'], vikt: ['Vikt', 'Senaste vägningen'],
+};
+
 export function SettingsForm({ initial, quick, people, defaults, envBirthdays, envPhones, ntfyServer, garmin }: {
   initial: Settings; garmin: { mine: MySource | null; configured: boolean; admin: AdminSourceRow[] | null }; quick: string[]; people: string[]; defaults: Defaults;
   envBirthdays: { name: string; date: string }[]; envPhones: string[]; ntfyServer: string;
@@ -78,6 +87,8 @@ export function SettingsForm({ initial, quick, people, defaults, envBirthdays, e
   const dirty = JSON.stringify(s) !== saved;
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, start] = useTransition();
+  const repOn: readonly Section[] = s.briefingSections ?? DEFAULT_SECTIONS;
+  const toggleRep = (k: Section) => set('briefingSections', SECTIONS.filter((x) => (x === k ? !repOn.includes(k) : repOn.includes(x))));
   const set = <K extends keyof Settings>(k: K, v: Settings[K]) => { setMsg(null); setS((x) => ({ ...x, [k]: v })); };
 
   // Snabbval: valda i ordning; tom lista = automatiskt urval.
@@ -130,10 +141,11 @@ export function SettingsForm({ initial, quick, people, defaults, envBirthdays, e
   const HAS: Record<string, string> = { '/': 'hem', '/favoriter': 'favoriter', '/energi': 'energi', '/pendling': 'pendling' };
   const tiles = [
     ...PAGES.filter((p) => pageOn(s.hiddenPages, p.href) && HAS[p.href]).map((p) => ({ id: HAS[p.href], label: p.label })),
+    { id: 'rapport', label: 'Talrapport' },
     { id: 'garmin', label: 'Garmin' },
     { id: 'allmant', label: 'Utseende' },
   ];
-  const titles: Record<string, string> = { hem: 'Hem', favoriter: 'Styrning', energi: 'Energi', pendling: 'Pendling', garmin: 'Garmin', allmant: 'Utseende' };
+  const titles: Record<string, string> = { hem: 'Hem', favoriter: 'Styrning', energi: 'Energi', pendling: 'Pendling', rapport: 'Talrapport', garmin: 'Garmin', allmant: 'Utseende' };
 
   return (
     <div className="flex flex-col gap-5 pb-28">
@@ -293,6 +305,16 @@ export function SettingsForm({ initial, quick, people, defaults, envBirthdays, e
         <Switch label="Vägläget" detail="Väg 56/E18 på Hem och Pendling (bilresor finns alltid i Sök resa)" on={s.road ?? defaults.road} set={(v) => set('road', v)} />
       </Section>
 
+          </>)}
+          {open === 'rapport' && (<>
+      <Section title="Vad rapporten läser upp">
+        <p className="text-[0.875rem] text-dim">Delar utan data hoppas över. Hälsodata läses bara upp med knappen i appen, aldrig via genvägsadressen.</p>
+        {SECTIONS.filter((k) => !(HEALTH_SECTIONS as readonly string[]).includes(k)).map((k) => <Switch key={k} label={REPORT_LABELS[k][0]} detail={REPORT_LABELS[k][1]} on={repOn.includes(k)} set={() => toggleRep(k)} />)}
+      </Section>
+      <Section title="Hälsa">
+        {HEALTH_SECTIONS.map((k) => <Switch key={k} label={REPORT_LABELS[k][0]} detail={REPORT_LABELS[k][1]} on={repOn.includes(k)} set={() => toggleRep(k)} />)}
+        {s.briefingSections !== undefined && <button type="button" onClick={() => set('briefingSections', undefined)} className="self-start text-[0.875rem] text-dim underline">Återställ till automatiskt</button>}
+      </Section>
           </>)}
           {open === 'garmin' && <GarminSettings initial={garmin.mine} configured={garmin.configured} admin={garmin.admin} />}
           {open === 'allmant' && (<>

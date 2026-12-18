@@ -1,9 +1,12 @@
 import 'server-only';
 import { humidityWarnings } from './alerts.ts';
-import { batteryLabel, briefingParts, nameDaysFor, parseClosings, parseTrainTimes, pickTrains, type TrainInfo, sectionsOn, todayPlan, weatherPhrase, type HomeInput, type SchoolKid } from './briefing.ts';
+import { batteryLabel, briefingParts, HEALTH_SECTIONS, type HealthInput, nameDaysFor, parseClosings, parseTrainTimes, pickTrains, type TrainInfo, sectionsOn, todayPlan, weatherPhrase, type HomeInput, type SchoolKid } from './briefing.ts';
 import { calendarConfigured, loadCalendarServer } from './calendar-source.ts';
 import { addDays, dayInfo, dayOf, type Calendar } from './calendar-view.ts';
 import { direction, groupRoad } from './commute.ts';
+import { loadBody, loadDaily, loadWorkouts } from './health-source.ts';
+import { latest, withoutToday } from './health.ts';
+import { loadSettings } from './settings-source.ts';
 import { loadCommute, loadHome, loadLocate, loadNameDay, loadNet, loadWeather, PLACE } from './data.ts';
 import { goalEta } from './goal.ts';
 import { buildHome, CAPS, type Cap, type Device, type Zone } from './home.ts';
@@ -62,11 +65,12 @@ const reports = new Map<string, { at: number; p: Promise<BriefingData> }>();
  * meningen, `parts` övriga meningar. Delar utan data hoppas över; `BRIEFING` väljer delar (se `sectionsOn`).
  * Bara läsning, ingenting sparas. Resultatet cachas 3 min (inte om någon del var för långsam).
  */
-export function loadBriefing(now = Date.now(), opts: { anonymous?: boolean; token?: string } = {}): Promise<BriefingData> {
-  const key = opts.anonymous ? 'anon' : 'ses';
+export async function loadBriefing(now = Date.now(), opts: { anonymous?: boolean; token?: string } = {}): Promise<BriefingData> {
+  const chosen = opts.anonymous ? undefined : (await loadSettings()).briefingSections;
+  const key = opts.anonymous ? 'anon' : `ses:${chosen?.join(',') ?? 'auto'}`;
   const hit = reports.get(key);
   if (hit && Date.now() - hit.at < REPORT_TTL_MS) return hit.p;
-  const p = buildBriefing(now, opts).then(({ data, late }) => {
+  const p = buildBriefing(now, opts, chosen).then(({ data, late }) => {
     if (late && reports.get(key)?.p === p) reports.delete(key); // ett försenat/ofullständigt svar sparas inte
     return data;
   });
@@ -75,7 +79,7 @@ export function loadBriefing(now = Date.now(), opts: { anonymous?: boolean; toke
   return p;
 }
 
-async function buildBriefing(now: number, opts: { anonymous?: boolean; token?: string }): Promise<{ data: BriefingData; late: number }> {
+async function buildBriefing(now: number, opts: { anonymous?: boolean; token?: string }, chosen?: readonly string[]): Promise<{ data: BriefingData; late: number }> {
   const name = process.env.HOUSEHOLD ?? '';
   const sw = stopwatch();
   const slow: string[] = [];
@@ -86,7 +90,7 @@ async function buildBriefing(now: number, opts: { anonymous?: boolean; token?: s
   const session = !opts.anonymous;
   // Kalendern väntar inte på något annat och startar direkt (om någon del som behöver den kan vara på).
   const planMaybe = calendarConfigured() && (['forsta', 'hemresa', 'kvall'] as const).some((x) =>
-    sectionsOn(process.env.BRIEFING, { vader: true, tag: true, pendlar: true, bil: true, hemma: true, skola: true, kalender: true }).has(x));
+    sectionsOn(process.env.BRIEFING, { vader: true, tag: true, pendlar: true, bil: true, hemma: true, skola: true, kalender: true }, chosen).has(x));
   const calP = planMaybe ? lim('kalender', loadCalendarServer(), null) : Promise.resolve(null);
   const noPlace = { members: [], items: [] } as Awaited<ReturnType<typeof loadLocate>>;
   const [hSes, w, commute, locSes, netSes, tok, schools, nameDays] = await Promise.all([
@@ -112,6 +116,9 @@ async function buildBriefing(now: number, opts: { anonymous?: boolean; token?: s
   const viaPref = !!process.env.TRANSIT_VIA && !!process.env.TRANSIT_TRANSFER;
   const carGoal = etaConfigured() && !!process.env.DEFAULT_DESTINATION && !!commute && !commute.trains;
   const on = sectionsOn(process.env.BRIEFING, { vader: !!weather, tag: !!goal && viaPref, pendlar: !!goal, bil: carGoal, hemma: !!home, skola: school.length > 0, kalender: calendarConfigured() });
+  // Hälsa är känslig: bara med inloggning (knappen i appen), aldrig via genvägsadressen.
+  if (!session) for (const k of HEALTH_SECTIONS) on.delete(k);
+  const health = HEALTH_SECTIONS.some((k) => on.has(k)) ? await lim('halsa', healthInput(now, on), null) : null;
 
   let train: { dep: number; delay: number; leave: number } | null = null;
   let trains: TrainInfo[] = [];
@@ -161,7 +168,7 @@ async function buildBriefing(now: number, opts: { anonymous?: boolean; token?: s
     late: slow.length,
     data: {
       name, weather: on.has('vader') ? weather : '',
-      parts: briefingParts({ train, trains, first: plan.first, lastEnd: plan.lastEnd, homePlan, car, evening: plan.evening, nameDays, tomorrow, home, school, now, closings: parseClosings(process.env.BRIEFING_AVSLUT) }, on),
+      parts: briefingParts({ health, train, trains, first: plan.first, lastEnd: plan.lastEnd, homePlan, car, evening: plan.evening, nameDays, tomorrow, home, school, now, closings: parseClosings(process.env.BRIEFING_AVSLUT) }, on),
     },
   };
 }
@@ -183,5 +190,23 @@ function homeInput(me: string, h: HomeData, members: { first: string; home: bool
     people, internet: net?.state ?? null,
     humidity: { measured: h.rooms.some((r) => r.humidity != null), damp: humidityWarnings(h.rooms).map((r) => r.name) },
     batteries: h.batteryTotal > 0 ? h.lowBatteryList.map((b) => batteryLabel(b.name, me, people.map((p) => p.name).filter((n) => n.toLowerCase() !== me.toLowerCase()))) : null,
+  };
+}
+
+const DAY = 86_400_000;
+/** Hälsodelarna ur samma data som Hälsa: senaste natten, igår, senaste vilopulsen, träningen sju dygn och vikten. Bara det som är färskt nog. */
+async function healthInput(now: number, on: Set<string>): Promise<HealthInput> {
+  const [dailyAll, workouts, body] = await Promise.all([
+    loadDaily(7), on.has('traning') ? loadWorkouts(7) : Promise.resolve([]), on.has('vikt') ? loadBody(30) : Promise.resolve(null),
+  ]);
+  const fresh = <T extends { t: number }>(p: T | null, days: number) => (p && now - p.t < days * DAY ? p : null);
+  const done = withoutToday(dailyAll, now); // dagens steg är ofullständiga: igår räknas
+  return {
+    sleepH: fresh(latest(dailyAll.sleep_h), 1.7)?.v ?? null,
+    steps: fresh(latest(done.steps), 2.5)?.v ?? null,
+    restingHr: fresh(latest(dailyAll.resting_hr), 3)?.v ?? null,
+    hrv: fresh(latest(dailyAll.hrv), 3)?.v ?? null,
+    workouts: on.has('traning') ? workouts.filter((w) => Date.parse(w.startedAt) >= now - 7 * DAY).length : null,
+    weightKg: fresh(latest(body?.series.weight ?? []), 14)?.v ?? null,
   };
 }
