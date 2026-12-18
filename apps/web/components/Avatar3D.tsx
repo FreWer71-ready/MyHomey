@@ -301,10 +301,10 @@ export default function Avatar3D({ anchors = [], weight = null, weightTrend = nu
             // Skalet får hudens färg och struktur ur modellen (halvgenomskinligt, så att vätskorna syns genom huden).
             const sm = skinned.material as InstanceType<typeof THREE.MeshStandardMaterial>;
             // Kroppen är glas där vätskorna fyller den (lågt täckande), ansiktet och halsen är nästan täta så att likheten syns.
-            if (sm.map) { shell.map = sm.map; shell.color.set(0xffffff); shell.opacity = 0.34; shell.roughness = 0.8; }
+            if (sm.map) { shell.map = sm.map; shell.emissiveMap = sm.map; shell.emissive.set(0xffffff); shell.emissiveIntensity = 0.75; shell.color.set(0xffffff); shell.opacity = 0.42; shell.roughness = 0.8; }
             shell.onBeforeCompile = (sh: { vertexShader: string; fragmentShader: string }) => {
               sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vSY;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSY = (modelMatrix * vec4(transformed, 1.0)).y;');
-              sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vSY;').replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.a *= mix(1.0, 2.6, smoothstep(1.50, 1.60, vSY));');
+              sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vSY;').replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.a *= mix(1.0, 2.1, smoothstep(1.50, 1.60, vSY));').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= 1.0 - 0.85 * smoothstep(1.69, 1.73, vSY);');
             };
             if (sm.normalMap) shell.normalMap = sm.normalMap;
             shell.needsUpdate = true;
