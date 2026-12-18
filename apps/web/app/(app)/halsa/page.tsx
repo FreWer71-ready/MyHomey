@@ -70,7 +70,7 @@ export default async function HalsaPage({ searchParams }: { searchParams: Promis
   const hud: HudItem[] = [];
   // Vänster: sömn (huvudet), midja (+ längd), fett (nivån i benen), steg. Höger: vilopuls, muskler, vatten (nivån), träning.
   // Vikten visas på vågen under kroppen (egen tryckyta); den platta reservkroppen (utan WebGL) får den som vanlig ruta.
-  if (sleep) hud.push({ key: 'sleep', label: 'Sömn', value: hm(sleep.v), unit: 'tim', side: 'l', y: 62, hx: 210, hy: 48, a: [0, 1.68, 0.04], chart: line('Sömn', daily.sleep_h, 'tim', 1, 0.1, C.sleep, [], true) });
+  if (sleep) hud.push({ key: 'sleep', label: 'Sömn', value: hm(nowMode ? sleep.v : mean(daily.sleep_h) ?? sleep.v), unit: 'tim', sub: nowMode ? undefined : 'snitt per natt', side: 'l', y: 62, hx: 210, hy: 48, a: [0, 1.68, 0.04], chart: line('Sömn', daily.sleep_h, 'tim', 1, 0.1, C.sleep, [], true) });
   if (vo2) hud.push({ key: 'vo2', label: 'VO₂ max', value: sv(vo2.v, 1), unit: '', sub: 'ml/kg/min', side: 'l', y: 120, hx: 192, hy: 140, a: [-0.075, 1.34, 0.07], chart: line('VO₂ max', daily.vo2max, 'ml/kg/min', 1, 0.2, C.train) });
   if (weightNow) hud.push({ key: 'weight', label: 'Vikt', value: sv(weightNow.v, 1), unit: 'kg', side: 'l', y: 215, hx: 210, hy: 215, flat: true, chart: line('Vikt', weight, 'kg', 1, 0.05, C.body, weightSmooth) });
   if (waist) hud.push({ key: 'waist', label: 'Midja', value: String(Math.round(waist.v)), unit: 'cm', side: 'l', y: 165, hx: 210, hy: 205, a: [0, 1.0, 0.13], chart: line('Midja', daily.waist_cm, 'cm', 1, 0.2, C.body) });

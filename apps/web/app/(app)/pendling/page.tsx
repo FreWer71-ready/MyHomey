@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import { cookies } from 'next/headers';
 import { FOCUS_COOKIE, parseFocus } from '@/lib/focus-trip';
 import { FocusTripCard } from '@/components/FocusTrip';
+import { FocusTripButton } from '@/components/FocusTripButton';
 import { loadPick } from '@/lib/pick-source';
 import { loadSettings } from '@/lib/settings-source';
 import { Icon, type IconName } from '@/components/Icon';
@@ -275,7 +276,7 @@ export default async function CommutePage() {
         <section aria-label={goingHome ? 'Resa hem' : `Resa till ${tg.label.toLowerCase()}`} className="flex flex-col gap-2">
           <h2 className="text-[1.125rem] font-bold">{goingHome ? 'Resa hem' : `Resa till ${tg.label.toLowerCase()}`}{o.away ? ' · härifrån' : ''}</h2>
           <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-            {transit.map((t, i) => <TransitTripCard key={t.dep} trip={t} trains={rtTrains} first={i === 0} home={goingHome} pos={progress(t.legs, here, goingHome ? (o.away ? o.pos : tg.at) : o.from, nowMs)} track={onPlan(t.legs, here, nowMs)} earlier={earlierLabel(t.legs, onPlan(t.legs, here, nowMs), c, here?.ts ?? nowMs)} />)}
+            {transit.map((t, i) => <TransitTripCard key={t.dep} trip={t} trains={rtTrains} first={i === 0} home={goingHome} pos={progress(t.legs, here, goingHome ? (o.away ? o.pos : tg.at) : o.from, nowMs)} track={onPlan(t.legs, here, nowMs)} earlier={earlierLabel(t.legs, onPlan(t.legs, here, nowMs), c, here?.ts ?? nowMs)} action={<FocusTripButton legs={t.legs} to={goingHome ? 'Hem' : tg.label} home={goingHome} />} />)}
           </div>
         </section>
       )}
