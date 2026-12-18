@@ -656,3 +656,17 @@ button.h-hud-chip:focus-visible, .h-scale-link:focus-visible { outline: 2px soli
 .h-wo-det { display: grid; grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr)); gap: 0.8rem 0.75rem; margin-top: 1rem; padding-top: 0.9rem; border-top: 1px solid var(--h-line); }
 .h-wo-sum { display: block; width: 100%; text-align: left; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; min-height: 2.75rem; }
 .h-wo-sumgrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.75rem; padding-top: 0.5rem; }
+
+/* ===== EKG-remsa på /halsa (V2.10.0): kurvorna rullar åt vänster; två kopior bredvid varandra ger en sömlös slinga (bara transform). ===== */
+.ekg { position: relative; overflow: hidden; height: 13rem; border-radius: 1rem; touch-action: pan-y; cursor: crosshair;
+  background: linear-gradient(rgb(255 255 255 / 0.05) 1px, transparent 1px) 0 0 / 100% 25%, linear-gradient(90deg, rgb(255 255 255 / 0.04) 1px, transparent 1px) 0 0 / 2.5rem 100%, rgb(255 255 255 / 0.025);
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent); mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent); }
+@media (min-width: 900px) { .ekg { height: 16rem; } }
+.ekg-track { display: flex; width: 200%; height: 100%; animation: ekg-scroll 45s linear infinite; will-change: transform; }
+.ekg.paused .ekg-track { animation-play-state: paused; }
+.ekg-svg { flex: 0 0 50%; width: 50%; height: 100%; }
+@keyframes ekg-scroll { to { transform: translateX(-50%); } }
+.ekg-cursor { position: absolute; top: 0; bottom: 0; width: 1.5px; margin-left: -0.75px; background: rgb(255 255 255 / 0.75); pointer-events: none; box-shadow: 0 0 10px rgb(255 255 255 / 0.5); }
+.ekg-chip { display: inline-flex; min-height: 2.75rem; align-items: center; gap: 0.5rem; padding: 0 0.85rem; border-radius: 999px; border: 1px solid rgb(255 255 255 / 0.12); background: rgb(255 255 255 / 0.04); }
+.ekg-chip[aria-pressed='false'] { opacity: 0.55; }
+@media (prefers-reduced-motion: reduce) { .ekg-track { animation: none; } }
