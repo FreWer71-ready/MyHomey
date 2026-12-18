@@ -91,7 +91,7 @@ export default function EkgStrip({ series: raw, period, initial, bare = false }:
         <div ref={track} className="ekg-track" style={{ animationDuration: `${secs}s` }}>{copy(0)}{copy(1)}</div>
         {at && <i aria-hidden="true" className="ekg-cursor" style={{ left: at.x }} />}
       </div>
-      <ul className="mt-3 flex flex-wrap gap-2">
+      <ul className="ekg-chips mt-3">
         {series.map((s) => {
           const isOn = on.includes(s.key);
           const last = s.pts[s.pts.length - 1];

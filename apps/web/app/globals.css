@@ -574,8 +574,10 @@ body:has(.visa-dorr:checked) .dorr-rad { display: block; }
 .h-row:first-child { border-top: 0; }
 /* Kroppen: hjälten med mätpunkter. Rutnät: kropp först på mobilen, kolumn till vänster på bred skärm. */
 .h-layout { display: grid; gap: 0.875rem; grid-template-columns: minmax(0, 1fr); grid-template-areas: 'hero' 'main'; }
-@media (min-width: 900px) { .h-layout { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); grid-template-areas: 'hero main'; align-items: start; } }
-@media (min-width: 1280px) { .h-wrap { max-width: 110rem; } }
+/* Avataren med EKG över hela bredden, datakorten under den: 2 per rad på surfplatta, 4 på bred skärm. */
+@media (min-width: 900px) { .h-a-main { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; } }
+@media (min-width: 1500px) { .h-a-main { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (min-width: 1280px) { .h-wrap { max-width: none; } }
 .h-a-hero { grid-area: hero; } .h-a-main { grid-area: main; }
 .h-hud-wrap { position: relative; width: 100%; max-width: 30rem; margin-inline: auto; }
 /* Stor skärm: figuren fyller kolumnen, begränsad av fönstrets höjd så att den ryms utan att rulla */
@@ -627,7 +629,7 @@ button.h-hud-chip:focus-visible, .h-scale-link:focus-visible { outline: 2px soli
 .h-credit { display: none; padding-top: 0.5rem; text-align: center; font-size: 0.6875rem; color: var(--h-mute); }
 .h-credit a { text-decoration: underline; }
 .h-hud-wrap[data-glb] .h-credit { display: block; }
-.h-a-main { container-type: inline-size; }
+.h-card:has(.h-tiles) { container-type: inline-size; }
 .h-tiles { display: grid; gap: 0.75rem; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 @container (min-width: 36rem) { .h-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .h-tile { padding: 0.85rem 0.9rem 0.8rem; border-radius: 1.1rem; border: 1px solid rgb(255 255 255 / 0.08); background: rgb(255 255 255 / 0.035); min-width: 0; }
@@ -684,6 +686,13 @@ button.h-hud-chip:focus-visible, .h-scale-link:focus-visible { outline: 2px soli
 .ekg-axis span::before { content: ""; position: absolute; left: 50%; top: -5px; height: 4px; width: 1px; background: rgb(255 255 255 / 0.3); }
 @keyframes ekg-scroll { to { transform: translateX(-50%); } }
 .ekg-cursor { position: absolute; top: 0; bottom: 0; width: 1.5px; margin-left: -0.75px; background: rgb(255 255 255 / 0.75); pointer-events: none; box-shadow: 0 0 10px rgb(255 255 255 / 0.5); }
-.ekg-chip { display: inline-flex; min-height: 2.75rem; align-items: center; gap: 0.5rem; padding: 0 0.85rem; border-radius: 999px; border: 1px solid rgb(255 255 255 / 0.12); background: rgb(255 255 255 / 0.04); }
+.ekg-chips { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.5rem), 1fr)); gap: 0.5rem; }
+@media (max-width: 899px) { .ekg-chip .h-unit { display: none; } .ekg-chip { gap: 0.4rem; padding: 0 0.6rem; } .ekg-chip > span { font-size: 0.8125rem; } .ekg-chip .h-num { font-size: 1rem; } }
+@media (min-width: 900px) { .ekg-chips { grid-template-columns: repeat(auto-fill, minmax(12.5rem, 1fr)); } .ekg-chip .h-num { min-width: 3.4rem; } }
+.ekg-chips .ekg-chip { width: 100%; min-width: 0; flex-wrap: nowrap; }
+.ekg-chips .ekg-chip > span:not(.h-num) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ekg-chips .ekg-chip > i { flex: none; }
+.ekg-chip .h-num { margin-left: auto; flex: none; min-width: 2.2rem; text-align: right; white-space: nowrap; }
+.ekg-chip { display: inline-flex; min-height: 2.75rem; align-items: center; gap: 0.5rem; padding: 0 0.7rem; border-radius: 999px; border: 1px solid rgb(255 255 255 / 0.12); background: rgb(255 255 255 / 0.04); }
 .ekg-chip[aria-pressed='false'] { opacity: 0.55; }
 @media (prefers-reduced-motion: reduce) { .ekg-track { animation: none; } }
