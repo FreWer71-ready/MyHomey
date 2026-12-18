@@ -20,9 +20,9 @@ const DOMINANT = {
 /** Rad för varningar: en kompakt horisontell platta; `actions` (Läs upp, Ringa mobilen) ligger till höger. */
 export function AlertBar({ children, actions }: { children: React.ReactNode; actions?: React.ReactNode }) {
   return (
-    <div className="surface flex flex-wrap items-center gap-x-4 gap-y-2 p-2 lg:flex-nowrap">
+    <div className="surface flex flex-wrap items-center gap-x-4 gap-y-2 p-2 lg:flex-nowrap cols2:lg:flex-wrap">
       {children}
-      <div className="ml-auto flex shrink-0 flex-wrap gap-2 empty:hidden max-lg:w-full max-lg:[&>*]:flex-1">{actions}</div>
+      <div className="ml-auto flex shrink-0 flex-wrap gap-2 empty:hidden max-lg:w-full max-lg:[&>*]:flex-1 cols2:lg:w-full cols2:lg:[&>*]:flex-1">{actions}</div>
     </div>
   );
 }
@@ -40,9 +40,9 @@ export function AlertChips({ alerts, actions }: { alerts: Alert[]; actions?: Rea
   return (
     <AlertBar actions={actions}>
       <Link href={first.href} role="alert" aria-label={`${NAME[first.level]}: ${first.text}${first.detail ? `, ${first.detail}` : ''}. Visa detaljer.`}
-        className={`alert-in row-hit flex min-h-12 min-w-0 items-center gap-3 rounded-xl border px-3 py-1.5 max-lg:w-full ${DOMINANT[first.level]}`}>
+        className={`alert-in row-hit flex min-h-12 min-w-0 items-center gap-3 rounded-xl border px-3 py-1.5 max-lg:w-full cols2:lg:w-full ${DOMINANT[first.level]}`}>
         <span aria-hidden="true" className={`larm-puls ${first.level === 'red' ? 'text-danger' : 'text-sun'}`}>{ico(first, 26)}</span>
-        <span className="flex min-w-0 flex-col leading-tight lg:flex-row lg:items-baseline lg:gap-3">
+        <span className="flex min-w-0 flex-col leading-tight lg:flex-row lg:items-baseline lg:gap-3 cols2:lg:flex-col cols2:lg:gap-0">
           <span className={`text-[1.1875rem] font-bold whitespace-nowrap ${first.level === 'red' ? 'larm-puls' : ''}`}>{first.text}</span>
           {first.detail && <span className="truncate text-[0.9375rem] text-fg/80">{first.detail}</span>}
         </span>
