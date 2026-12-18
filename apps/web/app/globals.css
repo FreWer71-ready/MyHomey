@@ -574,7 +574,7 @@ body:has(.visa-dorr:checked) .dorr-rad { display: block; }
 .h-row:first-child { border-top: 0; }
 /* Kroppen: hjälten med mätpunkter. Rutnät: kropp först på mobilen, kolumn till vänster på bred skärm. */
 .h-layout { display: grid; gap: 0.875rem; grid-template-columns: minmax(0, 1fr); grid-template-areas: 'hero' 'main'; }
-@media (min-width: 900px) { .h-layout { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); grid-template-areas: 'hero main'; align-items: start; } }
+@media (min-width: 900px) { .h-layout { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); grid-template-areas: 'hero main'; align-items: start; } }
 @media (min-width: 1280px) { .h-wrap { max-width: 110rem; } }
 .h-a-hero { grid-area: hero; } .h-a-main { grid-area: main; }
 .h-hud-wrap { position: relative; width: 100%; max-width: 30rem; margin-inline: auto; }
@@ -627,8 +627,9 @@ button.h-hud-chip:focus-visible, .h-scale-link:focus-visible { outline: 2px soli
 .h-credit { display: none; padding-top: 0.5rem; text-align: center; font-size: 0.6875rem; color: var(--h-mute); }
 .h-credit a { text-decoration: underline; }
 .h-hud-wrap[data-glb] .h-credit { display: block; }
+.h-a-main { container-type: inline-size; }
 .h-tiles { display: grid; gap: 0.75rem; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-@media (min-width: 40rem) { .h-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@container (min-width: 36rem) { .h-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .h-tile { padding: 0.85rem 0.9rem 0.8rem; border-radius: 1.1rem; border: 1px solid rgb(255 255 255 / 0.08); background: rgb(255 255 255 / 0.035); min-width: 0; }
 
 .h-avg { position: relative; height: 0; pointer-events: none; }
@@ -671,7 +672,6 @@ button.h-hud-chip:focus-visible, .h-scale-link:focus-visible { outline: 2px soli
   -webkit-mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent); mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent); }
 @media (min-width: 900px) { .ekg { height: 17.25rem; } }
 .ekg-track { display: flex; width: 200%; height: 100%; animation: ekg-scroll 45s linear infinite; will-change: transform; }
-.ekg.paused .ekg-track { animation-play-state: paused; }
 .ekg-copy { flex: 0 0 50%; width: 50%; height: 100%; display: flex; flex-direction: column; }
 .ekg-svg { flex: 1; min-height: 0; width: 100%; }
 /* Tunn tidsaxel: linje med små streck och datum. */

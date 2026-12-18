@@ -53,7 +53,7 @@ export function SleepPhases({ vals, total, period, nights, last, latestOnly = fa
   if (ph.length === 0) return null;
   const sum = ph.reduce((a, p) => a + (vals[p.k] ?? 0), 0);
   return (
-    <section className="h-card" aria-label="Sömnfaser">
+    <section className="h-card @container" aria-label="Sömnfaser">
       <div className="flex items-baseline justify-between gap-2">
         <h3 className="h-label">{latestOnly ? 'Sömn · senaste natten' : `Sömn · snitt per natt · ${period}`}</h3>
         {total ? <p className="h-num text-[1.5rem]">{hm(total)}<span className="h-unit">tim</span></p> : null}
@@ -62,7 +62,7 @@ export function SleepPhases({ vals, total, period, nights, last, latestOnly = fa
         {ph.map((p) => <i key={p.k} style={{ width: `${((vals[p.k] ?? 0) / sum) * 100}%`, background: p.c }} />)}
       </div>
       <p className="h-muted mt-1 text-[0.875rem]">{latestOnly ? (last ? <><i aria-hidden className="h-fresh" style={{ background: fr!.color }} />natten till {fmtDay(last.day)} · {fr!.text}</> : '') : `${nights} nätter${last ? ` · senaste natten ${hm(last.v)} (${fmtDay(last.day)})` : ''}`}</p>
-      <ul className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-4">
+      <ul className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 @lg:grid-cols-4">
         {ph.map((p) => (
           <li key={p.k} className="flex items-center gap-2 text-[0.9375rem] font-semibold">
             <span aria-hidden className="size-2.5 rounded-full" style={{ background: p.c }} />

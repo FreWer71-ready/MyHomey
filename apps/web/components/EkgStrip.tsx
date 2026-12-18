@@ -28,26 +28,41 @@ export default function EkgStrip({ series: raw, period, initial, bare = false }:
   const track = useRef<HTMLDivElement>(null);
   const shown = series.filter((s) => on.includes(s.key));
   const r = ekgRange(series.map((s) => s.pts));
-  // Rörelsen ligger kvar tills man pekar; vid "minska rörelse" står den still (CSS).
-  const [paused, setPaused] = useState(false);
+  // Rörelsen fortsätter när man pekar: markören står still och värdena följer kurvorna som rullar förbi (se `measure`).
+  const ptrX = useRef<number | null>(null);
   const [speed, setSpeed] = useState<(typeof SPEEDS)[number]['k']>('normal');
   useEffect(() => { const v = localStorage.getItem(SPEED_KEY); if (SPEEDS.some((x) => x.k === v)) setSpeed(v as typeof speed); }, []);
   const pick = (k: typeof speed) => { setSpeed(k); try { localStorage.setItem(SPEED_KEY, k); } catch { /* privat läge */ } };
   const secs = SPEEDS.find((x) => x.k === speed)!.s;
-  useEffect(() => { if (!at) setPaused(false); }, [at]);
+  const hovering = at !== null;
+  const rr = r;
+  useEffect(() => {
+    if (!hovering || !rr) return;
+    let raf = 0;
+    const tick = () => { measure(); raf = requestAnimationFrame(tick); };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hovering, rr?.t0, rr?.t1]);
   if (!r || series.length === 0) return null;
 
-  const point = (e: React.PointerEvent) => {
-    const b = box.current, tr = track.current;
-    if (!b || !tr) return;
-    const rect = b.getBoundingClientRect();
-    const px = e.clientX - rect.left;
+  /** Läser av vad som ligger under markören just nu (kurvorna rullar), avrundat till sex timmar så att bara riktiga ändringar ritar om. */
+  function measure() {
+    const b = box.current, tr = track.current, x = ptrX.current;
+    if (!b || !tr || x === null || !r) return;
+    const w = b.clientWidth;
     const tx = new DOMMatrix(getComputedStyle(tr).transform).m41; // nuvarande förskjutning
-    const local = (((px - tx) % rect.width) + rect.width) % rect.width; // läge inom en kopia
-    setPaused(true);
-    setAt({ x: px, t: ekgT((local / rect.width) * EKG_W, r) });
+    const local = (((x - tx) % w) + w) % w; // läge inom en kopia
+    const q = 6 * 3_600_000, t = Math.round(ekgT((local / w) * EKG_W, r) / q) * q;
+    setAt((p) => (p && p.x === x && p.t === t ? p : { x, t }));
+  }
+  const point = (e: React.PointerEvent) => {
+    const b = box.current;
+    if (!b) return;
+    ptrX.current = e.clientX - b.getBoundingClientRect().left;
+    measure();
   };
-  const leave = () => setAt(null);
+  const leave = () => { ptrX.current = null; setAt(null); };
   const toggle = (k: string) => setOn((v) => (v.includes(k) ? (v.length > 1 ? v.filter((x) => x !== k) : v) : [...v, k]));
   // Tunn tidsaxel längst ned: fem datum jämnt fördelade (rullar med kurvorna).
   const ticks = [0, 1, 2, 3, 4].map((k) => r.t0 + (k * (r.t1 - r.t0)) / 4);
@@ -72,7 +87,7 @@ export default function EkgStrip({ series: raw, period, initial, bare = false }:
         <h3 className="h-label">Hjärta och rörelse · {period}</h3>
         <p className="h-muted shrink-0 text-[0.875rem] font-semibold whitespace-nowrap" aria-live="off">{at ? fmtDay(at.t) : 'senaste värde'}</p>
       </div>
-      <div ref={box} className={`ekg ${paused ? 'paused' : ''}`} onPointerMove={point} onPointerDown={point} onPointerLeave={leave} onPointerCancel={leave} onPointerUp={(e) => { if (e.pointerType !== 'mouse') leave(); }}>
+      <div ref={box} className="ekg" onPointerMove={point} onPointerDown={point} onPointerLeave={leave} onPointerCancel={leave} onPointerUp={(e) => { if (e.pointerType !== 'mouse') leave(); }}>
         <div ref={track} className="ekg-track" style={{ animationDuration: `${secs}s` }}>{copy(0)}{copy(1)}</div>
         {at && <i aria-hidden="true" className="ekg-cursor" style={{ left: at.x }} />}
       </div>
