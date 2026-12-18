@@ -335,22 +335,27 @@ export default function Avatar3D({ anchors = [], weight = null, weightTrend = nu
           geo.computeBoundingBox();
           const b1 = geo.boundingBox!, sc = H / Math.max(b1.max.y - b1.min.y, 0.01), c1 = b1.getCenter(V(0, 0, 0));
           geo.translate(-c1.x, -b1.min.y, -c1.z); geo.scale(sc, sc, sc);
-          // Hår (avatar-hair.glb: samma skelett, hårnätet med alfatextur) bakas i samma ställning och mått som kroppen.
-          let hair: InstanceType<typeof THREE.Mesh> | null = null;
+          // Hår och glasögon (avatar-hair.glb, avatar-glasses.glb: samma skelett som kroppen) bakas i samma ställning och mått som kroppen.
+          const extras: InstanceType<typeof THREE.Mesh>[] = [];
           if (skinned) {
-            try {
-              const hg = await new GLTFLoader().loadAsync(`${BASE_PATH}/avatar-hair.glb`);
-              let hs: InstanceType<typeof THREE.SkinnedMesh> | null = null;
-              hg.scene.traverse((o) => { if ((o as InstanceType<typeof THREE.SkinnedMesh>).isSkinnedMesh) hs = o as InstanceType<typeof THREE.SkinnedMesh>; });
-              const hsm = hs as InstanceType<typeof THREE.SkinnedMesh> | null;
-              if (hsm && !dead) {
-                const hgeo = bake(hg.scene, hsm);
-                hgeo.translate(-c1.x, -b1.min.y, -c1.z); hgeo.scale(sc, sc, sc);
-                const hm = hsm.material as InstanceType<typeof THREE.MeshStandardMaterial>;
-                hm.transparent = false; hm.alphaTest = 0.45; hm.depthWrite = true; hm.side = THREE.DoubleSide; hm.roughness = 0.9; hm.metalness = 0;
-                hair = new THREE.Mesh(hgeo, hm);
-              }
-            } catch { /* ingen hårfil: kala huvudet */ }
+            for (const f of ['avatar-hair.glb', 'avatar-glasses.glb']) {
+              try {
+                const eg = await new GLTFLoader().loadAsync(`${BASE_PATH}/${f}`);
+                const sms: InstanceType<typeof THREE.SkinnedMesh>[] = [];
+                eg.scene.traverse((o) => { if ((o as InstanceType<typeof THREE.SkinnedMesh>).isSkinnedMesh) sms.push(o as InstanceType<typeof THREE.SkinnedMesh>); });
+                if (dead) return;
+                for (const sk of sms) {
+                  const g = bake(eg.scene, sk);
+                  g.translate(-c1.x, -b1.min.y, -c1.z); g.scale(sc, sc, sc);
+                  const mt = sk.material as InstanceType<typeof THREE.MeshStandardMaterial>;
+                  const glass = mt.transparent && !mt.map; // glasögonens glas: genomskinligt, skriver inte djup
+                  if (!glass) { mt.transparent = false; mt.alphaTest = mt.map ? 0.45 : 0; mt.depthWrite = true; }
+                  else mt.depthWrite = false;
+                  mt.side = THREE.DoubleSide; if (mt.map) { mt.roughness = 0.9; mt.metalness = 0; }
+                  const em = new THREE.Mesh(g, mt); em.userData.glass = glass; extras.push(em);
+                }
+              } catch { /* ingen fil: utan hår/glasögon */ }
+            }
           }
           snapMesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial()); snapMesh.updateMatrixWorld(true); snapped.clear();
           profile = volumeProfile(geo);
@@ -365,7 +370,7 @@ export default function Avatar3D({ anchors = [], weight = null, weightTrend = nu
               pre.scale.set(l.k, 1, l.k); pre.renderOrder = l.order; l.g.add(pre);
             }
             const me = new THREE.Mesh(geo, l.m); me.scale.set(l.k, 1, l.k); me.renderOrder = l.m === shell ? l.order + 1 : l.order; l.g.add(me);
-            if (hair && l.m === shell) { hair.renderOrder = l.order + 2; l.g.add(hair); }
+            if (l.m === shell) for (const em of extras) { em.renderOrder = l.order + (em.userData.glass ? 3 : 2); l.g.add(em); }
           }
         } catch { /* ingen eller trasig modell: enkla kroppen blir kvar */ }
       })();
