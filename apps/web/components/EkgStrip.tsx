@@ -8,6 +8,9 @@ import { EKG_W, ekgPath, ekgRange, ekgT, ekgX, valueAt } from '@/lib/ekg';
 // rörelsen och alla måttens värden vid markören visas i knapparna. Knapparna slår också på och av måtten.
 export type EkgSeries = { key: string; label: string; pts: Pt[]; unit: string; d: number; color: string };
 
+/** Rullhastighet: sekunder per varv. Valet sparas på enheten. */
+const SPEEDS = [{ k: 'lugn', label: 'Lugn', s: 36 }, { k: 'normal', label: 'Normal', s: 20 }, { k: 'snabb', label: 'Snabb', s: 9 }] as const;
+const SPEED_KEY = 'ekg-fart';
 const H = 200, M = 14;
 /** Egna färger per mått (väl skilda), så att kurvorna går att särskilja i samma diagram. */
 const COLORS: Record<string, string> = {
@@ -27,6 +30,10 @@ export default function EkgStrip({ series: raw, period, initial, bare = false }:
   const r = ekgRange(series.map((s) => s.pts));
   // Rörelsen ligger kvar tills man pekar; vid "minska rörelse" står den still (CSS).
   const [paused, setPaused] = useState(false);
+  const [speed, setSpeed] = useState<(typeof SPEEDS)[number]['k']>('normal');
+  useEffect(() => { const v = localStorage.getItem(SPEED_KEY); if (SPEEDS.some((x) => x.k === v)) setSpeed(v as typeof speed); }, []);
+  const pick = (k: typeof speed) => { setSpeed(k); try { localStorage.setItem(SPEED_KEY, k); } catch { /* privat läge */ } };
+  const secs = SPEEDS.find((x) => x.k === speed)!.s;
   useEffect(() => { if (!at) setPaused(false); }, [at]);
   if (!r || series.length === 0) return null;
 
@@ -66,7 +73,7 @@ export default function EkgStrip({ series: raw, period, initial, bare = false }:
         <p className="h-muted shrink-0 text-[0.875rem] font-semibold whitespace-nowrap" aria-live="off">{at ? fmtDay(at.t) : 'senaste värde'}</p>
       </div>
       <div ref={box} className={`ekg ${paused ? 'paused' : ''}`} onPointerMove={point} onPointerDown={point} onPointerLeave={leave} onPointerCancel={leave} onPointerUp={(e) => { if (e.pointerType !== 'mouse') leave(); }}>
-        <div ref={track} className="ekg-track">{copy(0)}{copy(1)}</div>
+        <div ref={track} className="ekg-track" style={{ animationDuration: `${secs}s` }}>{copy(0)}{copy(1)}</div>
         {at && <i aria-hidden="true" className="ekg-cursor" style={{ left: at.x }} />}
       </div>
       <ul className="mt-3 flex flex-wrap gap-2">
@@ -85,6 +92,10 @@ export default function EkgStrip({ series: raw, period, initial, bare = false }:
           );
         })}
       </ul>
+      <div className="mt-3 flex items-center gap-2" role="group" aria-label="Rullhastighet">
+        <span className="h-muted text-[0.8125rem] font-semibold">Fart</span>
+        {SPEEDS.map((x) => <button key={x.k} type="button" aria-pressed={speed === x.k} onClick={() => pick(x.k)} className="ekg-chip justify-center !px-4" style={speed === x.k ? { borderColor: 'var(--h-accent)', opacity: 1 } : undefined}>{x.label}</button>)}
+      </div>
       <p className="h-muted pt-2 text-[0.75rem]">Varje kurva skalas efter sitt eget lägsta och högsta värde, så formen går att jämföra men inte höjden.</p>
     </Wrap>
   );
