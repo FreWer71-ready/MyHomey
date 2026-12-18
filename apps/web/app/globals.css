@@ -391,6 +391,127 @@ a.next-action:hover, .surface a:hover .next-action { background: rgb(216 161 58 
   .sel, .pill.on { background: #39434C; }
 }
 
+/* Färgschema "Neon" (V2.9.0, Inställningar → Utseende): nästan svart blåbas, glaskort med tunn färgkant och glöd.
+   Cyan #00E5FF = huvudaccent, magenta #FF2BD6 och lime #B6FF3B = stödfärger. Rörelse bara med transform/opacity i
+   loopar; av vid "minska rörelse", lättare på mobil (ingen bakgrundsrörelse, svagare glöd). */
+@property --neon-a { syntax: "<angle>"; initial-value: 0deg; inherits: false; }
+@keyframes neon-in { from { opacity: 0; transform: translateY(10px); } }
+@keyframes neon-pulse { 0%, 100% { opacity: 0.35; } 50% { opacity: 1; } }
+@keyframes neon-grid { to { transform: translate3d(64px, 64px, 0); } }
+@keyframes neon-spin { to { --neon-a: 360deg; } }
+@keyframes neon-sweep { 0%, 60% { transform: translateX(-130%) skewX(-18deg); } 100% { transform: translateX(260%) skewX(-18deg); } }
+@keyframes neon-line { from { background-size: 0 2px; } }
+@keyframes neon-ring { 0%, 100% { opacity: 0.55; transform: scale(1); } 50% { opacity: 1; transform: scale(1.04); } }
+@keyframes neon-scan { 0% { transform: translateY(-120%); } 100% { transform: translateY(420%); } }
+
+:root[data-farger="neon"] {
+  --neon-c: #00E5FF; --neon-m: #FF2BD6; --neon-l: #B6FF3B;
+  --color-ground: #05070D;
+  --color-deep: #05070D;
+  --color-fg: #EAF6FF;
+  --color-dim: #A9BDD0;
+  --color-mute: #8499B0;
+  --color-card: rgb(9 14 28 / 0.9);
+  --color-card-hi: rgb(12 19 38 / 0.94);
+  --color-glass: rgb(9 14 28 / 0.84);
+  --color-glass-2: rgb(0 229 255 / 0.07);
+  --color-glass-hi: rgb(0 229 255 / 0.16);
+  --color-btn: rgb(6 10 22 / 0.88);
+  --color-line: rgb(0 229 255 / 0.28);
+  --color-line-hi: rgb(0 229 255 / 0.6);
+  --color-sun: #00E5FF; --color-sun-hi: #5CF1FF; --color-sun-soft: rgb(0 229 255 / 0.18);
+  --color-violet: #FF7AE8; --color-violet-soft: rgb(255 43 214 / 0.2);
+  --color-violet-btn: rgb(214 24 178 / 0.72); --color-teal-btn: rgb(0 150 170 / 0.78);
+  --color-ok: #B6FF3B; --color-ok-soft: rgb(182 255 59 / 0.16);
+  --color-warn: #FFB020; --color-warn-strong: #FF7A1A; --color-warn-soft: rgb(255 122 26 / 0.22);
+  --color-danger: #FF4D6D; --color-danger-strong: #FF2D55;
+  --color-info: #6FD8FF; --color-info-strong: #1E7BFF;
+  --color-ink: #021016;
+  --shadow-card: 0 0 16px rgb(0 229 255 / 0.14), inset 0 0 0 1px rgb(0 229 255 / 0.06);
+  --shadow-card-hover: 0 0 26px rgb(0 229 255 / 0.32), inset 0 0 0 1px rgb(0 229 255 / 0.14);
+  color-scheme: dark;
+
+  /* Bakgrund: svart bas med cyan/magenta ljussken; bakgrundsbilden döljs. */
+  .backdrop-veil { opacity: 1 !important;
+    background: radial-gradient(60rem 36rem at 12% -10%, rgb(0 229 255 / 0.16), transparent 62%),
+      radial-gradient(52rem 34rem at 100% 105%, rgb(255 43 214 / 0.14), transparent 60%), #05070D !important; }
+  .backdrop-veil::after { content: ""; position: absolute; inset: -64px; pointer-events: none; opacity: 0.55;
+    background-image: linear-gradient(rgb(0 229 255 / 0.07) 1px, transparent 1px), linear-gradient(90deg, rgb(0 229 255 / 0.07) 1px, transparent 1px);
+    background-size: 64px 64px; animation: neon-grid 28s linear infinite; }
+
+  /* Kort: glas med neonkant. ::after bär den pulserande glöden (bara opacity animeras). */
+  .surface, .glass, .bg-card { background: var(--color-card) !important; border: 1px solid var(--color-line); box-shadow: var(--shadow-card); }
+  .surface[data-tint] { background: var(--color-card) !important; border-color: var(--color-line) !important; }
+  .surface:not(.absolute):not(.fixed):not(.sticky):not(.relative) { position: relative; }
+  main .surface::after { content: ""; position: absolute; inset: -1px; border-radius: inherit; pointer-events: none;
+    box-shadow: 0 0 18px rgb(0 229 255 / 0.5), inset 0 0 0 1px rgb(0 229 255 / 0.55); opacity: 0.35; animation: neon-pulse 4.5s ease-in-out infinite; }
+  main .surface:nth-child(3n+2)::after { box-shadow: 0 0 18px rgb(255 43 214 / 0.5), inset 0 0 0 1px rgb(255 43 214 / 0.55); animation-delay: -1.5s; }
+  main .surface:nth-child(3n)::after { box-shadow: 0 0 18px rgb(182 255 59 / 0.42), inset 0 0 0 1px rgb(182 255 59 / 0.5); animation-delay: -3s; }
+  .surface-primary { background: var(--color-card-hi) !important; border-color: var(--color-line-hi); }
+  a.surface:hover { background: rgb(14 24 46 / 0.96) !important; border-color: var(--color-line-hi); box-shadow: var(--shadow-card-hover); }
+  main :is(.surface, .glass, .bg-card):not(:is(.surface, .glass, .bg-card) *) { animation: neon-in 520ms cubic-bezier(.2,.8,.2,1) both; }
+  main :is(.surface, .glass, .bg-card):nth-child(2) { animation-delay: 60ms; }
+  main :is(.surface, .glass, .bg-card):nth-child(3) { animation-delay: 120ms; }
+  main :is(.surface, .glass, .bg-card):nth-child(4) { animation-delay: 180ms; }
+  main :is(.surface, .glass, .bg-card):nth-child(5) { animation-delay: 240ms; }
+  main :is(.surface, .glass, .bg-card):nth-child(6) { animation-delay: 300ms; }
+  main :is(.surface, .glass, .bg-card):nth-child(n+7) { animation-delay: 360ms; }
+
+  /* Rubriker: versaler, spärrad text, mjuk glöd och en linje som ritas upp. */
+  main :is(h1, h2, h3) { text-transform: uppercase; letter-spacing: 0.1em; text-shadow: 0 0 14px rgb(0 229 255 / 0.55);
+    background: linear-gradient(90deg, var(--neon-c), var(--neon-m)) no-repeat 0 100% / 2.5rem 2px; padding-bottom: 0.3rem; animation: neon-line 800ms ease-out both; }
+
+  /* Knappar: glöd + ljussvep vid hover, nedtryckt = starkare glöd. */
+  .pill, .btn, .btn-row, .tile { position: relative; overflow: hidden; border: 1px solid rgb(0 229 255 / 0.4); background-color: rgb(0 229 255 / 0.07);
+    transition: box-shadow 160ms ease-out, border-color 160ms ease-out, background-color 160ms ease-out, transform 120ms ease-out; }
+  .btn-row-danger { background-color: #C4163C; border-color: #FF4D6D; }
+  .pill::after, .btn::after, .btn-row::after, .tile::after { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 40%; pointer-events: none;
+    background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.28), transparent); transform: translateX(-130%) skewX(-18deg); }
+  .pill:hover, .btn:hover, .btn-row:hover, .tile:hover { border-color: var(--neon-c); background-color: rgb(0 229 255 / 0.16);
+    box-shadow: 0 0 18px rgb(0 229 255 / 0.55), inset 0 0 12px rgb(0 229 255 / 0.18); }
+  .pill:hover::after, .btn:hover::after, .btn-row:hover::after, .tile:hover::after { animation: neon-sweep 900ms ease-out 1; }
+  .pill:active, .btn:active, .btn-row:active, .tile:active { transform: scale(0.97); box-shadow: 0 0 30px rgb(255 43 214 / 0.7), inset 0 0 14px rgb(255 43 214 / 0.3); border-color: var(--neon-m); }
+  /* Vald flik: roterande färgkant (cyan → magenta → lime) och ljussvep. */
+  .pill[aria-current="page"], .pill.on, .sel, .btn.on { color: #fff; font-weight: 700; border: 1.5px solid transparent;
+    background: linear-gradient(#071019, #071019) padding-box, conic-gradient(from var(--neon-a), var(--neon-c), var(--neon-m), var(--neon-l), var(--neon-c)) border-box;
+    box-shadow: 0 0 16px rgb(0 229 255 / 0.5); animation: neon-spin 5s linear infinite; }
+  .pill[aria-current="page"]::after, .pill.on::after { animation: neon-sweep 3.6s ease-in-out infinite; }
+  :where(a, button, [tabindex]):focus-visible { outline-color: var(--neon-m); box-shadow: 0 0 14px rgb(255 43 214 / 0.7); }
+  .next-action { border-color: var(--neon-l); border-left-color: var(--neon-l); background: rgb(182 255 59 / 0.08); box-shadow: 0 0 20px rgb(182 255 59 / 0.28); }
+  .row-warn { background: rgb(255 176 32 / 0.1); box-shadow: inset 3px 0 0 var(--color-warn); }
+  .row-bad { background: rgb(255 45 85 / 0.14); box-shadow: inset 3px 0 0 var(--color-danger); }
+  .row-hit:hover { background: rgb(0 229 255 / 0.08); }
+
+  /* Varning: röd neon som pulserar tydligt. */
+  .alert-pulse { animation: alert-pulse-neon 1.8s ease-in-out infinite; border-color: var(--color-danger) !important; }
+  .alert-pulse::after { animation-duration: 1.8s !important; box-shadow: 0 0 22px rgb(255 45 85 / 0.8), inset 0 0 0 1px rgb(255 45 85 / 0.8) !important; opacity: 0.6; }
+
+  /* Meny: glödande ring runt aktiv sida. */
+  nav[aria-label="Huvudmeny"] { background: rgb(5 9 20 / 0.94); border-color: rgb(0 229 255 / 0.35); box-shadow: 0 0 22px rgb(0 229 255 / 0.18); }
+  nav[aria-label="Huvudmeny"] [aria-current="page"] { position: relative; color: var(--neon-c); text-shadow: 0 0 10px rgb(0 229 255 / 0.8); }
+  nav[aria-label="Huvudmeny"] [aria-current="page"]::before { content: ""; position: absolute; inset: 2px; border-radius: 0.75rem; pointer-events: none;
+    box-shadow: 0 0 14px rgb(0 229 255 / 0.7), inset 0 0 0 1.5px var(--neon-c); animation: neon-ring 2.4s ease-in-out infinite; }
+
+  /* Stora siffror (klocka m.m.): glöd. */
+  .tabular-nums.text-6xl, .tabular-nums.text-7xl, .tabular-nums.text-8xl, .text-6xl, .text-7xl, .text-8xl { text-shadow: 0 0 18px rgb(0 229 255 / 0.65), 0 0 2px rgb(255 255 255 / 0.5); }
+
+  /* Surfplatta/mobil: lättare. Ingen bakgrundsrörelse, svagare glöd, ingen pulserande kant. */
+  @media (max-width: 767px) {
+    .backdrop-veil::after { animation: none; opacity: 0.35; }
+    main .surface::after { animation: none; opacity: 0.45; box-shadow: 0 0 8px rgb(0 229 255 / 0.3), inset 0 0 0 1px rgb(0 229 255 / 0.4); }
+    :is(.pill, .btn, .btn-row, .tile)::after { display: none; }
+    main :is(h1, h2, h3) { text-shadow: 0 0 8px rgb(0 229 255 / 0.4); }
+  }
+  /* Minska rörelse: statiska neonfärger, ingen animation. */
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; }
+    main .surface::after { opacity: 0.5; }
+    :is(.pill, .btn, .btn-row, .tile)::after { display: none; }
+    .pill[aria-current="page"], .pill.on, .sel, .btn.on { background: linear-gradient(#071019, #071019) padding-box, linear-gradient(90deg, var(--neon-c), var(--neon-m)) border-box; }
+  }
+}
+@keyframes alert-pulse-neon { 0%, 100% { box-shadow: 0 0 8px rgb(255 45 85 / 0.45); } 50% { box-shadow: 0 0 26px 4px rgb(255 45 85 / 0.8); } }
+
 /* Pendling på Hem: vald avgång döljer väg och "Sitter du på …?" (HomeTrains sätter data-pendling-val). */
 html[data-pendling-val] .dolj-vid-val { display: none; }
 
