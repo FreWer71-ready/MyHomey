@@ -182,7 +182,7 @@ export default function Avatar3D({ anchors = [], weight = null, weightTrend = nu
       const layers: { g: Group; k: number; m: Material; order: number }[] = [];
       const liquid = (color: number, glow: number, k: number, order: number, ref: number) => {
         const level = { value: 0 }, slosh = { value: 0 };
-        const m = new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.45, roughness: 0.25, transparent: true, opacity: 0.72, side: THREE.DoubleSide, depthWrite: false });
+        const m = new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.6, roughness: 0.25, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false });
         once(m, ref);
         m.onBeforeCompile = (sh: { uniforms: Record<string, { value: unknown }>; vertexShader: string; fragmentShader: string }) => {
           sh.uniforms.uLevel = level; sh.uniforms.uSlosh = slosh; sh.uniforms.uTime = time; sh.uniforms.uGlow = { value: new THREE.Color(glow) };
@@ -294,7 +294,12 @@ export default function Avatar3D({ anchors = [], weight = null, weightTrend = nu
             geo.computeVertexNormals();
             // Skalet får hudens färg och struktur ur modellen (halvgenomskinligt, så att vätskorna syns genom huden).
             const sm = skinned.material as InstanceType<typeof THREE.MeshStandardMaterial>;
-            if (sm.map) { shell.map = sm.map; shell.color.set(0xffffff); shell.opacity = 0.56; shell.roughness = 0.8; }
+            // Kroppen är glas där vätskorna fyller den (lågt täckande), ansiktet och halsen är nästan täta så att likheten syns.
+            if (sm.map) { shell.map = sm.map; shell.color.set(0xffffff); shell.opacity = 0.34; shell.roughness = 0.8; }
+            shell.onBeforeCompile = (sh: { vertexShader: string; fragmentShader: string }) => {
+              sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vSY;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSY = (modelMatrix * vec4(transformed, 1.0)).y;');
+              sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vSY;').replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.a *= mix(1.0, 2.6, smoothstep(1.50, 1.60, vSY));');
+            };
             if (sm.normalMap) shell.normalMap = sm.normalMap;
             shell.needsUpdate = true;
           } else {
