@@ -6,6 +6,7 @@
 //   {"zone":"<zon-id>","scene":"ljust|mys|slack|stad|varmt"}  eller  {"mood":"<mood-id>"}
 //   {"flow":"<flow-id>","advanced":"true|false"}
 //   {"device":"<enhets-id>","on":"true|false","dim":"0–1","temp":"0–1","hue":"0–1","sat":"0–1"} (alla valfria utom device)
+//   {"devices":"id1,id2,…","on":…,"dim":…}  (flera lampor med samma värden i ett anrop; dashboarden skickar så när HOMEY_BATCH=1)
 //   {"device":"<enhets-id>","cap":"volume_up|volume_down|volume_set|volume_mute|onoff|speaker_playing|…","value":"true|false|0–1"}  (TV-fjärren)
 // Körs skriptet i editorn (utan argument) blir det "Ogiltigt argument: undefined"; det är väntat.
 
@@ -42,9 +43,10 @@ if (a.device && a.cap) {
   return true;
 }
 
-if (a.device) {
-  const d = await Homey.devices.getDevice({ id: a.device });
-  const has = (id) => d.capabilities.includes(id);
+// En lampa (eller flera med samma värden: devices = "id1,id2,…", högst 3 åt gången så att Homey inte överbelastas).
+async function applyLight(id) {
+  const d = await Homey.devices.getDevice({ id });
+  const has = (cap) => d.capabilities.includes(cap);
   const set = (capabilityId, value) => Homey.devices.setCapabilityValue({ deviceId: d.id, capabilityId, value });
   const num = (k) => (a[k] === undefined ? null : Math.min(1, Math.max(0, Number(a[k]))));
   const done = [];
@@ -70,7 +72,22 @@ if (a.device) {
     await set('onoff', true); // Ändrad lampa tänds.
   }
   log(`${d.name}: ${done.join(', ') || 'inget'}`);
+}
+
+if (a.device) {
+  await applyLight(a.device);
   return true;
+}
+
+if (a.devices) {
+  const ids = String(a.devices).split(',').filter(Boolean).slice(0, 20);
+  let bad = 0;
+  for (let i = 0; i < ids.length; i += 3) {
+    const r = await Promise.allSettled(ids.slice(i, i + 3).map(applyLight));
+    bad += r.filter((x) => x.status === 'rejected').length;
+  }
+  log(`${ids.length - bad}/${ids.length} lampor`);
+  return bad === 0;
 }
 
 const SCENES = {
