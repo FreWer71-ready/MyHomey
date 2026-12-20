@@ -58,7 +58,7 @@ import { nextLegIndex } from '@/lib/transit-view';
 import { weatherAlerts } from '@/components/WarningBanners';
 import { humidityWarnings, rainWarning } from '@/lib/alerts';
 import { stopwatch } from '@/lib/timing';
-import { geocode, loadArea, loadCommute, loadLocate, loadMunicipal, loadPolice, loadFlows, loadVariables, PLACE, loadHistory, loadHome, loadHomeySeen, loadTvStatuses, loadNameDay, loadNet, loadNowPlaying, loadPrices, loadWarnings, loadWeather, loadWine, loadSoundTrend } from '@/lib/data';
+import { geocode, loadArea, loadCommute, loadLocate, loadMunicipal, loadPolice, loadFlows, loadVariables, PLACE, loadHistory, loadHome, loadHomeySeen, loadTvStatuses, loadNameDay, loadNet, loadNowPlaying, loadPrices, loadWarnings, loadWeather, loadWine } from '@/lib/data';
 import { homeySilence, silentFor } from '@/lib/homey-alive';
 import { joinNames } from '@/lib/days';
 import { compass } from '@/lib/home';
@@ -197,7 +197,6 @@ export default async function HomePage() {
   const pingable = await pingableP;
   // Inställningar (sidan Inställningar); det som inte är satt följer Vercel-variablerna.
   const st = await settingsP;
-  const soundTrend = st.soundMeter ? await loadSoundTrend().catch(() => []) : [];
   // Vägläget (väg 56/E18): standard bara för hushåll som pendlar med bil; övriga använder Sök resa (Bil). Väljs på Inställningar.
   const showRoad = st.road ?? process.env.COMMUTE === 'road';
   const quickList = buildQuickList(h, flows, vars);
@@ -889,7 +888,7 @@ export default async function HomePage() {
               ))}
             </div>
             {playing.length > 0 && <div className="min-w-0 overflow-hidden"><NowPlayingStrip items={playing} /></div>}
-            {st.soundMeter && <SoundLevel trend={soundTrend} />}
+            <SoundLevel />
           </header>
         ) : (
           <header className="order-1 flex flex-wrap items-end gap-x-4 gap-y-1 md:col-span-2 lg:order-none lg:col-span-4 lg:col-start-1 lg:row-start-1 lg:flex-row lg:flex-wrap lg:items-end lg:gap-x-4 lg:gap-y-2 lg:self-start cols2:lg:col-span-1 cols2:lg:row-start-1 cols2:lg:flex-row cols2:lg:items-end">
@@ -909,7 +908,7 @@ export default async function HomePage() {
             <div className="min-w-0 basis-full overflow-hidden">
               {playing.length > 0 && <NowPlayingStrip items={playing} />}
             </div>
-            {st.soundMeter && <SoundLevel trend={soundTrend} />}
+            <SoundLevel />
           </header>
         )}
 

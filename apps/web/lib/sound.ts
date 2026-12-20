@@ -1,4 +1,7 @@
 /** Ljudhistorik: buntar rader (medel/högsta dB) i tidsfack. Medel räknas på energi, inte på dB-talen. */
+/** Nyckel i enhetens localStorage: mätningen är på bara på de enheter där den slagits på (t.ex. surfplattan, inte mobilen). */
+export const SOUND_DEVICE_KEY = 'myhomey-sound-meter';
+
 export type SoundRow = { at: string; avg_db: number; max_db: number };
 
 /** Energimedel av dB-värden. */
