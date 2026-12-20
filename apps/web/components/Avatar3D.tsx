@@ -65,15 +65,16 @@ function volumeProfile(geo: BufferGeometry<NormalBufferAttributes>): [number, nu
   return out;
 }
 
-export default function Avatar3D({ anchors = [], weight = null, weightTrend = null, waterPct = null, fatPct = null, bpm = null }: {
+export default function Avatar3D({ anchors = [], weight = null, weightTrend = null, waterPct = null, fatPct = null, bpm = null, fill = true }: {
+  fill?: boolean;
   anchors?: Anchor[]; weight?: string | null; weightTrend?: 'up' | 'down' | 'flat' | null; waterPct?: number | null; fatPct?: number | null; bpm?: number | null;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const svg = useRef<SVGSVGElement>(null);
   const angle = useRef(0.5);
   const hold = useRef(0);
-  const live = useRef({ anchors, weight, weightTrend, waterPct, fatPct, bpm });
-  useEffect(() => { live.current = { anchors, weight, weightTrend, waterPct, fatPct, bpm }; });
+  const live = useRef({ anchors, weight, weightTrend, waterPct, fatPct, bpm, fill });
+  useEffect(() => { live.current = { anchors, weight, weightTrend, waterPct, fatPct, bpm, fill }; });
 
   useEffect(() => {
     const el = box.current;
@@ -179,6 +180,7 @@ export default function Avatar3D({ anchors = [], weight = null, weightTrend = nu
         const r: [number, number, number] = hit ? [hit.point.x - dx * 0.02, y, hit.point.z - dz * 0.02] : a.p;
         snapped.set(ck, r); return r;
       };
+      const fillOn = live.current.fill !== false; // vatten och fett i kroppen (Inställningar → Utseende → Hälsa)
       const layers: { g: Group; k: number; m: Material; order: number }[] = [];
       const liquid = (color: number, glow: number, k: number, order: number, ref: number) => {
         const level = { value: 0 }, slosh = { value: 0 };
@@ -195,6 +197,7 @@ export default function Avatar3D({ anchors = [], weight = null, weightTrend = nu
         const g = new THREE.Group(); proc.add(g);
         build(g, k, m, null);
         g.traverse((o) => { o.renderOrder = order; });
+        g.visible = fillOn;
         layers.push({ g, k, m, order });
         return { level, slosh };
       };
@@ -301,7 +304,7 @@ export default function Avatar3D({ anchors = [], weight = null, weightTrend = nu
             // Skalet får hudens färg och struktur ur modellen (halvgenomskinligt, så att vätskorna syns genom huden).
             const sm = skinned.material as InstanceType<typeof THREE.MeshStandardMaterial>;
             // Kroppen är glas där vätskorna fyller den (lågt täckande), ansiktet och halsen är nästan täta så att likheten syns.
-            if (sm.map) { shell.map = sm.map; shell.emissiveMap = sm.map; shell.emissive.set(0xffffff); shell.emissiveIntensity = 1.5; shell.color.set(0xffffff); shell.opacity = 0.42; shell.roughness = 0.8; }
+            if (sm.map) { shell.map = sm.map; shell.emissiveMap = sm.map; shell.emissive.set(0xffffff); shell.emissiveIntensity = fillOn ? 1.5 : 0.5; shell.color.set(0xffffff); shell.opacity = fillOn ? 0.42 : 0.97; shell.roughness = 0.8; }
             shell.onBeforeCompile = (sh: { vertexShader: string; fragmentShader: string }) => {
               sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vSY; varying vec2 vSP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSP = transformed.yz; vSY = (modelMatrix * vec4(transformed, 1.0)).y;');
               sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vSY; varying vec2 vSP;').replace('#include <map_fragment>', '#include <map_fragment>\nfloat sb = (1.0 - smoothstep(-0.07, -0.02, vSP.y)) * smoothstep(1.57, 1.61, vSP.x) * (1.0 - smoothstep(1.72, 1.76, vSP.x));\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.5, 0.47, 0.43), sb);\ndiffuseColor.a *= mix(1.0, 2.1, smoothstep(1.50, 1.60, vSY));').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= mix(1.0, 0.5, smoothstep(1.50, 1.60, vSY)) * (1.0 - 0.85 * smoothstep(1.69, 1.73, vSY)) * (1.0 - 0.97 * sb);');

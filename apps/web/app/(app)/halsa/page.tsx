@@ -9,6 +9,7 @@ import { loadBody, loadDaily, loadMeds, loadWorkouts } from '@/lib/health-source
 import { stravaState, syncStrava } from '@/lib/strava-source';
 import { syncDue } from '@/lib/strava-map';
 import { BASE_PATH } from '@/lib/paths';
+import { loadSettings } from '@/lib/settings-source';
 import { RANGES, fmtDelta, CUMULATIVE, asOfDaily, clockSv, freshness, whenSv, isSnapshot, medsToday, mean, trendDir, withoutToday, summarizeMeds, latest, movingAvg, parseRange, sv, type Pt } from '@/lib/health';
 
 export const dynamic = 'force-dynamic';
@@ -29,7 +30,8 @@ export default async function HalsaPage({ searchParams }: { searchParams: Promis
   const nowMode = days === 1; // "Nu": bara aktuellt värde (inga diagram, snitt eller kurvor); data hämtas 30 d bakåt för att hitta senaste värdet
   const load = nowMode ? 30 : days;
   const since = now - days * DAY;
-  const [body, dailyAll, workouts, strava, medDoses] = await Promise.all([loadBody(load), loadDaily(load), loadWorkouts(load), stravaState(), loadMeds()]);
+  const [body, dailyAll, workouts, strava, medDoses, settings] = await Promise.all([loadBody(load), loadDaily(load), loadWorkouts(load), stravaState(), loadMeds(), loadSettings()]);
+  const bodyFill = settings.bodyFill !== false;
   const daily = nowMode ? dailyAll : withoutToday(dailyAll, now);
   const meds = summarizeMeds(medDoses, now);
   // Läget Nu: när dygnsdatan senast sparades (visar hur aktuell siffrorna är)
@@ -164,7 +166,7 @@ export default async function HalsaPage({ searchParams }: { searchParams: Promis
         <div className="h-layout">
           {hud.length > 0 && (
             <section className="h-card h-a-hero" aria-label="Kroppen">
-              <BodyHud daylight={daylightHud} idle={useEkg ? <EkgStrip bare series={ekg} period={period(days).replace('på ', '')} initial={(['hr_avg', 'spo2', 'exercise_min', 'distance_km'].filter((k) => ekg.some((e) => e.key === k)).length ? ['hr_avg', 'spo2', 'exercise_min', 'distance_km'] : ekg.slice(0, 3).map((e) => e.key))} /> : undefined} items={hud} updated={updated} heightCm={body?.heightCm ?? null} waterPct={waterPct} fatPct={fatPct}
+              <BodyHud fill={bodyFill} daylight={daylightHud} idle={useEkg ? <EkgStrip bare series={ekg} period={period(days).replace('på ', '')} initial={(['hr_avg', 'spo2', 'exercise_min', 'distance_km'].filter((k) => ekg.some((e) => e.key === k)).length ? ['hr_avg', 'spo2', 'exercise_min', 'distance_km'] : ekg.slice(0, 3).map((e) => e.key))} /> : undefined} items={hud} updated={updated} heightCm={body?.heightCm ?? null} waterPct={waterPct} fatPct={fatPct}
                 scale={weightNow ? { text: sv(weightNow.v, 1), key: weight.length >= 2 ? 'weight' : undefined, trend: hud.find((h) => h.key === 'weight')?.trend?.dir } : undefined} />
             </section>
           )}

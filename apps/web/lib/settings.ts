@@ -39,6 +39,8 @@ export type Settings = {
   roomButtons?: Record<string, RoomButton[]>;
   /** Spotify-kortet på Styrning. */
   spotify?: boolean;
+  /** Vatten- och fettfyllningen i kroppen på Hälsa (saknas = på). */
+  bodyFill?: boolean;
   /** Sidor som är avstängda i menyn (adresser, t.ex. "/energi"). Saknas = alla sidor på. */
   hiddenPages?: string[];
 };
@@ -123,6 +125,7 @@ export function parseSettings(raw: unknown): Settings {
         (/^[\w-]{1,64}$/.test(zone) && Array.isArray(list) ? [[zone, list.map(roomButton).filter((b): b is RoomButton => !!b).slice(0, ROOM_BUTTONS)]] : [])))
       : undefined,
     spotify: bool(x.spotify),
+    bodyFill: bool(x.bodyFill),
     hiddenPages: Array.isArray(x.hiddenPages) ? (() => { const h = [...new Set(x.hiddenPages.filter((v): v is string => typeof v === 'string' && HIDEABLE.has(v)))]; return h.length ? h : undefined; })() : undefined,
   };
   return Object.fromEntries(Object.entries(s).filter(([, v]) => v !== undefined)) as Settings;
