@@ -133,9 +133,11 @@ export default async function HalsaPage({ searchParams }: { searchParams: Promis
   const ekg: EkgSeries[] = nowMode ? [] : [...groups.filter((g) => g.title !== 'Kropp').flatMap((g) => g.tiles), ...extra].filter((t) => t.pts.length >= 2);
   const useEkg = ekg.length >= 2;
   const tileGroups = useEkg ? groups.filter((g) => g.title === 'Kropp') : groups;
-  // Dagsljus: dagens värde i "Nu", annars snittet per dag i perioden
+  // Dagsljus: dagens värde i "Nu", annars snittet per dag i perioden; "–" tills måttet kommit in
   const dl = nowMode ? latest(daily.daylight_min)?.v : mean(daily.daylight_min) ?? undefined;
-  const daylightHud = dl !== undefined && dl > 0 ? { text: dl >= 60 ? `${Math.floor(dl / 60)} h ${String(Math.round(dl % 60)).padStart(2, '0')} min` : `${Math.round(dl)} min`, sub: nowMode ? 'senaste dygnet' : 'snitt per dag' } : null;
+  const daylightHud = dl !== undefined && dl > 0
+    ? { value: dl >= 60 ? `${Math.floor(dl / 60)}:${String(Math.round(dl % 60)).padStart(2, '0')}` : String(Math.round(dl)), unit: dl >= 60 ? 'tim' : 'min', sub: nowMode ? 'senaste dygnet' : 'snitt per dag' }
+    : { value: '–', unit: '', sub: 'ingen data än' };
   const night = latest(daily.sleep_h);
   const atNight = (pts: Pt[]) => (night ? pts.find((p) => Math.abs(p.t - night.t) < DAY / 2)?.v : undefined);
   const val = (pts: Pt[]) => (nowMode ? atNight(pts) : mean(pts) ?? undefined);
