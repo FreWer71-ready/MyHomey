@@ -41,3 +41,10 @@ test('inst채llningar: avst채ngda sidor valideras, l책sta sidor g책r inte att st�
   assert.equal(pageOn(['/energi'], '/energi'), false);
   assert.equal(pageOn(undefined, '/energi'), true);
 });
+
+test('inst채llningar: vatten och fett i kroppen (bodyFill) sparas bara som sant/falskt', () => {
+  assert.equal(parseSettings({ bodyFill: false }).bodyFill, false);
+  assert.equal(parseSettings({ bodyFill: true }).bodyFill, true);
+  assert.equal(parseSettings({ bodyFill: 'nej' }).bodyFill, undefined);
+  assert.equal(parseSettings({}).bodyFill, undefined);
+});
