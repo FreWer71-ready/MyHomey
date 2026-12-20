@@ -3,7 +3,7 @@ import { useEffect, useRef } from 'react';
 import type { BufferGeometry, Group, Material, NormalBufferAttributes } from 'three';
 import { BASE_PATH } from '@/lib/paths';
 
-// Kroppsfil per dashboard (env AVATAR, t.ex. avatar-ulrika). Hår, glasögon och bakhuvudets stubb hör bara till standardkroppen (Fredrik).
+// Kroppsfil per dashboard (env AVATAR, t.ex. avatar-ulrika); hår och glasögon i <AVATAR>-hair.glb / -glasses.glb. Bakhuvudets stubb bara på standardkroppen (Fredrik).
 const KROPP = process.env.NEXT_PUBLIC_AVATAR || 'avatar';
 const EGEN_HAR = KROPP === 'avatar';
 
@@ -345,7 +345,7 @@ export default function Avatar3D({ anchors = [], weight = null, weightTrend = nu
           // Hår och glasögon (avatar-hair.glb, avatar-glasses.glb: samma skelett som kroppen) bakas i samma ställning och mått som kroppen.
           const extras: InstanceType<typeof THREE.Mesh>[] = [];
           if (skinned) {
-            for (const f of EGEN_HAR ? ['avatar-hair.glb', 'avatar-glasses.glb'] : []) {
+            for (const f of [`${KROPP}-hair.glb`, `${KROPP}-glasses.glb`]) { // saknas filen hoppas den över
               try {
                 const eg = await new GLTFLoader().loadAsync(`${BASE_PATH}/${f}`);
                 const sms: InstanceType<typeof THREE.SkinnedMesh>[] = [];
