@@ -345,7 +345,7 @@ export default function Avatar3D({ anchors = [], weight = null, weightTrend = nu
           // Hår och glasögon (avatar-hair.glb, avatar-glasses.glb: samma skelett som kroppen) bakas i samma ställning och mått som kroppen.
           const extras: InstanceType<typeof THREE.Mesh>[] = [];
           if (skinned) {
-            for (const f of [`${KROPP}-hair.glb`, `${KROPP}-glasses.glb`]) { // saknas filen hoppas den över
+            for (const f of [`${KROPP}-hair.glb`, `${KROPP}-glasses.glb`, `${KROPP}-look.glb`]) { // saknas filen hoppas den över
               try {
                 const eg = await new GLTFLoader().loadAsync(`${BASE_PATH}/${f}`);
                 const sms: InstanceType<typeof THREE.SkinnedMesh>[] = [];
@@ -355,7 +355,9 @@ export default function Avatar3D({ anchors = [], weight = null, weightTrend = nu
                   const g = bake(eg.scene, sk);
                   g.translate(-c1.x, -b1.min.y, -c1.z); g.scale(sc, sc, sc);
                   const mt = sk.material as InstanceType<typeof THREE.MeshStandardMaterial>;
-                  const glass = mt.transparent && !mt.map; // glasögonens glas: genomskinligt, skriver inte djup
+                  const look = f.endsWith('-look.glb'); // kläder: halvgenomskinliga så att vatten och fett syns
+                  const glass = look || (mt.transparent && !mt.map); // glasögonens glas: genomskinligt, skriver inte djup
+                  if (look) { mt.transparent = true; mt.opacity = fillOn ? 0.5 : 0.95; }
                   if (!glass) { mt.transparent = false; mt.alphaTest = mt.map ? 0.45 : 0; mt.depthWrite = true; }
                   else mt.depthWrite = false;
                   mt.side = THREE.DoubleSide; if (mt.map) { mt.roughness = 0.9; mt.metalness = 0; }
