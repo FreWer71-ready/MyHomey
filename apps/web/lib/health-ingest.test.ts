@@ -118,3 +118,13 @@ test('nya mått: kg/lb, fett som procent, gånghastighet i km/h, steglängd i cm
   const by = Object.fromEntries(daily.map((x) => [x.metric, x.value]));
   assert.deepEqual(by, { weight_kg: 84.82, body_fat: 23.4, lean_kg: 65, walk_speed: 5.04, step_len_cm: 70, daylight_min: 45, walk_asym: 3, double_support: 28, breath_dist: 2, headphone_db: 72 });
 });
+
+test('löpmått och pulsåterhämtning: tempo i km/h, steg i cm, markkontakt i ms', () => {
+  const d = (name: string, units: string, ...q: number[]) => ({ name, units, data: q.map((v, i) => ({ date: `2026-12-15 0${i}:00:00 +0100`, qty: v })) });
+  const { daily } = mapHealthExport({ data: { metrics: [
+    d('cardio_recovery', 'count/min', 24, 30), d('running_speed', 'm/s', 2.5), d('running_power', 'W', 230, 250),
+    d('running_stride_length', 'm', 1.1), d('running_ground_contact_time', 'ms', 260), d('running_vertical_oscillation', 'mm', 84),
+  ] } });
+  const by = Object.fromEntries(daily.map((x) => [x.metric, x.value]));
+  assert.deepEqual(by, { cardio_recovery: 27, run_speed: 9, run_power: 240, run_stride_cm: 110, run_gct_ms: 260, run_vert_cm: 8.4 });
+});

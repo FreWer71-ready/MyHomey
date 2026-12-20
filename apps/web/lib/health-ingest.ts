@@ -6,6 +6,7 @@ export const DAILY_METRICS = [
   'sleep_deep_h', 'sleep_rem_h', 'sleep_core_h', 'sleep_awake_h', 'spo2', 'resp_rate', 'vo2max', 'walking_hr', 'hr_avg', 'hr_max',
   'exercise_min', 'stand_h', 'flights', 'distance_km', 'basal_kcal', 'bmi', 'bp_sys', 'bp_dia', 'body_temp', 'wrist_temp',
   'weight_kg', 'body_fat', 'lean_kg', 'walk_speed', 'step_len_cm', 'walk_asym', 'double_support', 'daylight_min', 'breath_dist', 'headphone_db',
+  'cardio_recovery', 'run_speed', 'run_power', 'run_stride_cm', 'run_gct_ms', 'run_vert_cm',
 ] as const;
 export type DailyMetric = (typeof DAILY_METRICS)[number];
 export type DailyRow = { day: string; metric: DailyMetric; value: number; source: 'apple' };
@@ -25,6 +26,8 @@ const km = (v: number, u: string) => (/^mi/i.test(u) ? v * 1.609344 : /^m$/i.tes
 const kgOf = (v: number, u: string) => (/lb/i.test(u) ? v * 0.45359237 : v);
 const kmh = (v: number, u: string) => (/m\/s|mps/i.test(u) ? v * 3.6 : /mph|mi/i.test(u) ? v * 1.609344 : v);
 const cmOf = (v: number, u: string) => (/^in/i.test(u) ? v * 2.54 : /^m$/i.test(u) ? v * 100 : v);
+const mm2cm = (v: number, u: string) => (/^mm/i.test(u) ? v / 10 : /^m$/i.test(u) ? v * 100 : v);
+const ms = (v: number, u: string) => (/^s(ec)?$/i.test(u) ? v * 1000 : v);
 const percent = (v: number) => (v > 0 && v <= 1 ? v * 100 : v); // syremättnad kan komma som 0–1
 const field = (...ks: string[]) => (p: Obj) => { for (const k of ks) { const v = num(p[k]); if (v !== null) return v; } return null; };
 const hours = (...ks: string[]) => (p: Obj, u: string) => { const v = field(...ks)(p); return v === null ? null : /^min/i.test(u) ? v / 60 : v; };
@@ -66,6 +69,13 @@ const METRICS: Record<string, Spec[]> = {
   time_in_daylight: [{ metric: 'daylight_min', agg: 'sum' }],
   breathing_disturbances: [{ metric: 'breath_dist', agg: 'avg' }],
   headphone_audio_exposure: [{ metric: 'headphone_db', agg: 'avg' }],
+  // Löpning (Apple Watch) och pulsåterhämtning
+  cardio_recovery: [{ metric: 'cardio_recovery', agg: 'avg' }],
+  running_speed: [{ metric: 'run_speed', agg: 'avg', conv: kmh }],
+  running_power: [{ metric: 'run_power', agg: 'avg' }],
+  running_stride_length: [{ metric: 'run_stride_cm', agg: 'avg', conv: cmOf }],
+  running_ground_contact_time: [{ metric: 'run_gct_ms', agg: 'avg', conv: ms }],
+  running_vertical_oscillation: [{ metric: 'run_vert_cm', agg: 'avg', conv: mm2cm }],
   // Midjan anges i cm, tum eller m: spara alltid cm.
   waist_circumference: [{ metric: 'waist_cm', agg: 'avg', conv: (v, u) => v * (/^in/i.test(u) ? 2.54 : /^m$/i.test(u) ? 100 : 1) }],
 };

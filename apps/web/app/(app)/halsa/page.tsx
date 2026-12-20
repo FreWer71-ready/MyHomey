@@ -111,6 +111,7 @@ export default async function HalsaPage({ searchParams }: { searchParams: Promis
       tile('hr_avg', 'Puls, snitt', daily.hr_avg, 'slag', 0, C.heart), tile('hr_max', 'Puls, högsta', daily.hr_max, 'slag', 0, C.heart),
       tile('walking_hr', 'Gångpuls', daily.walking_hr, 'slag', 0, C.heart), tile('spo2', 'Syremättnad', daily.spo2, '%', 0, C.sleep),
       tile('resp_rate', 'Andning', daily.resp_rate, '/min', 1, C.sleep), tile('breath_dist', 'Andningsstörn.', daily.breath_dist, '/tim', 1, C.sleep),
+      tile('cardio_recovery', 'Pulsåterhämtning', daily.cardio_recovery, 'slag', 0, C.heart),
     ] },
     { title: 'Rörelse', tiles: [
       tile('exercise_min', 'Träningsminuter', daily.exercise_min, 'min', 0, C.train), tile('distance_km', 'Distans', daily.distance_km, 'km', 1, C.train),
@@ -118,6 +119,11 @@ export default async function HalsaPage({ searchParams }: { searchParams: Promis
       tile('walk_speed', 'Gånghastighet', daily.walk_speed, 'km/h', 1, C.train), tile('step_len_cm', 'Steglängd', daily.step_len_cm, 'cm', 0, C.train),
       tile('walk_asym', 'Gångasymmetri', daily.walk_asym, '%', 1, C.train), tile('double_support', 'Dubbelt stöd', daily.double_support, '%', 1, C.train),
       tile('daylight_min', 'Dagsljus', daily.daylight_min, 'min', 0, C.train), tile('headphone_db', 'Hörlursljud', daily.headphone_db, 'dB', 0, C.sleep),
+    ] },
+    { title: 'Löpning', tiles: [
+      tile('run_speed', 'Löptempo', daily.run_speed, 'km/h', 1, C.train), tile('run_power', 'Löpeffekt', daily.run_power, 'W', 0, C.train),
+      tile('run_stride_cm', 'Löpsteg', daily.run_stride_cm, 'cm', 0, C.train), tile('run_gct_ms', 'Markkontakt', daily.run_gct_ms, 'ms', 0, C.train),
+      tile('run_vert_cm', 'Vertikal rörelse', daily.run_vert_cm, 'cm', 1, C.train),
     ] },
     { title: 'Kropp', tiles: [
       tile('bmi', 'BMI', daily.bmi, '', 1, C.body), tile('bone', 'Benmassa', S?.bone ?? [], 'kg', 1, C.body),

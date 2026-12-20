@@ -33,6 +33,7 @@ export const PLAUSIBLE: Record<string, [number, number]> = {
   bmi: [12, 50], bp_sys: [70, 230], bp_dia: [40, 140], body_temp: [34, 42], wrist_temp: [30, 40],
   weight_kg: [30, 250], body_fat: [3, 60], lean_kg: [20, 150], walk_speed: [1, 9], step_len_cm: [20, 120], walk_asym: [0, 60], double_support: [10, 60],
   daylight_min: [0, 1000], breath_dist: [0, 100], headphone_db: [30, 130],
+  cardio_recovery: [5, 80], run_speed: [3, 25], run_power: [50, 700], run_stride_cm: [50, 220], run_gct_ms: [120, 500], run_vert_cm: [2, 20],
 };
 /** Släpper bara rimliga punkter för måttet `key` (okänt mått: allt behålls). */
 export const plausible = (key: string, pts: Pt[]): Pt[] => {
