@@ -1,4 +1,5 @@
 'use server';
+import { plan, pool, type Item } from '@/lib/homey-batch';
 import { createClient } from '@/lib/supabase/server';
 
 const SCENES = ['ljust', 'mys', 'slack', 'stad', 'varmt'];
@@ -18,46 +19,59 @@ function hueBody(tag: Record<string, string>): Record<string, unknown> | null {
   return null;
 }
 
-/** Anropar Homeys webhook "scen" (flödet kör DB Scen), eller Hue i Hue-hushåll, och loggar kommandot. */
-async function command(tag: Record<string, string>, log: Record<string, unknown>): Promise<Result> {
-  if (process.env.NODE_ENV === 'development' && process.env.DEMO_DATA) return { ok: true };
+// Skydd mot överbelastning av Homey: en skur med ~100 samtidiga webhook-anrop stängde av flödet. Därför skickas
+// flera kommandon med högst CONC åt gången och en kort paus, och (HOMEY_BATCH=1, kräver uppdaterad DB Scen) lampor
+// med samma värden slås ihop till ett anrop per BATCH lampor.
+const CONC = 4;
+const GAP_MS = 250;
+
+/** Skickar ett kommando: Homeys webhook "scen" (flödet kör DB Scen) eller Hue i Hue-hushåll. */
+async function deliver(sb: Awaited<ReturnType<typeof createClient>>, tag: Record<string, string>): Promise<Result> {
+  if (process.env.CONTROL === 'hue') {
+    const body = hueBody(tag);
+    if (!body) return { ok: false, error: 'Stöds inte med Hue' };
+    const { data, error: e } = await sb.functions.invoke('hue', { body });
+    return !e && data?.ok === true ? { ok: true } : { ok: false, error: 'Hue svarar inte' };
+  }
+  const homeyId = process.env.HOMEY_ID;
+  if (!homeyId) return { ok: false, error: 'HOMEY_ID saknas' };
+  try {
+    const res = await fetch(`https://webhook.homey.app/${homeyId}/scen?tag=${encodeURIComponent(JSON.stringify(tag))}`, {
+      cache: 'no-store',
+      signal: AbortSignal.timeout(8000),
+    });
+    return res.ok ? { ok: true } : { ok: false, error: `Homey svarade ${res.status}` };
+  } catch {
+    return { ok: false, error: 'Homey svarar inte' };
+  }
+}
+
+/** Kontrollerar inloggning och behörighet en gång, skickar kommandona begränsat och loggar dem i ett svep. */
+async function commands(items: Item[]): Promise<Result[]> {
+  if (!items.length) return [];
+  if (process.env.NODE_ENV === 'development' && process.env.DEMO_DATA) return items.map(() => ({ ok: true }));
 
   const sb = await createClient();
   const { data: { user } } = await sb.auth.getUser();
-  if (!user) return { ok: false, error: 'Inte inloggad' };
+  if (!user) return items.map(() => ({ ok: false, error: 'Inte inloggad' }));
   const { data: allowed } = await sb.rpc('is_allowed');
-  if (allowed !== true) return { ok: false, error: 'Saknar behörighet' };
+  if (allowed !== true) return items.map(() => ({ ok: false, error: 'Saknar behörighet' }));
 
-  let ok = false;
-  let error: string | undefined;
-  const homeyId = process.env.HOMEY_ID;
-  if (process.env.CONTROL === 'hue') {
-    const body = hueBody(tag);
-    if (!body) {
-      error = 'Stöds inte med Hue';
-    } else {
-      const { data, error: e } = await sb.functions.invoke('hue', { body });
-      ok = !e && data?.ok === true;
-      if (!ok) error = 'Hue svarar inte';
-    }
-  } else if (!homeyId) {
-    error = 'HOMEY_ID saknas';
-  } else {
-    try {
-      const res = await fetch(`https://webhook.homey.app/${homeyId}/scen?tag=${encodeURIComponent(JSON.stringify(tag))}`, {
-        cache: 'no-store',
-        signal: AbortSignal.timeout(8000),
-      });
-      ok = res.ok;
-      if (!ok) error = `Homey svarade ${res.status}`;
-    } catch {
-      error = 'Homey svarar inte';
-    }
-  }
-
-  await sb.from('commands').insert({ ...log, ok, error: error ?? null });
-  return { ok, error };
+  const units = plan(items, process.env.HOMEY_BATCH === '1' && process.env.CONTROL !== 'hue');
+  const sent = await pool(units, CONC, GAP_MS, (u) => deliver(sb, u.tag));
+  const results: Result[] = items.map(() => ({ ok: false, error: 'Inte skickat' }));
+  units.forEach((u, k) => u.idx.forEach((i) => { results[i] = sent[k]; }));
+  await sb.from('commands').insert(items.map((it, i) => ({ ...it.log, ok: results[i].ok, error: results[i].error ?? null })));
+  return results;
 }
+
+/** Ett kommando (loggas). */
+async function command(tag: Record<string, string>, log: Record<string, unknown>): Promise<Result> {
+  return (await commands([{ tag, log }]))[0];
+}
+
+/** Det första felet, annars ok. */
+const firstBad = (all: Result[]): Result => all.find((r) => !r.ok) ?? { ok: true };
 
 /** Ljust/Mys/Släck i ett rum. */
 export async function runScene(zoneId: string, scene: string): Promise<Result> {
@@ -68,9 +82,7 @@ export async function runScene(zoneId: string, scene: string): Promise<Result> {
 /** Samma scen i flera rum samtidigt (t.ex. Släck alla lampor). Lyckas om alla rum lyckas. */
 export async function runScenes(zoneIds: string[], scene: string): Promise<Result> {
   if (!zoneIds.length) return { ok: false, error: 'Inga rum' };
-  const all = await Promise.all(zoneIds.map((z) => runScene(z, scene)));
-  const bad = all.find((r) => !r.ok);
-  return bad ?? { ok: true };
+  return firstBad(await commands(zoneIds.map((z) => ({ tag: { zone: z, scene }, log: { type: 'scene', zone_id: z, scene } }))));
 }
 
 /** Aktivera ett Homey-mood. */
@@ -81,26 +93,38 @@ export async function runMood(moodId: string): Promise<Result> {
 
 export type LightCommand = { on?: boolean; dim?: number; temp?: number; hue?: number; sat?: number };
 
-/** Styr en enskild lampa: av/på, ljusstyrka, färgtemperatur eller färg (värden 0–1). */
-export async function runLight(deviceId: string, c: LightCommand): Promise<Result> {
-  if (!/^[\w-]{1,64}$/.test(deviceId)) return { ok: false, error: 'Ogiltig lampa' };
+/** Taggen till Homey för en lampa (värden 0–1), eller ett felmeddelande. */
+function lightTag(deviceId: string, c: LightCommand): { tag: Record<string, string> } | { error: string } {
+  if (!/^[\w-]{1,64}$/.test(deviceId)) return { error: 'Ogiltig lampa' };
   const tag: Record<string, string> = { device: deviceId };
   if (typeof c.on === 'boolean') tag.on = String(c.on);
   for (const k of ['dim', 'temp', 'hue', 'sat'] as const) {
     const v = c[k];
     if (v === undefined) continue;
-    if (typeof v !== 'number' || !Number.isFinite(v) || v < 0 || v > 1) return { ok: false, error: `Ogiltigt värde för ${k}` };
+    if (typeof v !== 'number' || !Number.isFinite(v) || v < 0 || v > 1) return { error: `Ogiltigt värde för ${k}` };
     tag[k] = String(Math.round(v * 1000) / 1000);
   }
-  if (Object.keys(tag).length === 1) return { ok: false, error: 'Inget att ändra' };
-  return command(tag, { type: 'light', device_id: deviceId, payload: c });
+  if (Object.keys(tag).length === 1) return { error: 'Inget att ändra' };
+  return { tag };
+}
+
+/** Styr en enskild lampa: av/på, ljusstyrka, färgtemperatur eller färg (värden 0–1). */
+export async function runLight(deviceId: string, c: LightCommand): Promise<Result> {
+  const t = lightTag(deviceId, c);
+  if ('error' in t) return { ok: false, error: t.error };
+  return command(t.tag, { type: 'light', device_id: deviceId, payload: c });
 }
 
 /** Samma kommando till flera lampor (ett rum eller hela huset), t.ex. av/på eller ljusstyrka. */
 export async function runLights(deviceIds: string[], c: LightCommand): Promise<Result> {
   if (!deviceIds.length || deviceIds.length > 60) return { ok: false, error: 'Inga lampor' };
-  const all = await Promise.all(deviceIds.map((id) => runLight(id, c)));
-  return all.find((r) => !r.ok) ?? { ok: true };
+  const items: Item[] = [];
+  for (const id of deviceIds) {
+    const t = lightTag(id, c);
+    if ('error' in t) return { ok: false, error: t.error };
+    items.push({ tag: t.tag, log: { type: 'light', device_id: id, payload: c } });
+  }
+  return firstBad(await commands(items));
 }
 
 /** Starta ett Homey-flow (vanligt eller avancerat). */
@@ -138,10 +162,16 @@ export async function runDevice(deviceId: string, cap: string, value: boolean | 
   return command({ device: deviceId, cap, value: v }, { type: 'device', device_id: deviceId, payload: { cap, value } });
 }
 
-/** Släck alla tända lampor (en order per lampa, parallellt). */
+/** Släck alla tända lampor (begränsat antal samtidiga anrop, eller några få batch-anrop med HOMEY_BATCH=1). */
 export async function allLightsOff(ids: string[]): Promise<Result> {
   if (!Array.isArray(ids) || ids.length > 200) return { ok: false, error: 'Ogiltig lista' };
-  const res = await Promise.all(ids.map((id) => runLight(id, { on: false })));
+  const items: Item[] = [];
+  for (const id of ids) {
+    const t = lightTag(id, { on: false });
+    if ('error' in t) return { ok: false, error: t.error };
+    items.push({ tag: t.tag, log: { type: 'light', device_id: id, payload: { on: false } } });
+  }
+  const res = await commands(items);
   const failed = res.filter((r) => !r.ok).length;
   return failed ? { ok: false, error: `${failed} av ${ids.length} lampor svarade inte` } : { ok: true };
 }
