@@ -8,7 +8,7 @@ export const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH || '/mydashboard';
 const built = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Stockholm', dateStyle: 'short', timeStyle: 'short' }).format(new Date());
 
 // Version (semantisk, ett enda ställe): V<stor>.<mindre>.<fix>. Höjs av Claude i varje ändring, se CLAUDE.md "Version".
-const version = 'V2.17.0';
+const version = 'V2.18.0';
 console.log(`Version ${version}`); // syns i bygglogg
 
 const config: NextConfig = {
@@ -17,6 +17,7 @@ const config: NextConfig = {
     NEXT_PUBLIC_BASE_PATH: BASE_PATH,
     NEXT_PUBLIC_BUILT: built,
     NEXT_PUBLIC_APP_VERSION: version,
+    NEXT_PUBLIC_AVATAR: /^avatar(-[a-z0-9]+)?$/.test(process.env.AVATAR ?? '') ? process.env.AVATAR : 'avatar',
     // Pendling (Trafikverket) per installation: COMMUTE=off (av), road (bara väg) eller standard (tåg + väg).
     NEXT_PUBLIC_COMMUTE: process.env.COMMUTE === 'off' || process.env.COMMUTE === 'road' ? process.env.COMMUTE : 'on',
     NEXT_PUBLIC_COMMIT: (process.env.VERCEL_GIT_COMMIT_SHA ?? 'lokal').slice(0, 7),

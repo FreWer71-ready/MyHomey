@@ -53,6 +53,7 @@ export default async function HalsaPage({ searchParams }: { searchParams: Promis
   const waist = latest(daily.waist_cm), vo2 = latest(daily.vo2max), basal = latest(daily.basal_kcal), active = latest(daily.active_kcal);
 
   // ----- Diagram: visas när man pekar på ett tal vid kroppen (kurva per mått, staplar för träning) -----
+  const alltid = process.env.HEALTH_ALWAYS === '1'; // visa kroppen även utan data (Ulrika)
   const href = (over: { d?: number }) => `/halsa?d=${over.d ?? days}`;
   const line = (title: string, pts: Pt[], unit: string, d: number, eps: number, color: string, smooth: Pt[] = [], asHm = false): HudChart | undefined =>
     !nowMode && pts.length >= 2 ? { title: `${title} · ${period(days)}`, unit, d, eps, color, pts, smooth, hm: asHm } : undefined;
@@ -167,12 +168,12 @@ export default async function HalsaPage({ searchParams }: { searchParams: Promis
         {sp.strava === 'ok' && <p role="status" className="h-card text-[1rem] font-semibold">Strava är anslutet.</p>}
         {sp.strava === 'fel' && <p role="alert" className="h-card text-[1rem] font-semibold" style={{ color: 'var(--h-heart)' }}>Det gick inte att ansluta Strava. Försök igen.</p>}
 
-        {hud.length === 0 && periodWorkouts.length === 0 && meds.length === 0 && (
+        {!alltid && hud.length === 0 && periodWorkouts.length === 0 && meds.length === 0 && (
           <p className="h-card h-muted text-[1.0625rem]">Inga hälsodata än.</p>
         )}
 
         <div className="h-layout">
-          {hud.length > 0 && (
+          {(hud.length > 0 || alltid) && (
             <section className="h-card h-a-hero" aria-label="Kroppen">
               <BodyHud fill={bodyFill} daylight={daylightHud} idle={useEkg ? <EkgStrip bare series={ekg} period={period(days).replace('på ', '')} initial={(['hr_avg', 'spo2', 'exercise_min', 'distance_km'].filter((k) => ekg.some((e) => e.key === k)).length ? ['hr_avg', 'spo2', 'exercise_min', 'distance_km'] : ekg.slice(0, 3).map((e) => e.key))} /> : undefined} items={hud} updated={updated} heightCm={body?.heightCm ?? null} waterPct={waterPct} fatPct={fatPct}
                 scale={weightNow ? { text: sv(weightNow.v, 1), key: weight.length >= 2 ? 'weight' : undefined, trend: hud.find((h) => h.key === 'weight')?.trend?.dir } : undefined} />

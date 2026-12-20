@@ -169,7 +169,7 @@ export async function loadMeds(): Promise<MedDose[]> {
 
 /** Finns det något att visa? Styr om fliken Hälsa visas i menyn (inga tomma flikar). */
 export const loadHealthAvail = cache(async (): Promise<boolean> => {
-  if (demo()) return true;
+  if (demo() || process.env.HEALTH_ALWAYS === '1') return true; // HEALTH_ALWAYS: visa Hälsa (kroppen) även utan data
   if (await loadBodyDevice()) return true;
   try {
     const sb = await createClient();
