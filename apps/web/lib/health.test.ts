@@ -186,3 +186,19 @@ test('freshness: timgränser grönt/gult/orange/grått', () => {
   assert.equal(freshness(ago(5), now).color, '#FF9A3C'); assert.equal(freshness(ago(7.9), now).color, '#FF9A3C');
   assert.equal(freshness(ago(8), now).color, '#7C7C7C'); assert.equal(freshness(ago(30), now).text, '1 d sedan'); assert.equal(freshness(ago(6), now).text, '6 tim sedan');
 });
+
+test('dedupeWorkouts: Apples svenska namn slås ihop med Strava och kalorier fylls i', () => {
+  const base = { name: null, durationS: 1800, distanceM: 2000, elevationM: null, avgHr: 100, maxHr: 120 };
+  const out = dedupeWorkouts([
+    { ...base, id: 's', source: 'strava', sport: 'Walk', startedAt: '2026-12-12T10:00:00Z', calories: null },
+    { ...base, id: 'a', source: 'apple', sport: 'Inomhus Gång', startedAt: '2026-12-12T10:02:00Z', calories: 140 },
+    { ...base, id: 'b', source: 'apple', sport: 'Övrigt', startedAt: '2026-12-08T17:00:00Z', calories: 200 },
+    { ...base, id: 'c', source: 'strava', sport: 'WeightTraining', startedAt: '2026-12-08T17:03:00Z', calories: null },
+    { ...base, id: 'd', source: 'apple', sport: 'Inomhus Gång', startedAt: '2026-12-08T17:08:00Z', calories: 90 },
+  ]);
+  assert.equal(out.length, 3);
+  assert.equal(out.find((w) => w.id === 's')?.calories, 140);
+  assert.equal(out.find((w) => w.id === 'c')?.calories, 200);
+  assert.equal(sportKind('Utomhus Gång'), 'walk');
+  assert.equal(sportKind('Traditionell styrketräning'), 'strength');
+});
