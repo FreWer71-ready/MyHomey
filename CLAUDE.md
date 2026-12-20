@@ -72,6 +72,9 @@ Svara och skriv på svenska (kommentarer, UI-text, commit-meddelanden).
 - **Hämtning:** pg_cron varje timme (minut 7) → `/api/refresh?what=garmin` (ingår inte i `all`); utan `SOURCES_ENC_KEY` görs inget. Backoff 10/20/40 min … 6 h, 429 följer Retry-After, ogiltig nyckel (400/401/403 från token-anropet) stoppar tills nyckeln byts. Ny källa: ny `lib/sources/<namn>.ts`, ny `provider` i `data_sources`, eget kort och egen sektion i Inställningar.
 - **Integritet:** nyckel och token loggas aldrig och returneras aldrig av server actions; admin ser bara status.
 
+## Avatar per dashboard (V2.18.0)
+`AVATAR` i Vercel väljer kroppsfil (`public/<AVATAR>.glb`, standard `avatar`). Ulrika: `AVATAR=avatar-ulrika` (Avaturn, samma skelett, samma vilopose `avatar-pose.json`). Hår, glasögon och bakhuvudets stubb (`sb`) gäller bara standardkroppen. `HEALTH_ALWAYS=1` (Ulrika) visar Hälsa och kroppen även utan hälsodata (undantag från regeln om tomma avsnitt, på användarens begäran).
+
 ## Hälsa: layout (V2.14.1)
 Avataren med EKG ligger över hela bredden (ingen maxbredd), datakorten (sömn, träning, läkemedel, Kropp) under i `.h-a-main` (1 kolumn mobil, 2 från 900 px, 4 från 1500 px). EKG-knapparna ligger i ett fast rutnät (`.ekg-chips`) så att inget hoppar när värden ändras; värdets bredd är reserverad.
 

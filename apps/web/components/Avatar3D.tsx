@@ -3,6 +3,10 @@ import { useEffect, useRef } from 'react';
 import type { BufferGeometry, Group, Material, NormalBufferAttributes } from 'three';
 import { BASE_PATH } from '@/lib/paths';
 
+// Kroppsfil per dashboard (env AVATAR, t.ex. avatar-ulrika). Hår, glasögon och bakhuvudets stubb hör bara till standardkroppen (Fredrik).
+const KROPP = process.env.NEXT_PUBLIC_AVATAR || 'avatar';
+const EGEN_HAR = KROPP === 'avatar';
+
 // 3D-kroppen på Hälsa (three.js, laddas först i webbläsaren): en glaskropp byggd av enkla former som står på en våg som visar
 // vikten. Inuti fylls kroppsvatten (blå vätska, nivå = % av längden) och fett (bärnsten, nivå = %), med vågor och glödande yta.
 // Roterar långsamt (28 s/varv); dra i sidled för att vrida den själv. Linjerna från måtten på sidorna följer ankarpunkter i 3D.
@@ -259,7 +263,7 @@ export default function Avatar3D({ anchors = [], weight = null, weightTrend = nu
       // Egen modell: lägg filen som public/avatar.glb. Skalas till 1,77 m, centreras och ställs med fötterna på vågen.
       void (async () => {
         try {
-          const url = `${BASE_PATH}/avatar.glb`;
+          const url = `${BASE_PATH}/${KROPP}.glb`;
           if (!(await fetch(url, { method: 'HEAD' })).ok) return;
           const { GLTFLoader } = await import('three/examples/jsm/loaders/GLTFLoader.js');
           const gltf = await new GLTFLoader().loadAsync(url);
@@ -307,7 +311,7 @@ export default function Avatar3D({ anchors = [], weight = null, weightTrend = nu
             if (sm.map) { shell.map = sm.map; shell.emissiveMap = sm.map; shell.emissive.set(0xffffff); shell.emissiveIntensity = fillOn ? 1.5 : 0.5; shell.color.set(0xffffff); shell.opacity = fillOn ? 0.42 : 0.97; shell.roughness = 0.8; }
             shell.onBeforeCompile = (sh: { vertexShader: string; fragmentShader: string }) => {
               sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vSY; varying vec2 vSP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSP = transformed.yz; vSY = (modelMatrix * vec4(transformed, 1.0)).y;');
-              sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vSY; varying vec2 vSP;').replace('#include <map_fragment>', '#include <map_fragment>\nfloat sb = (1.0 - smoothstep(-0.07, -0.02, vSP.y)) * smoothstep(1.57, 1.61, vSP.x) * (1.0 - smoothstep(1.72, 1.76, vSP.x));\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.5, 0.47, 0.43), sb);\ndiffuseColor.a *= mix(1.0, 2.1, smoothstep(1.50, 1.60, vSY));').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= mix(1.0, 0.5, smoothstep(1.50, 1.60, vSY)) * (1.0 - 0.85 * smoothstep(1.69, 1.73, vSY)) * (1.0 - 0.97 * sb);');
+              sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vSY; varying vec2 vSP;').replace('#include <map_fragment>', '#include <map_fragment>\nfloat sb = ' + (EGEN_HAR ? '1.0' : '0.0') + ' * (1.0 - smoothstep(-0.07, -0.02, vSP.y)) * smoothstep(1.57, 1.61, vSP.x) * (1.0 - smoothstep(1.72, 1.76, vSP.x));\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.5, 0.47, 0.43), sb);\ndiffuseColor.a *= mix(1.0, 2.1, smoothstep(1.50, 1.60, vSY));').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= mix(1.0, 0.5, smoothstep(1.50, 1.60, vSY)) * (1.0 - 0.85 * smoothstep(1.69, 1.73, vSY)) * (1.0 - 0.97 * sb);');
             };
             if (sm.normalMap) shell.normalMap = sm.normalMap;
             shell.needsUpdate = true;
@@ -341,7 +345,7 @@ export default function Avatar3D({ anchors = [], weight = null, weightTrend = nu
           // Hår och glasögon (avatar-hair.glb, avatar-glasses.glb: samma skelett som kroppen) bakas i samma ställning och mått som kroppen.
           const extras: InstanceType<typeof THREE.Mesh>[] = [];
           if (skinned) {
-            for (const f of ['avatar-hair.glb', 'avatar-glasses.glb']) {
+            for (const f of EGEN_HAR ? ['avatar-hair.glb', 'avatar-glasses.glb'] : []) {
               try {
                 const eg = await new GLTFLoader().loadAsync(`${BASE_PATH}/${f}`);
                 const sms: InstanceType<typeof THREE.SkinnedMesh>[] = [];
