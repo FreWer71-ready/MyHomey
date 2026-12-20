@@ -169,6 +169,11 @@ const SPORTS: Record<string, string> = {
   workout: 'Träning', yoga: 'Yoga', crossfit: 'Crossfit', rowing: 'Rodd', elliptical: 'Crosstrainer', alpineski: 'Utför',
   nordicski: 'Längdskidor', backcountryski: 'Skidor', iceskate: 'Skridsko', golf: 'Golf', tennis: 'Tennis', padel: 'Padel',
   running: 'Löpning', cycling: 'Cykling', walking: 'Promenad', swimming: 'Simning', hiking: 'Vandring',
+  // Apple Hälsa (Health Auto Export skickar passen på telefonens språk)
+  inomhusgång: 'Promenad', utomhusgång: 'Promenad', gång: 'Promenad', inomhuslöpning: 'Löpning', utomhuslöpning: 'Löpning', löpband: 'Löpning',
+  utomhuscykling: 'Cykling', inomhuscykling: 'Cykling', traditionellstyrketräning: 'Styrka', funktionellstyrketräning: 'Styrka', styrketräning: 'Styrka',
+  kärnträning: 'Styrka', övrigt: 'Träning', other: 'Träning', indoorwalk: 'Promenad', outdoorwalk: 'Promenad', indoorrun: 'Löpning', outdoorrun: 'Löpning',
+  outdoorcycle: 'Cykling', indoorcycle: 'Cykling', traditionalstrengthtraining: 'Styrka', functionalstrengthtraining: 'Styrka', coretraining: 'Styrka',
 };
 
 /** Klockslag "07:12" (svensk tid). */
@@ -195,15 +200,24 @@ export function sportName(s: string): string {
 
 /**
  * Samma pass kan komma från flera källor (Strava-pass finns ofta också i Apple Hälsa). Strava går före: ett pass från
- * Apple/Motra som startar inom 10 minuter från ett Strava-pass (och har samma träningsform, eller någon saknar form) släpps.
+ * Apple/Motra som startar inom 10 minuter från ett Strava-pass (och har samma träningsform eller grupp, eller någon saknar form
+ * eller är allmän "Träning") släpps. Det som Strava saknar (kalorier, puls, sträcka, höjd) fylls i från det släppta passet.
  */
 export function dedupeWorkouts(ws: Workout[]): Workout[] {
   const rank = (w: Workout) => (w.source === 'strava' ? 0 : w.source === 'motra' ? 1 : 2);
+  const same = (a: Workout, b: Workout) => {
+    if (!a.sport || !b.sport) return true;
+    const x = sportName(a.sport), y = sportName(b.sport);
+    if (x === y || x === 'Träning' || y === 'Träning') return true;
+    const kx = sportKind(a.sport);
+    return kx !== 'other' && kx === sportKind(b.sport);
+  };
   const kept: Workout[] = [];
   for (const w of [...ws].sort((a, b) => rank(a) - rank(b))) {
     const t = Date.parse(w.startedAt);
-    const dup = kept.some((k) => Math.abs(Date.parse(k.startedAt) - t) <= 10 * 60_000 && (!k.sport || !w.sport || sportName(k.sport) === sportName(w.sport)));
-    if (!dup) kept.push(w);
+    const k = kept.find((k) => Math.abs(Date.parse(k.startedAt) - t) <= 10 * 60_000 && same(k, w));
+    if (!k) { kept.push({ ...w }); continue; }
+    for (const f of ['calories', 'avgHr', 'maxHr', 'distanceM', 'elevationM'] as const) if ((k[f] == null || k[f] === 0) && w[f]) k[f] = w[f];
   }
   return kept.sort((a, b) => Date.parse(b.startedAt) - Date.parse(a.startedAt));
 }

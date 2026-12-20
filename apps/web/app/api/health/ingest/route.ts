@@ -25,6 +25,7 @@ export async function POST(req: Request) {
   }
   const { daily, workouts } = mapHealthExport(body);
   const meds = mapMedications(body);
+  console.info('health-ingest antal', JSON.stringify({ dygn: daily.length, pass: workouts.length })); // bara antal, aldrig värden
   const seen = describeExport(body); // bara namn och nyckelstruktur, aldrig värden
   if (seen.unknownMetrics.length || Object.keys(seen.sections).length) console.info('health-ingest ej tolkat', JSON.stringify(seen));
   const sb = await createClient();
