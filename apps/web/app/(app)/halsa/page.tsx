@@ -131,6 +131,9 @@ export default async function HalsaPage({ searchParams }: { searchParams: Promis
   const ekg: EkgSeries[] = nowMode ? [] : [...groups.filter((g) => g.title !== 'Kropp').flatMap((g) => g.tiles), ...extra].filter((t) => t.pts.length >= 2);
   const useEkg = ekg.length >= 2;
   const tileGroups = useEkg ? groups.filter((g) => g.title === 'Kropp') : groups;
+  // Dagsljus: dagens värde i "Nu", annars snittet per dag i perioden
+  const dl = nowMode ? latest(daily.daylight_min)?.v : mean(daily.daylight_min) ?? undefined;
+  const daylightHud = dl !== undefined && dl > 0 ? { text: dl >= 60 ? `${Math.floor(dl / 60)} h ${String(Math.round(dl % 60)).padStart(2, '0')} min` : `${Math.round(dl)} min`, sub: nowMode ? 'senaste dygnet' : 'snitt per dag' } : null;
   const night = latest(daily.sleep_h);
   const atNight = (pts: Pt[]) => (night ? pts.find((p) => Math.abs(p.t - night.t) < DAY / 2)?.v : undefined);
   const val = (pts: Pt[]) => (nowMode ? atNight(pts) : mean(pts) ?? undefined);
@@ -161,7 +164,7 @@ export default async function HalsaPage({ searchParams }: { searchParams: Promis
         <div className="h-layout">
           {hud.length > 0 && (
             <section className="h-card h-a-hero" aria-label="Kroppen">
-              <BodyHud idle={useEkg ? <EkgStrip bare series={ekg} period={period(days).replace('på ', '')} initial={(['hr_avg', 'spo2', 'exercise_min', 'distance_km'].filter((k) => ekg.some((e) => e.key === k)).length ? ['hr_avg', 'spo2', 'exercise_min', 'distance_km'] : ekg.slice(0, 3).map((e) => e.key))} /> : undefined} items={hud} updated={updated} heightCm={body?.heightCm ?? null} waterPct={waterPct} fatPct={fatPct}
+              <BodyHud daylight={daylightHud} idle={useEkg ? <EkgStrip bare series={ekg} period={period(days).replace('på ', '')} initial={(['hr_avg', 'spo2', 'exercise_min', 'distance_km'].filter((k) => ekg.some((e) => e.key === k)).length ? ['hr_avg', 'spo2', 'exercise_min', 'distance_km'] : ekg.slice(0, 3).map((e) => e.key))} /> : undefined} items={hud} updated={updated} heightCm={body?.heightCm ?? null} waterPct={waterPct} fatPct={fatPct}
                 scale={weightNow ? { text: sv(weightNow.v, 1), key: weight.length >= 2 ? 'weight' : undefined, trend: hud.find((h) => h.key === 'weight')?.trend?.dir } : undefined} />
             </section>
           )}

@@ -91,7 +91,8 @@ export async function loadDaily(days: Range): Promise<Record<DailyMetric, Pt[]>>
       sleep_deep_h: d(1.2, 0.2, 13), sleep_rem_h: d(1.6, 0.3, 14), sleep_core_h: d(3.9, 0.4, 15), sleep_awake_h: d(0.4, 0.1, 16),
       spo2: d(96.5, 0.8, 17), resp_rate: d(14.5, 0.8, 18), vo2max: d(44, 0.8, 19, 3), walking_hr: d(96, 4, 20), hr_avg: d(72, 5, 21), hr_max: d(148, 14, 22),
       exercise_min: d(42, 18, 23), stand_h: d(11, 2, 24), flights: d(9, 5, 25), distance_km: d(7.5, 2.5, 26), active_kcal: d(640, 200, 27), basal_kcal: d(1850, 60, 28),
-      bmi: d(27.3, 0.2, 29, 7), bp_sys: d(121, 5, 30, 3), bp_dia: d(78, 4, 31, 3), body_temp: d(36.7, 0.2, 32, 3), wrist_temp: d(36.1, 0.3, 33) };
+      bmi: d(27.3, 0.2, 29, 7), bp_sys: d(121, 5, 30, 3), bp_dia: d(78, 4, 31, 3), body_temp: d(36.7, 0.2, 32, 3), wrist_temp: d(36.1, 0.3, 33),
+      daylight_min: d(52, 30, 34), walk_speed: d(5.1, 0.4, 35), step_len_cm: d(74, 2, 36), walk_asym: d(2.5, 1, 37), double_support: d(28, 2, 38), breath_dist: d(2.2, 1, 39), headphone_db: d(68, 4, 40) };
     // Demo: dagens steg och aktiv energi är en ögonblicksbild (sparad två timmar efter dygnets mitt), som riktig data från en tidig export
     for (const k of ['steps', 'active_kcal'] as const) { const l = demoDaily[k][demoDaily[k].length - 1]; if (l) l.u = l.t + 2 * 3_600_000; }
     return Object.fromEntries(DAILY_METRICS.map((k) => [k, plausible(k, demoDaily[k])])) as Record<DailyMetric, Pt[]>;
