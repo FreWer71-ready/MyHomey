@@ -321,6 +321,9 @@ export function SettingsForm({ initial, quick, people, defaults, envBirthdays, e
       <Section title="Hälsa">
         <Switch label="Vatten och fett i kroppen" detail="Blå och gul fyllning i avataren (kroppsvatten, fettprocent)" on={s.bodyFill !== false} set={(v) => set('bodyFill', v)} />
       </Section>
+      <Section title="Startsidan">
+        <Switch label="Ljudnivå (dB)" detail="Mäter ljudet med enhetens mikrofon. Inget spelas in eller skickas. Tillåt mikrofonen en gång per enhet" on={s.soundMeter === true} set={(v) => set('soundMeter', v)} />
+      </Section>
       <Section title="Färgschema">
         <div className="flex flex-col gap-1.5" role="radiogroup" aria-label="Färgschema">
           {(Object.keys(COLOR_SCHEMES) as ColorScheme[]).map((k) => (

@@ -37,6 +37,7 @@ import { mirrorConfigured, mirrorTitle } from '@/lib/calendar-mirror';
 import { policeAlerts } from '@/lib/police';
 import { whereText } from '@/lib/locate';
 import { NowPlayingStrip, type PlayingItem, type TvView } from '@/components/NowPlayingStrip';
+import { SoundLevel } from '@/components/SoundLevel';
 import { JustLeftAsk, OnTrainButton } from '@/components/OnTrainButton';
 import { NextStep } from '@/components/NextStep';
 import { TripMargin } from '@/components/TripMargin';
@@ -887,6 +888,7 @@ export default async function HomePage() {
               ))}
             </div>
             {playing.length > 0 && <div className="min-w-0 overflow-hidden"><NowPlayingStrip items={playing} /></div>}
+            {st.soundMeter && <SoundLevel />}
           </header>
         ) : (
           <header className="order-1 flex flex-wrap items-end gap-x-4 gap-y-1 md:col-span-2 lg:order-none lg:col-span-4 lg:col-start-1 lg:row-start-1 lg:flex-row lg:flex-wrap lg:items-end lg:gap-x-4 lg:gap-y-2 lg:self-start cols2:lg:col-span-1 cols2:lg:row-start-1 cols2:lg:flex-row cols2:lg:items-end">
@@ -906,6 +908,7 @@ export default async function HomePage() {
             <div className="min-w-0 basis-full overflow-hidden">
               {playing.length > 0 && <NowPlayingStrip items={playing} />}
             </div>
+            {st.soundMeter && <SoundLevel />}
           </header>
         )}
 

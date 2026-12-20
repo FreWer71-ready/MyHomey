@@ -214,3 +214,6 @@ Inställningar → Talrapport: `settings.briefingSections` (delar i `SECTIONS`, 
 ## Kod
 - Ren logik i `lib/*.ts` med tester (`node --test`). Hämtning och sparande i `*-source.ts` (`server-only`).
 - **Klientkomponenter importerar aldrig värden från `lib/transit.ts`** (den drar in `calendar.ts` och `node-ical`, som kräver `fs` och fäller bygget). Klientsäkra hjälpare ligger i `lib/transit-view.ts`; typer får importeras med `import type`. Ändrade importer i komponenter: kör `next build` före merge (PR #118 fällde bygget så).
+
+## Ljudnivå på startsidan (V2.16.0)
+`components/SoundLevel.tsx` mäter ungefärlig dB med enhetens mikrofon (Web Audio, `AnalyserNode`, RMS över ca 1 s, dBFS + 100; utan brusreducering/AGC). Ljudet analyseras bara i webbläsaren, inget spelas in eller skickas. `settings.soundMeter` (Inställningar → Allmänt → Startsidan; saknas = av) visar chipet i startsidans huvud. Mikrofonen tillåts en gång per enhet; är den redan tillåten startar mätningen själv (Chromium), annars krävs ett tryck (Safari). Tryck på chipet stänger av. Demo: `DEMO_SOUND=1`.

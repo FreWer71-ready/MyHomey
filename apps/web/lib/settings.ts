@@ -41,6 +41,8 @@ export type Settings = {
   spotify?: boolean;
   /** Vatten- och fettfyllningen i kroppen på Hälsa (saknas = på). */
   bodyFill?: boolean;
+  /** Ljudnivå (dB) från enhetens mikrofon på startsidan. Saknas = av. */
+  soundMeter?: boolean;
   /** Sidor som är avstängda i menyn (adresser, t.ex. "/energi"). Saknas = alla sidor på. */
   hiddenPages?: string[];
 };
@@ -126,6 +128,7 @@ export function parseSettings(raw: unknown): Settings {
       : undefined,
     spotify: bool(x.spotify),
     bodyFill: bool(x.bodyFill),
+    soundMeter: bool(x.soundMeter),
     hiddenPages: Array.isArray(x.hiddenPages) ? (() => { const h = [...new Set(x.hiddenPages.filter((v): v is string => typeof v === 'string' && HIDEABLE.has(v)))]; return h.length ? h : undefined; })() : undefined,
   };
   return Object.fromEntries(Object.entries(s).filter(([, v]) => v !== undefined)) as Settings;
