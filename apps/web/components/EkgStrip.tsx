@@ -17,6 +17,7 @@ const COLORS: Record<string, string> = {
   hr_avg: '#FF5A3C', hr_max: '#FF8FB0', walking_hr: '#FF9A3C', spo2: '#5CC4FF', resp_rate: '#B58CFF',
   exercise_min: '#FFD23C', distance_km: '#9BE564', flights: '#FF6AD9', stand_h: '#4FE8C8',
   resting_hr: '#FFA66B', hrv: '#A0FFE0', sleep_h: '#7C83FF', steps: '#E6F05A', active_kcal: '#FF7A00', vo2max: '#E0A8FF',
+  walk_speed: '#7DF0FF', step_len_cm: '#C9FF7D', walk_asym: '#FFB27D', double_support: '#FF8C8C', daylight_min: '#FFE066', breath_dist: '#9A8CFF', headphone_db: '#66FFB2',
 };
 const num = (v: number, d: number) => (d === 0 ? String(Math.round(v)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') : sv(v, d));
 

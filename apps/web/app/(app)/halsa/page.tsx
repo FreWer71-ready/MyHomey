@@ -108,11 +108,14 @@ export default async function HalsaPage({ searchParams }: { searchParams: Promis
     { title: 'Hjärta och andning', tiles: [
       tile('hr_avg', 'Puls, snitt', daily.hr_avg, 'slag', 0, C.heart), tile('hr_max', 'Puls, högsta', daily.hr_max, 'slag', 0, C.heart),
       tile('walking_hr', 'Gångpuls', daily.walking_hr, 'slag', 0, C.heart), tile('spo2', 'Syremättnad', daily.spo2, '%', 0, C.sleep),
-      tile('resp_rate', 'Andning', daily.resp_rate, '/min', 1, C.sleep),
+      tile('resp_rate', 'Andning', daily.resp_rate, '/min', 1, C.sleep), tile('breath_dist', 'Andningsstörn.', daily.breath_dist, '/tim', 1, C.sleep),
     ] },
     { title: 'Rörelse', tiles: [
       tile('exercise_min', 'Träningsminuter', daily.exercise_min, 'min', 0, C.train), tile('distance_km', 'Distans', daily.distance_km, 'km', 1, C.train),
       tile('flights', 'Trappor', daily.flights, 'vån', 0, C.train), tile('stand_h', 'Stå-timmar', daily.stand_h, 'tim', 0, C.train),
+      tile('walk_speed', 'Gånghastighet', daily.walk_speed, 'km/h', 1, C.train), tile('step_len_cm', 'Steglängd', daily.step_len_cm, 'cm', 0, C.train),
+      tile('walk_asym', 'Gångasymmetri', daily.walk_asym, '%', 1, C.train), tile('double_support', 'Dubbelt stöd', daily.double_support, '%', 1, C.train),
+      tile('daylight_min', 'Dagsljus', daily.daylight_min, 'min', 0, C.train), tile('headphone_db', 'Hörlursljud', daily.headphone_db, 'dB', 0, C.sleep),
     ] },
     { title: 'Kropp', tiles: [
       tile('bmi', 'BMI', daily.bmi, '', 1, C.body), tile('bone', 'Benmassa', S?.bone ?? [], 'kg', 1, C.body),
