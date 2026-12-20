@@ -18,7 +18,7 @@ const body = {
       { name: 'resting_heart_rate', units: 'count/min', data: [{ date: '2026-12-15 00:00:00 +0100', qty: 52 }, { date: '2026-12-15 06:00:00 +0100', qty: 54 }] },
       { name: 'heart_rate_variability', data: [{ date: '2026-12-15 00:00:00 +0100', qty: 48.5 }] },
       { name: 'sleep_analysis', units: 'hr', data: [{ date: '2026-12-15 00:00:00 +0100', asleep: 7.25, inBed: 8 }] },
-      { name: 'weight_body_mass', data: [{ date: '2026-12-15 00:00:00 +0100', qty: 85 }] },
+      { name: 'weight_body_mass', units: 'kg', data: [{ date: '2026-12-15 00:00:00 +0100', qty: 85 }] },
       { name: 'active_energy', units: 'kcal', data: [{ date: '2026-12-15 00:00:00 +0100', qty: 'skräp' }] },
     ],
     workouts: [
@@ -33,7 +33,7 @@ const body = {
 test('mått: summeras (steg), medelvärde (vilopuls), sömn i timmar; okända och trasiga hoppas över', () => {
   const { daily } = mapHealthExport(body);
   const by = Object.fromEntries(daily.map((d) => [d.metric, d.value]));
-  assert.deepEqual(by, { steps: 8123, resting_hr: 53, hrv: 48.5, sleep_h: 7.25 });
+  assert.deepEqual(by, { steps: 8123, resting_hr: 53, hrv: 48.5, sleep_h: 7.25, weight_kg: 85 });
   assert.ok(daily.every((d) => d.day === '2026-12-15' && d.source === 'apple'));
 });
 
@@ -105,4 +105,16 @@ test('läkemedel: en rad per dos, smeknamn före visningsnamn, trasiga hoppas ö
   assert.equal(r[1].name, 'D3'); assert.equal(r[1].status, 'skipped'); assert.equal(r[1].taken_at, null); assert.equal(r[1].archived, true);
   assert.deepEqual(mapMedications(null), []);
   assert.deepEqual(describeExport({ data: { medications: [{ displayText: 'x' }] } }).sections, {});
+});
+
+test('nya mått: kg/lb, fett som procent, gånghastighet i km/h, steglängd i cm, dagsljus summeras', () => {
+  const d = (name: string, units: string, ...q: number[]) => ({ name, units, data: q.map((v, i) => ({ date: `2026-12-15 0${i}:00:00 +0100`, qty: v })) });
+  const { daily } = mapHealthExport({ data: { metrics: [
+    d('weight_body_mass', 'lb', 187), d('body_fat_percentage', '%', 0.234), d('lean_body_mass', 'kg', 65),
+    d('walking_speed', 'm/s', 1.4), d('walking_step_length', 'm', 0.7), d('time_in_daylight', 'min', 20, 25),
+    d('walking_asymmetry_percentage', '%', 3), d('walking_double_support_percentage', '%', 28), d('breathing_disturbances', 'count', 2),
+    d('headphone_audio_exposure', 'dBASPL', 70, 74),
+  ] } });
+  const by = Object.fromEntries(daily.map((x) => [x.metric, x.value]));
+  assert.deepEqual(by, { weight_kg: 84.82, body_fat: 23.4, lean_kg: 65, walk_speed: 5.04, step_len_cm: 70, daylight_min: 45, walk_asym: 3, double_support: 28, breath_dist: 2, headphone_db: 72 });
 });

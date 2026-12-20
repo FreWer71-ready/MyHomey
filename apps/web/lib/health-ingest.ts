@@ -5,6 +5,7 @@ export const DAILY_METRICS = [
   'steps', 'sleep_h', 'resting_hr', 'hrv', 'active_kcal', 'waist_cm',
   'sleep_deep_h', 'sleep_rem_h', 'sleep_core_h', 'sleep_awake_h', 'spo2', 'resp_rate', 'vo2max', 'walking_hr', 'hr_avg', 'hr_max',
   'exercise_min', 'stand_h', 'flights', 'distance_km', 'basal_kcal', 'bmi', 'bp_sys', 'bp_dia', 'body_temp', 'wrist_temp',
+  'weight_kg', 'body_fat', 'lean_kg', 'walk_speed', 'step_len_cm', 'walk_asym', 'double_support', 'daylight_min', 'breath_dist', 'headphone_db',
 ] as const;
 export type DailyMetric = (typeof DAILY_METRICS)[number];
 export type DailyRow = { day: string; metric: DailyMetric; value: number; source: 'apple' };
@@ -21,6 +22,9 @@ type Spec = { metric: DailyMetric; agg: 'sum' | 'avg' | 'max'; pick?: (p: Obj, u
 const kcal = (v: number, u: string) => (/kj|joule/i.test(u) ? v / 4.184 : v); // appen exporterar kJ om telefonen står på kJ
 const celsius = (v: number, u: string) => (/f/i.test(u) ? (v - 32) / 1.8 : v);
 const km = (v: number, u: string) => (/^mi/i.test(u) ? v * 1.609344 : /^m$/i.test(u) ? v / 1000 : v);
+const kgOf = (v: number, u: string) => (/lb/i.test(u) ? v * 0.45359237 : v);
+const kmh = (v: number, u: string) => (/m\/s|mps/i.test(u) ? v * 3.6 : /mph|mi/i.test(u) ? v * 1.609344 : v);
+const cmOf = (v: number, u: string) => (/^in/i.test(u) ? v * 2.54 : /^m$/i.test(u) ? v * 100 : v);
 const percent = (v: number) => (v > 0 && v <= 1 ? v * 100 : v); // syremättnad kan komma som 0–1
 const field = (...ks: string[]) => (p: Obj) => { for (const k of ks) { const v = num(p[k]); if (v !== null) return v; } return null; };
 const hours = (...ks: string[]) => (p: Obj, u: string) => { const v = field(...ks)(p); return v === null ? null : /^min/i.test(u) ? v / 60 : v; };
@@ -51,6 +55,17 @@ const METRICS: Record<string, Spec[]> = {
   blood_pressure: [{ metric: 'bp_sys', agg: 'avg', pick: field('systolic') }, { metric: 'bp_dia', agg: 'avg', pick: field('diastolic') }],
   body_temperature: [{ metric: 'body_temp', agg: 'avg', conv: celsius }],
   apple_sleeping_wrist_temperature: [{ metric: 'wrist_temp', agg: 'avg', conv: celsius }],
+  // Kroppssammansättning (Apple Hälsa, ofta från vågen), gång, dagsljus, andning i sömn och hörlursljud
+  weight_body_mass: [{ metric: 'weight_kg', agg: 'avg', conv: kgOf }],
+  lean_body_mass: [{ metric: 'lean_kg', agg: 'avg', conv: kgOf }],
+  body_fat_percentage: [{ metric: 'body_fat', agg: 'avg', conv: percent }],
+  walking_speed: [{ metric: 'walk_speed', agg: 'avg', conv: kmh }],
+  walking_step_length: [{ metric: 'step_len_cm', agg: 'avg', conv: cmOf }],
+  walking_asymmetry_percentage: [{ metric: 'walk_asym', agg: 'avg' }],
+  walking_double_support_percentage: [{ metric: 'double_support', agg: 'avg' }],
+  time_in_daylight: [{ metric: 'daylight_min', agg: 'sum' }],
+  breathing_disturbances: [{ metric: 'breath_dist', agg: 'avg' }],
+  headphone_audio_exposure: [{ metric: 'headphone_db', agg: 'avg' }],
   // Midjan anges i cm, tum eller m: spara alltid cm.
   waist_circumference: [{ metric: 'waist_cm', agg: 'avg', conv: (v, u) => v * (/^in/i.test(u) ? 2.54 : /^m$/i.test(u) ? 100 : 1) }],
 };
