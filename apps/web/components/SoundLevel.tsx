@@ -26,7 +26,8 @@ export function levelLabel(db: number): { text: string; cls: string } {
 
 type Status = 'idle' | 'on' | 'denied' | 'unsupported';
 
-export function SoundLevel() {
+/** Egen ruta för ljudnivå. Visas och mäter bara när någon är hemma (home) och på enheter där mätningen slagits på. */
+export function SoundLevel({ home }: { home: boolean }) {
   const [enabled, setEnabled] = useState(false); // bara på enheter där det slagits på (Inställningar)
   const [trend, setTrend] = useState<number[]>([]);
   const [status, setStatus] = useState<Status>('idle');
@@ -82,34 +83,38 @@ export function SoundLevel() {
     setEnabled(localStorage.getItem(SOUND_DEVICE_KEY) === '1');
   }, []);
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled || !home) return;
     let off = false;
     getSoundTrend().then((t) => { if (!off) setTrend(t); }).catch(() => {});
     navigator.permissions?.query({ name: 'microphone' as PermissionName }).then((p) => { if (!off && p.state === 'granted') void start(true); }).catch(() => {});
-    return () => { off = true; stopRef.current?.(); stopRef.current = null; };
-  }, [enabled, start]);
+    return () => { off = true; stopRef.current?.(); stopRef.current = null; setStatus('idle'); setDb(null); };
+  }, [enabled, home, start]);
 
-  if (!enabled) return null;
+  if (!enabled || !home) return null;
+  const box = 'surface relative flex min-h-0 min-w-0 flex-col gap-3 overflow-hidden p-5 order-4 lg:order-none lg:shrink-0 lg:p-6';
+  const head = (right?: React.ReactNode) => (
+    <h2 className="flex items-center gap-2.5 text-[1.125rem] font-semibold text-dim">
+      <span aria-hidden="true">🎙️</span>Ljud{right}
+    </h2>
+  );
   if (status === 'on') {
     const l = db != null ? levelLabel(db) : null;
     return (
-      <button type="button" onClick={stop} aria-label={db != null ? `Ljudnivå ungefär ${db} decibel, ${l?.text}. Tryck för att stänga av mätningen.` : 'Mäter ljudnivå'}
-        className="surface flex min-h-11 min-w-0 items-center gap-3 px-4 py-2 text-left">
-        <span aria-hidden="true" className="text-[1.25rem]">🎙️</span>
-        <span className={`text-[1.5rem] leading-none font-bold tabular-nums ${l?.cls ?? 'text-dim'}`}>{db ?? '–'}<span className="ml-1 text-[1rem] font-semibold text-dim">dB</span></span>
-        <span className={`min-w-0 truncate text-[1rem] ${l?.cls ?? 'text-dim'}`}>{l?.text ?? 'Lyssnar…'}</span>
-        {trend.length > 1 ? <Spark v={trend} /> : (
-          <span aria-hidden="true" className="ml-auto hidden h-1.5 w-20 overflow-hidden rounded-full bg-white/10 sm:block">
-            <span className="block h-full rounded-full bg-current opacity-80" style={{ width: `${db != null ? ((db - MIN) / (MAX - MIN)) * 100 : 0}%` }} />
-          </span>
-        )}
-      </button>
+      <section data-tint="ljung" aria-label={db != null ? `Ljudnivå ungefär ${db} decibel, ${l?.text}` : 'Mäter ljudnivå'} className={box}>
+        {head(<button type="button" onClick={stop} className="pill ml-auto min-h-11 px-4 text-[0.9375rem] text-fg">Stäng av</button>)}
+        <div className="flex items-center gap-3">
+          <span className={`text-[3rem] leading-none font-bold tracking-tight tabular-nums ${l?.cls ?? 'text-dim'}`}>{db ?? '–'}<span className="ml-1.5 text-[1.25rem] font-semibold text-dim">dB</span></span>
+          <span className={`min-w-0 grow truncate text-[1rem] font-semibold ${l?.cls ?? 'text-dim'}`}>{l?.text ?? 'Lyssnar…'}</span>
+          {trend.length > 1 && <Spark v={trend} />}
+        </div>
+      </section>
     );
   }
   const msg = status === 'denied' ? 'Mikrofonen är nekad – tillåt den i webbläsaren' : status === 'unsupported' ? 'Mikrofon saknas eller kräver https' : 'Mät ljudnivå';
   return (
-    <button type="button" onClick={() => void start()} className={`pill min-h-11 self-start px-4 text-[0.9375rem] ${status === 'idle' ? '' : 'text-danger'}`}>
-      <span aria-hidden="true">🎙️ </span>{msg}
-    </button>
+    <section data-tint="ljung" className={box}>
+      {head()}
+      <button type="button" onClick={() => void start()} className={`pill min-h-12 self-start px-5 text-[1rem] ${status === 'idle' ? '' : 'text-danger'}`}>{msg}</button>
+    </section>
   );
 }
