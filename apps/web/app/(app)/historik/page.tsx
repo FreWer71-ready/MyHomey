@@ -5,19 +5,20 @@ import { LightTimeline } from '@/components/LightTimeline';
 import { ScrollActive } from '@/components/ScrollActive';
 import { FlightHistory } from '@/components/FlightHistory';
 import { TrainHistory, isRange } from '@/components/TrainHistory';
+import { dbMean } from '@/lib/sound';
 import { loadFlights, settleFlights } from '@/lib/flights-source';
 import { withDeadline } from '@/lib/timing';
 import { loadTrips, settleTrips, ticket } from '@/lib/trips-source';
 import { withLive } from '@/lib/trips';
 
-import { loadCommute, loadHistory, loadHistoryAvail, loadLightTimeline, loadPresenceTimeline, loadRoadHistory, loadWine, loadWineHistory, type RoadHistRow } from '@/lib/data';
+import { loadCommute, loadHistory, loadHistoryAvail, loadLightTimeline, loadPresenceTimeline, loadRoadHistory, loadSoundHistory, loadWine, loadWineHistory, type RoadHistRow } from '@/lib/data';
 import {
   METRICS, PERIODS, fmtUpdated, fmtValue, isMetric, isPeriod, sumSeries, type MetricKey, type PeriodKey,
 } from '@/lib/history';
 
 export const dynamic = 'force-dynamic';
 
-type View = MetricKey | 'lights' | 'presence' | 'wine' | 'road' | 'train' | 'flight';
+type View = MetricKey | 'lights' | 'presence' | 'wine' | 'road' | 'train' | 'flight' | 'sound';
 const VIEWS: { key: View; label: string; icon: IconName }[] = [
   { key: 'temp', label: METRICS.temp.label, icon: 'thermo' },
   { key: 'hum', label: 'Fukt', icon: 'drop' },
@@ -29,6 +30,7 @@ const VIEWS: { key: View; label: string; icon: IconName }[] = [
   { key: 'road', label: 'Vägväder', icon: 'road' },
   { key: 'train', label: 'Tåg', icon: 'train' },
   { key: 'flight', label: 'Flyg', icon: 'plane' },
+  { key: 'sound', label: 'Ljud', icon: 'chart' },
   { key: 'wine', label: 'Vinkällare', icon: 'wine' },
 ];
 // Trafikverkets vägväderstationer längs pendlingen (samma som på Pendling).
@@ -78,7 +80,7 @@ export default async function HistoryPage({
   searchParams,
 }: { searchParams: Promise<{ m?: string; p?: string; s?: string; r?: string }> }) {
   const { m, p, s: sel, r } = await searchParams;
-  const wanted: View = m === 'lights' || m === 'presence' || m === 'wine' || m === 'road' || m === 'train' || m === 'flight' ? m : isMetric(m) ? m : 'temp';
+  const wanted: View = m === 'lights' || m === 'presence' || m === 'wine' || m === 'road' || m === 'train' || m === 'flight' || m === 'sound' ? m : isMetric(m) ? m : 'temp';
   const period: PeriodKey = isPeriod(p) ? p : '24h';
   // Flikar utan data för hushållet visas inte. Kommer data in dyker fliken upp av sig själv.
   // Flyg: leta nya flyg (kalender, position) vid varje besök, så att fliken dyker upp av sig själv. På Flyg väntar sidan
@@ -88,7 +90,7 @@ export default async function HistoryPage({
   const has = (v: View) => v === 'temp' ? avail.caps.has('measure_temperature') : v === 'hum' ? avail.caps.has('measure_humidity') : v === 'lux' ? avail.caps.has('measure_luminance')
     : v === 'power' ? avail.caps.has('measure_power') || avail.caps.has('measure_power.homey') : v === 'energy' ? avail.caps.has('meter_power')
     : v === 'lights' ? avail.caps.has('onoff') : v === 'presence' ? avail.caps.has('alarm_motion')
-    : v === 'wine' ? !!wine : v === 'train' ? avail.trips : v === 'flight' ? avail.flights : avail.road;
+    : v === 'wine' ? !!wine : v === 'train' ? avail.trips : v === 'flight' ? avail.flights : v === 'sound' ? avail.sound : avail.road;
   const views = VIEWS.filter((v) => has(v.key));
   if (!views.length) {
     return (
@@ -99,7 +101,7 @@ export default async function HistoryPage({
     );
   }
   const view: View = views.some((v) => v.key === wanted) ? wanted : views[0].key;
-  const metric: MetricKey = view === 'lights' || view === 'presence' || view === 'wine' || view === 'road' || view === 'train' || view === 'flight' ? 'temp' : view;
+  const metric: MetricKey = view === 'lights' || view === 'presence' || view === 'wine' || view === 'road' || view === 'train' || view === 'flight' || view === 'sound' ? 'temp' : view;
   const cfg = METRICS[metric];
   const winePts = view === 'wine' ? await loadWineHistory() : ([] as [number, number][]);
   const roadStation = ROAD_STATIONS.some(([id]) => id === sel) ? sel! : '429';
@@ -111,7 +113,8 @@ export default async function HistoryPage({
     return c ? withLive(list, [...c.out, ...c.home, ...(c.recent?.out ?? []), ...(c.recent?.home ?? [])]) : list;
   })() : [];
   const flights = view === 'flight' ? await loadFlights() : [];
-  const [series, timeline] = view === 'wine' || view === 'road' || view === 'train' || view === 'flight'
+  const soundPts = view === 'sound' ? await loadSoundHistory(period) : [];
+  const [series, timeline] = view === 'wine' || view === 'road' || view === 'train' || view === 'flight' || view === 'sound'
     ? [[], null]
     : view === 'lights' || view === 'presence'
       ? [[], await (view === 'presence' ? loadPresenceTimeline(period) : loadLightTimeline(period))]
@@ -204,6 +207,24 @@ export default async function HistoryPage({
         </section>
       )}
 
+      {view === 'sound' && (
+        <section className="flex flex-col gap-3 rounded-[1.5rem] glass p-3">
+          {soundPts.length > 1 ? (
+            <>
+              <HistoryChart series={[
+                { id: 'max', label: 'Högst', color: '#E8418C', points: soundPts.map(([t, , m]) => [t, m] as [number, number]) },
+                { id: 'avg', label: 'Medel', color: '#12B76A', points: soundPts.map(([t, a]) => [t, a] as [number, number]) },
+              ]} unit=" dB" decimals={0} bars={false} longPeriod={!SHORT.includes(period)} fit={500} />
+              <dl className="grid grid-cols-3 gap-2 text-center">
+                {([['Senast', `${soundPts[soundPts.length - 1][1]} dB`], ['Medel', `${Math.round(dbMean(soundPts.map((x) => x[1])))} dB`], ['Högst', `${Math.max(...soundPts.map((x) => x[2]))} dB`]] as const).map(([k, v]) => (
+                  <div key={k} className="rounded-[1.25rem] bg-white/5 px-2 py-2"><dt className="text-[0.875rem] font-bold text-dim">{k}</dt><dd className="text-xl font-extrabold tabular-nums">{v}</dd></div>
+                ))}
+              </dl>
+              <p className="px-1 text-[0.8125rem] text-mute">Ungefärliga värden från enhetens mikrofon (okalibrerad).</p>
+            </>
+          ) : <p className="p-10 text-center text-lg font-bold text-dim">Ingen ljudhistorik för perioden än.</p>}
+        </section>
+      )}
       {view === 'flight' && <FlightHistory flights={flights} range={isRange(r) ? r : '365d'} />}
       {view === 'train' && <TrainHistory trips={trips} range={isRange(r) ? r : '30d'} ticket={ticket()} />}
 
@@ -218,7 +239,7 @@ export default async function HistoryPage({
         </>
       )}
 
-      {!timeline && view !== 'wine' && view !== 'road' && view !== 'train' && view !== 'flight' && (
+      {!timeline && view !== 'wine' && view !== 'road' && view !== 'train' && view !== 'flight' && view !== 'sound' && (
         <section className="rounded-[1.5rem] glass p-3">
           {chartSeries.length ? (
             <HistoryChart

@@ -1,9 +1,19 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { saveSoundLevel } from '@/app/actions/sound';
+
 /** Ungefärlig ljudnivå (dB) från enhetens mikrofon. Ljudet analyseras bara i webbläsaren – inget spelas in eller skickas. */
 const OFFSET = 100; // dBFS → ungefärlig dB SPL (mikrofoner är olika, siffran är en uppskattning)
 const MIN = 20, MAX = 110;
+const REPORT_S = 300; // spara medel/högsta var 5:e minut
+
+/** Minigraf (timmedel, senaste dygnet). */
+function Spark({ v }: { v: number[] }) {
+  const lo = Math.min(...v), hi = Math.max(...v, lo + 10);
+  const pts = v.map((x, i) => `${(i / (v.length - 1)) * 64},${20 - ((x - lo) / (hi - lo)) * 18 - 1}`).join(' ');
+  return <svg aria-hidden="true" viewBox="0 0 64 20" className="ml-auto h-5 w-16 shrink-0 opacity-80"><polyline points={pts} fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" strokeLinecap="round" /></svg>;
+}
 
 export function levelLabel(db: number): { text: string; cls: string } {
   if (db < 35) return { text: 'Tyst', cls: 'text-ok' };
@@ -15,7 +25,7 @@ export function levelLabel(db: number): { text: string; cls: string } {
 
 type Status = 'idle' | 'on' | 'denied' | 'unsupported';
 
-export function SoundLevel() {
+export function SoundLevel({ trend = [] }: { trend?: number[] }) {
   const [status, setStatus] = useState<Status>('idle');
   const [db, setDb] = useState<number | null>(null);
   const stopRef = useRef<(() => void) | null>(null);
@@ -36,6 +46,7 @@ export function SoundLevel() {
       ctx.createMediaStreamSource(stream).connect(an);
       const buf = new Float32Array(an.fftSize);
       let avg = 0, n = 0;
+      let win = 0, winN = 0, winMax = 0; // 5-minutersfönster för historiken
       const tick = setInterval(() => {
         if (document.hidden) return;
         an.getFloatTimeDomainData(buf);
@@ -45,7 +56,13 @@ export function SoundLevel() {
         if (n >= 4) { // medelvärde över ca 1 s (energi, inte dB)
           const rms = Math.sqrt(avg / n);
           avg = 0; n = 0;
-          setDb(Math.round(Math.min(MAX, Math.max(MIN, 20 * Math.log10(Math.max(rms, 1e-6)) + OFFSET))));
+          const v = Math.min(MAX, Math.max(MIN, 20 * Math.log10(Math.max(rms, 1e-6)) + OFFSET));
+          setDb(Math.round(v));
+          win += 10 ** (v / 10); winN++; winMax = Math.max(winMax, v);
+          if (winN >= REPORT_S) {
+            void saveSoundLevel(10 * Math.log10(win / winN), winMax).catch(() => {});
+            win = 0; winN = 0; winMax = 0;
+          }
         }
       }, 250);
       const onVis = () => { if (!document.hidden) void ctx.resume(); };
@@ -72,9 +89,11 @@ export function SoundLevel() {
         <span aria-hidden="true" className="text-[1.25rem]">🎙️</span>
         <span className={`text-[1.5rem] leading-none font-bold tabular-nums ${l?.cls ?? 'text-dim'}`}>{db ?? '–'}<span className="ml-1 text-[1rem] font-semibold text-dim">dB</span></span>
         <span className={`min-w-0 truncate text-[1rem] ${l?.cls ?? 'text-dim'}`}>{l?.text ?? 'Lyssnar…'}</span>
-        <span aria-hidden="true" className="ml-auto hidden h-1.5 w-20 overflow-hidden rounded-full bg-white/10 sm:block">
-          <span className="block h-full rounded-full bg-current opacity-80" style={{ width: `${db != null ? ((db - MIN) / (MAX - MIN)) * 100 : 0}%` }} />
-        </span>
+        {trend.length > 1 ? <Spark v={trend} /> : (
+          <span aria-hidden="true" className="ml-auto hidden h-1.5 w-20 overflow-hidden rounded-full bg-white/10 sm:block">
+            <span className="block h-full rounded-full bg-current opacity-80" style={{ width: `${db != null ? ((db - MIN) / (MAX - MIN)) * 100 : 0}%` }} />
+          </span>
+        )}
       </button>
     );
   }
