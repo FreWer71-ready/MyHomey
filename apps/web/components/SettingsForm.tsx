@@ -4,6 +4,7 @@ import { BASE_PATH } from '@/lib/paths';
 import { saveSettings } from '@/app/actions/settings';
 import { COLOR_SCHEMES, MAX_QUICK, PAGES, pageOn, type ColorScheme, type Settings } from '@/lib/settings';
 import { DEFAULT_SECTIONS, HEALTH_SECTIONS, SECTIONS, type Section } from '@/lib/briefing';
+import { SOUND_DEVICE_KEY } from '@/lib/sound';
 import { Icon } from './Icon';
 import { iconFor } from './ActionTiles';
 import { GarminSettings } from './GarminSettings';
@@ -26,6 +27,16 @@ function SpotifyConnect() {
 }
 
 /** En rad med strömbrytare (44 px hög). */
+/** Ljudnivå (dB): gäller bara den här enheten (sparas i webbläsaren), så att t.ex. surfplattan mäter men inte mobilen. */
+function SoundSwitch() {
+  const [on, setOn] = useState(false);
+  useEffect(() => {
+    setOn(localStorage.getItem(SOUND_DEVICE_KEY) === '1');
+  }, []);
+  return <Switch label="Mät ljudnivå (dB) på den här enheten" detail="Gäller bara den här enheten. Mikrofonen mäter ungefärlig nivå; inget spelas in eller skickas." on={on}
+    set={(v) => { setOn(v); if (v) localStorage.setItem(SOUND_DEVICE_KEY, '1'); else localStorage.removeItem(SOUND_DEVICE_KEY); }} />;
+}
+
 function Switch({ label, detail, on, set }: { label: string; detail?: string; on: boolean; set: (v: boolean) => void }) {
   return (
     <label className="flex min-h-12 cursor-pointer items-center justify-between gap-4 border-b border-line py-2 last:border-b-0">
@@ -322,7 +333,7 @@ export function SettingsForm({ initial, quick, people, defaults, envBirthdays, e
         <Switch label="Vatten och fett i kroppen" detail="Blå och gul fyllning i avataren (kroppsvatten, fettprocent)" on={s.bodyFill !== false} set={(v) => set('bodyFill', v)} />
       </Section>
       <Section title="Startsidan">
-        <Switch label="Ljudnivå (dB)" detail="Mäter ljudet med enhetens mikrofon. Inget spelas in eller skickas. Tillåt mikrofonen en gång per enhet" on={s.soundMeter === true} set={(v) => set('soundMeter', v)} />
+        <SoundSwitch />
       </Section>
       <Section title="Färgschema">
         <div className="flex flex-col gap-1.5" role="radiogroup" aria-label="Färgschema">

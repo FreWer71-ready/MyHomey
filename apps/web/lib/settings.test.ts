@@ -48,9 +48,3 @@ test('inställningar: vatten och fett i kroppen (bodyFill) sparas bara som sant/
   assert.equal(parseSettings({ bodyFill: 'nej' }).bodyFill, undefined);
   assert.equal(parseSettings({}).bodyFill, undefined);
 });
-
-test('inställningar: ljudnivå (soundMeter) sparas bara som sant/falskt', () => {
-  assert.equal(parseSettings({ soundMeter: true }).soundMeter, true);
-  assert.equal(parseSettings({ soundMeter: false }).soundMeter, false);
-  assert.equal(parseSettings({ soundMeter: 1 }).soundMeter, undefined);
-});

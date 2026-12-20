@@ -1,7 +1,8 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { saveSoundLevel } from '@/app/actions/sound';
+import { getSoundTrend, saveSoundLevel } from '@/app/actions/sound';
+import { SOUND_DEVICE_KEY } from '@/lib/sound';
 
 /** Ungefärlig ljudnivå (dB) från enhetens mikrofon. Ljudet analyseras bara i webbläsaren – inget spelas in eller skickas. */
 const OFFSET = 100; // dBFS → ungefärlig dB SPL (mikrofoner är olika, siffran är en uppskattning)
@@ -25,7 +26,9 @@ export function levelLabel(db: number): { text: string; cls: string } {
 
 type Status = 'idle' | 'on' | 'denied' | 'unsupported';
 
-export function SoundLevel({ trend = [] }: { trend?: number[] }) {
+export function SoundLevel() {
+  const [enabled, setEnabled] = useState(false); // bara på enheter där det slagits på (Inställningar)
+  const [trend, setTrend] = useState<number[]>([]);
   const [status, setStatus] = useState<Status>('idle');
   const [db, setDb] = useState<number | null>(null);
   const stopRef = useRef<(() => void) | null>(null);
@@ -76,11 +79,17 @@ export function SoundLevel({ trend = [] }: { trend?: number[] }) {
 
   // Har mikrofonen redan tillåtits startar mätningen av sig själv (vägg-surfplattan); annars krävs ett tryck.
   useEffect(() => {
+    setEnabled(localStorage.getItem(SOUND_DEVICE_KEY) === '1');
+  }, []);
+  useEffect(() => {
+    if (!enabled) return;
     let off = false;
+    getSoundTrend().then((t) => { if (!off) setTrend(t); }).catch(() => {});
     navigator.permissions?.query({ name: 'microphone' as PermissionName }).then((p) => { if (!off && p.state === 'granted') void start(true); }).catch(() => {});
     return () => { off = true; stopRef.current?.(); stopRef.current = null; };
-  }, [start]);
+  }, [enabled, start]);
 
+  if (!enabled) return null;
   if (status === 'on') {
     const l = db != null ? levelLabel(db) : null;
     return (
