@@ -33,7 +33,7 @@ function SoundSwitch() {
   useEffect(() => {
     setOn(localStorage.getItem(SOUND_DEVICE_KEY) === '1');
   }, []);
-  return <Switch label="Mät ljudnivå (dB) på den här enheten" detail="Gäller bara den här enheten. Mikrofonen mäter ungefärlig nivå; inget spelas in eller skickas." on={on}
+  return <Switch label="Mät ljudnivå (dB) på den här enheten" detail="Gäller bara den här enheten och sparas direkt. Inget spelas in eller skickas." on={on}
     set={(v) => { setOn(v); if (v) localStorage.setItem(SOUND_DEVICE_KEY, '1'); else localStorage.removeItem(SOUND_DEVICE_KEY); }} />;
 }
 
@@ -190,6 +190,9 @@ export function SettingsForm({ initial, quick, people, defaults, envBirthdays, e
           {open !== 'garmin' && <button type="button" onClick={() => save(true)} disabled={busy || !dirty} className={`pill min-h-12 !bg-sun px-6 font-bold !text-ink disabled:opacity-40 ${busy ? 'animate-pulse' : ''}`}>{busy ? 'Sparar …' : 'Spara'}</button>}
         </>}>
           {open === 'hem' && (<>
+      <Section title="Ljud">
+        <SoundSwitch />
+      </Section>
       <Section title="Snabbval på Hem">
         <p className="text-[0.875rem] text-dim">{chosen.length ? `Valda i den här ordningen (högst ${MAX_QUICK}).` : 'Inga valda: Hem väljer automatiskt (Kväll, Släck, Städ, Chill).'}</p>
         {chosen.length > 0 && (
@@ -331,9 +334,6 @@ export function SettingsForm({ initial, quick, people, defaults, envBirthdays, e
           {open === 'allmant' && (<>
       <Section title="Hälsa">
         <Switch label="Vatten och fett i kroppen" detail="Blå och gul fyllning i avataren (kroppsvatten, fettprocent)" on={s.bodyFill !== false} set={(v) => set('bodyFill', v)} />
-      </Section>
-      <Section title="Startsidan">
-        <SoundSwitch />
       </Section>
       <Section title="Färgschema">
         <div className="flex flex-col gap-1.5" role="radiogroup" aria-label="Färgschema">
