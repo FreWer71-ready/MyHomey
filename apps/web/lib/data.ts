@@ -17,6 +17,7 @@ import { readSnapshot } from './snapshot-source';
 import { buildLocate, type Item, type LocCap, type Member } from './locate';
 import { extractHits, toItems, type MuniItem } from './municipal';
 import { usableHit, type GeoHit } from './trip';
+import { bucketSound, dbMean, type SoundRow } from './sound';
 import { buildSeries, METRICS, PERIODS, STALE_CHECKED, type MetricKey, type PeriodKey, type Row, type Series } from './history';
 import type { WineBottle } from './wine';
 
@@ -334,19 +335,50 @@ async function loadHueScenesFresh(): Promise<{ connected: boolean; scenes: HueSc
 export type WineCellar = { total: number; by_color: Record<string, number>; latest: { name?: string; producer?: string; year?: number } | null; bottles?: WineBottle[] | null; updated_at: string };
 
 /** Vilka Historik-vyer som har data för hushållet. Flikar utan data visas inte. */
-export type HistoryAvail = { caps: Set<string>; trips: boolean; road: boolean; flights: boolean };
+export type HistoryAvail = { caps: Set<string>; trips: boolean; road: boolean; flights: boolean; sound: boolean };
 async function loadHistoryAvailFresh(): Promise<HistoryAvail> {
-  if (DEMO) return { caps: new Set(['measure_temperature', 'measure_humidity', 'measure_power', 'meter_power', 'measure_luminance', 'onoff', 'alarm_motion']), trips: true, road: true, flights: false };
+  if (DEMO) return { caps: new Set(['measure_temperature', 'measure_humidity', 'measure_power', 'meter_power', 'measure_luminance', 'onoff', 'alarm_motion']), trips: true, road: true, flights: false, sound: true };
   const sb = await createClient();
-  const [caps, trips, road, flights] = await Promise.all([
+  const [caps, trips, road, flights, sound] = await Promise.all([
     sb.from('capability_state').select('capability_id'),
     sb.from('train_trips').select('ident', { count: 'exact', head: true }).eq('hidden', false), // tabellen har ingen kolumn id (nyckel: household_id, ident, dep)
     loadRoadHistory('429', '24h').catch(() => []),
     sb.from('flights').select('id', { count: 'exact', head: true }).eq('hidden', false),
+    sb.from('sound_levels').select('at', { count: 'exact', head: true }),
   ]);
-  return { caps: new Set((caps.data ?? []).map((c) => c.capability_id as string)), trips: (trips.count ?? 0) > 0, road: road.length > 0, flights: (flights.count ?? 0) > 0 };
+  return { caps: new Set((caps.data ?? []).map((c) => c.capability_id as string)), trips: (trips.count ?? 0) > 0, road: road.length > 0, flights: (flights.count ?? 0) > 0, sound: (sound.count ?? 0) > 0 };
 }
 export const loadHistoryAvail = cache(loadHistoryAvailFresh);
+
+/** Ljudnivåer för en period som [unix-sekunder, medel dB, högsta dB] per tidsfack. */
+export async function loadSoundHistory(period: PeriodKey): Promise<[number, number, number][]> {
+  const cfg = PERIODS[period];
+  const bucketS = cfg.hours <= 24 ? 300 : cfg.hours <= 168 ? 3600 : 4 * 3600;
+  const since = new Date(Date.now() - cfg.hours * 3600_000);
+  let rows: SoundRow[];
+  if (DEMO) {
+    rows = Array.from({ length: cfg.hours * 12 }, (_, i) => {
+      const at = new Date(since.getTime() + i * 300_000), h = (at.getUTCHours() + 1) % 24;
+      const base = h >= 7 && h <= 22 ? 44 + 8 * Math.sin(i / 5) + (i % 29 === 0 ? 14 : 0) : 30 + 2 * Math.sin(i / 3);
+      return { at: at.toISOString(), avg_db: Math.round(base), max_db: Math.round(base + 8 + (i % 7)) };
+    });
+  } else {
+    const sb = await createClient();
+    const { data } = await sb.from('sound_levels').select('at,avg_db,max_db').gte('at', since.toISOString()).order('at').limit(10000);
+    rows = (data ?? []) as SoundRow[];
+  }
+  return bucketSound(rows, bucketS);
+}
+
+/** Senaste dygnets ljudnivå per timme (medel dB) till minigrafen på startsidan. */
+export async function loadSoundTrend(): Promise<number[]> {
+  const byHour = new Map<number, number[]>();
+  for (const [t, a] of await loadSoundHistory('24h')) {
+    const h = Math.floor(t / 3600);
+    byHour.set(h, [...(byHour.get(h) ?? []), a]);
+  }
+  return [...byHour.entries()].sort((x, y) => x[0] - y[0]).map(([, v]) => Math.round(dbMean(v)));
+}
 
 /** Vinkällaren (från Trandvine via wine-ingest). Null om hushållet inte har någon källare kopplad. */
 async function loadWineFresh(): Promise<WineCellar | null> {
