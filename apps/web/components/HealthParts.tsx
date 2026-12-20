@@ -127,10 +127,9 @@ function Shapes({ paint, grow = 0 }: { paint: string; grow?: number }) {
 
 /** Kroppen i mitten med pulserande mätpunkter, streck ut till nyckeltalen på sidorna. Rutor utan data utelämnas av anroparen. */
 /** Överkant huvud och figurens mitt i HUD:ens koordinater (viewBox 420×520), för längdmarkeringen. */
-const HEAD_X = 210, HEAD_TOP = 24, SUN_X = 298, SUN_Y = 14;
 
 export function BodyHud({ items, scale, waterPct, fatPct, heightCm, updated, idle, daylight, fill }: {
-  fill?: boolean; idle?: React.ReactNode; daylight?: { text: string; sub: string } | null; items: HudItem[]; scale?: { text: string; key?: string; trend?: 'up' | 'down' | 'flat' }; waterPct?: number | null; fatPct?: number | null; heightCm?: number | null; updated?: string;
+  fill?: boolean; idle?: React.ReactNode; daylight?: { value: string; unit: string; sub: string } | null; items: HudItem[]; scale?: { text: string; key?: string; trend?: 'up' | 'down' | 'flat' }; waterPct?: number | null; fatPct?: number | null; heightCm?: number | null; updated?: string;
 }) {
   const [open, setOpen] = useState<string | null>(null);
   const ptr = useRef('touch');
@@ -153,6 +152,27 @@ export function BodyHud({ items, scale, waterPct, fatPct, heightCm, updated, idl
   const shown = items.find((it) => it.key === open && it.chart);
   return (
     <div className="h-hud-root">
+    {(heightCm || daylight) && (
+      // Längd och dagsljus ovanför figuren, med samma typsnitt och storlekar som måtten runt den
+      <div className="h-hud-top">
+        {heightCm ? <div className="h-hud-chip h-top-chip"><p className="h-label">Längd</p><p className="h-num">{heightCm}<span className="h-unit">cm</span></p></div> : <span />}
+        {daylight ? (
+          <div className="h-hud-chip r h-top-chip h-sun" role="group" aria-label={`Dagsljus ${daylight.value} ${daylight.unit}, ${daylight.sub}`}>
+            <svg viewBox="-16 -16 32 32" className="h-sun-ico" aria-hidden="true">
+              <circle r="13" fill="url(#hb-sun)" />
+              <circle r="5.6" fill="#FFD27A" stroke="#FF8A2B" strokeWidth="1.4" />
+              <path d={Array.from({ length: 8 }, (_, i) => { const a = (i * Math.PI) / 4; return `M${(8.6 * Math.cos(a)).toFixed(1)} ${(8.6 * Math.sin(a)).toFixed(1)} L${(12.4 * Math.cos(a)).toFixed(1)} ${(12.4 * Math.sin(a)).toFixed(1)}`; }).join(' ')} stroke="#FFB060" strokeWidth="1.6" strokeLinecap="round" fill="none" />
+              <defs><radialGradient id="hb-sun"><stop offset="0%" stopColor="#FFB347" stopOpacity="0.55" /><stop offset="100%" stopColor="#FF8A2B" stopOpacity="0" /></radialGradient></defs>
+            </svg>
+            <div>
+              <p className="h-label">Dagsljus</p>
+              <p className="h-num">{daylight.value}{daylight.unit && <span className="h-unit">{daylight.unit}</span>}</p>
+              <p className="h-muted text-[0.75rem] font-semibold leading-tight">{daylight.sub}</p>
+            </div>
+          </div>
+        ) : null}
+      </div>
+    )}
     <div className="h-hud-wrap">
     <div className="h-hud" role="group" aria-label="Kroppen">
       <svg viewBox="0 0 420 520" className="absolute inset-0 size-full" aria-hidden="true">
@@ -165,7 +185,6 @@ export function BodyHud({ items, scale, waterPct, fatPct, heightCm, updated, idl
           <linearGradient id="hb-shine" gradientUnits="userSpaceOnUse" x1="0" y1="20" x2="0" y2="300">
             <stop offset="0%" stopColor="#FFB878" stopOpacity="0.35" /><stop offset="100%" stopColor="#FFB878" stopOpacity="0" />
           </linearGradient>
-          <radialGradient id="hb-sun" cx="50%" cy="50%" r="50%"><stop offset="0%" stopColor="#FFB347" stopOpacity="0.55" /><stop offset="100%" stopColor="#FF8A2B" stopOpacity="0" /></radialGradient>
           <mask id="hb-mask"><Shapes paint="#fff" /></mask>
           <filter id="hb-blur" x="-20%" y="-10%" width="140%" height="120%"><feGaussianBlur stdDeviation="9" /></filter>
         </defs>
@@ -193,22 +212,6 @@ export function BodyHud({ items, scale, waterPct, fatPct, heightCm, updated, idl
           );
         })}
         </g>
-        {heightCm ? (
-          // Längd: sträck från överkant huvud upp till texten ovanför figuren
-          <g>
-            <path d={`M${HEAD_X - 16} ${HEAD_TOP} H${HEAD_X + 16} M${HEAD_X} ${HEAD_TOP} V${HEAD_TOP - 10}`} stroke="#FF8A2B" strokeOpacity="0.8" strokeWidth="1.5" fill="none" />
-            <text x={HEAD_X} y={HEAD_TOP - 15} textAnchor="middle" fill="#FFE3C7" fontSize="12" fontWeight="600" letterSpacing="0.04em">Längd {heightCm} cm</text>
-          </g>
-        ) : null}
-        {daylight ? (
-          // Dagsljus: sol ovanför figuren (till höger om längdmåttet) med värdet under
-          <g role="img" aria-label={`Dagsljus ${daylight.text}, ${daylight.sub}`}>
-            <circle cx={SUN_X} cy={SUN_Y} r="14" fill="url(#hb-sun)" />
-            <circle cx={SUN_X} cy={SUN_Y} r="5.5" fill="#FFD27A" stroke="#FF8A2B" strokeWidth="1.5" />
-            <path d={Array.from({ length: 8 }, (_, i) => { const a = (i * Math.PI) / 4; return `M${(SUN_X + 8.5 * Math.cos(a)).toFixed(1)} ${(SUN_Y + 8.5 * Math.sin(a)).toFixed(1)} L${(SUN_X + 12 * Math.cos(a)).toFixed(1)} ${(SUN_Y + 12 * Math.sin(a)).toFixed(1)}`; }).join(' ')} stroke="#FFB060" strokeWidth="1.5" strokeLinecap="round" fill="none" />
-            <text x={SUN_X} y={SUN_Y + 28} textAnchor="middle" fill="#FFE3C7" fontSize="12" fontWeight="600" letterSpacing="0.02em">{daylight.text}</text>
-          </g>
-        ) : null}
       </svg>
       {items.map((it) => {
         const inner = (
