@@ -128,3 +128,75 @@ test('löpmått och pulsåterhämtning: tempo i km/h, steg i cm, markkontakt i m
   const by = Object.fromEntries(daily.map((x) => [x.metric, x.value]));
   assert.deepEqual(by, { cardio_recovery: 27, run_speed: 9, run_power: 240, run_stride_cm: 110, run_gct_ms: 260, run_vert_cm: 8.4 });
 });
+
+// ---------- Android: HC Webhook (Health Connect) ----------
+const hc = {
+  timestamp: '2026-12-20T20:00:00.000+01:00', app_version: '2.1.0', timezone: 'Europe/Stockholm',
+  steps: [
+    { count: 900, start_time: '2026-12-18T20:00:00.000+01:00', end_time: '2026-12-18T21:00:00.000+01:00' }, // fönstrets början: delvis dygn
+    { count: 3000, start_time: '2026-12-19T08:00:00.000+01:00', end_time: '2026-12-19T09:00:00.000+01:00' },
+    { count: 5123, start_time: '2026-12-19T15:00:00.000+01:00', end_time: '2026-12-19T16:00:00.000+01:00' },
+    { count: 200, start_time: '2026-12-19T23:30:00.000Z', end_time: '2026-12-19T23:45:00.000Z' }, // UTC: 00:30 den 20:e i Sverige
+  ],
+  heart_rate: [
+    { time: '2026-12-19T08:15:00.000+01:00', avg: 70, min: 60, max: 90, bpm: 70 },
+    { time: '2026-12-19T09:15:00.000+01:00', avg: 80, min: 75, max: 120, bpm: 80 },
+  ],
+  resting_heart_rate: [{ bpm: 58, time: '2026-12-18T22:00:00.000+01:00' }],
+  weight: [{ kilograms: 64.5, time: '2026-12-18T21:30:00.000+01:00' }],
+  oxygen_saturation: [{ percentage: 0.97, time: '2026-12-19T03:00:00.000+01:00' }],
+  sleep: [{
+    session_end_time: '2026-12-19T06:30:00.000+01:00', duration_seconds: 27000,
+    stages: [
+      { stage: 'light', start_time: '…', end_time: '…', duration_seconds: 10800 },
+      { stage: 'deep', duration_seconds: 5400 }, { stage: 'rem', duration_seconds: 7200 }, { stage: 'awake', duration_seconds: 1800 }, { stage: 2, duration_seconds: 1800 },
+    ],
+  }],
+  exercise: [{ type: 'EXERCISE_TYPE_RUNNING', start_time: '2026-12-19T17:00:00.000+01:00', end_time: '2026-12-19T17:30:00.000+01:00', duration_seconds: 1800, distance_meters: 5000, avg_heart_rate_bpm: 150, max_heart_rate_bpm: 172 }],
+  nutrition: [{ energy_kcal: 600, time: '2026-12-19T12:00:00.000+01:00' }],
+};
+const val = (rows: { day: string; metric: string; value: number }[], day: string, metric: string) => rows.find((r) => r.day === day && r.metric === metric)?.value;
+
+test('HC Webhook: summor per svenskt dygn, delvist första dygn hoppas över', () => {
+  const { daily } = mapHealthExport(hc);
+  assert.ok(daily.every((r) => r.source === 'android'));
+  assert.equal(val(daily, '2026-12-19', 'steps'), 8123);
+  assert.equal(val(daily, '2026-12-20', 'steps'), 200); // UTC 23:30 räknas till nästa dygn i Sverige
+  assert.equal(val(daily, '2026-12-18', 'steps'), undefined); // fönstrets första dygn är bara delvis med
+});
+
+test('HC Webhook: enstaka mätningar tas med även första dygnet, puls snitt/max, syremättnad i procent', () => {
+  const { daily } = mapHealthExport(hc);
+  assert.equal(val(daily, '2026-12-18', 'weight_kg'), 64.5);
+  assert.equal(val(daily, '2026-12-18', 'resting_hr'), 58);
+  assert.equal(val(daily, '2026-12-19', 'hr_avg'), 75);
+  assert.equal(val(daily, '2026-12-19', 'hr_max'), 120);
+  assert.equal(val(daily, '2026-12-19', 'spo2'), 97);
+});
+
+test('HC Webhook: sömn per pass med faser, vaken räknas inte som sömn', () => {
+  const { daily } = mapHealthExport(hc);
+  assert.equal(val(daily, '2026-12-19', 'sleep_h'), 7); // 3 + 1,5 + 2 + 0,5 (fas 2 = sover)
+  assert.equal(val(daily, '2026-12-19', 'sleep_deep_h'), 1.5);
+  assert.equal(val(daily, '2026-12-19', 'sleep_rem_h'), 2);
+  assert.equal(val(daily, '2026-12-19', 'sleep_core_h'), 3);
+  assert.equal(val(daily, '2026-12-19', 'sleep_awake_h'), 0.5);
+});
+
+test('HC Webhook: träningspass och okända datatyper (bara fältnamn)', () => {
+  const { workouts } = mapHealthExport(hc);
+  assert.equal(workouts.length, 1);
+  assert.deepEqual({ ...workouts[0] }, {
+    source: 'android', external_id: 'hc:2026-12-19T17:00:00.000+01:00:running', sport: 'running', name: null, started_at: '2026-12-19T17:00:00.000+01:00',
+    duration_s: 1800, distance_m: 5000, elevation_m: null, avg_hr: 150, max_hr: 172, calories: null,
+  });
+  const seen = describeExport(hc);
+  assert.deepEqual(seen.unknownMetrics, []);
+  assert.deepEqual(Object.keys(seen.sections), ['nutrition']);
+  assert.ok(!seen.sections.nutrition.includes('600'));
+  assert.deepEqual(mapMedications(hc), []);
+});
+
+test('HC Webhook: Apple-exporten tolkas inte som Android', () => {
+  assert.ok(mapHealthExport(body).daily.every((r) => r.source === 'apple'));
+});

@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useState, useTransition } from 'react';
 import { BASE_PATH } from '@/lib/paths';
+import { HealthLinkSettings } from '@/components/HealthLinkSettings';
 import { saveSettings } from '@/app/actions/settings';
 import { COLOR_SCHEMES, MAX_QUICK, PAGES, pageOn, type ColorScheme, type Settings } from '@/lib/settings';
 import { DEFAULT_SECTIONS, HEALTH_SECTIONS, SECTIONS, type Section } from '@/lib/briefing';
@@ -154,9 +155,11 @@ export function SettingsForm({ initial, quick, people, defaults, envBirthdays, e
     ...PAGES.filter((p) => pageOn(s.hiddenPages, p.href) && HAS[p.href]).map((p) => ({ id: HAS[p.href], label: p.label })),
     { id: 'rapport', label: 'Talrapport' },
     { id: 'garmin', label: 'Garmin' },
+    { id: 'telefon', label: 'Hälsodata från telefonen' },
     { id: 'allmant', label: 'Utseende' },
   ];
-  const titles: Record<string, string> = { hem: 'Hem', favoriter: 'Styrning', energi: 'Energi', pendling: 'Pendling', rapport: 'Talrapport', garmin: 'Garmin', allmant: 'Utseende' };
+  const NO_SAVE = new Set(['garmin', 'telefon']); // egna knappar, ingen Spara
+  const titles: Record<string, string> = { hem: 'Hem', favoriter: 'Styrning', energi: 'Energi', pendling: 'Pendling', rapport: 'Talrapport', garmin: 'Garmin', telefon: 'Hälsodata från telefonen', allmant: 'Utseende' };
 
   return (
     <div className="flex flex-col gap-5 pb-28">
@@ -185,9 +188,9 @@ export function SettingsForm({ initial, quick, people, defaults, envBirthdays, e
 
       {open && (
         <Dialog title={titles[open] ?? 'Inställningar'} onClose={() => setOpen(null)} footer={<>
-          {msg && open !== 'garmin' && <span role="status" className={`mr-auto text-[0.9375rem] font-semibold ${msg.ok ? 'text-ok' : 'text-danger'}`}>{msg.text}</span>}
+          {msg && !NO_SAVE.has(open) && <span role="status" className={`mr-auto text-[0.9375rem] font-semibold ${msg.ok ? 'text-ok' : 'text-danger'}`}>{msg.text}</span>}
           <button type="button" onClick={() => setOpen(null)} className="pill min-h-12 px-5">Stäng</button>
-          {open !== 'garmin' && <button type="button" onClick={() => save(true)} disabled={busy || !dirty} className={`pill min-h-12 !bg-sun px-6 font-bold !text-ink disabled:opacity-40 ${busy ? 'animate-pulse' : ''}`}>{busy ? 'Sparar …' : 'Spara'}</button>}
+          {!NO_SAVE.has(open) && <button type="button" onClick={() => save(true)} disabled={busy || !dirty} className={`pill min-h-12 !bg-sun px-6 font-bold !text-ink disabled:opacity-40 ${busy ? 'animate-pulse' : ''}`}>{busy ? 'Sparar …' : 'Spara'}</button>}
         </>}>
           {open === 'hem' && (<>
       <Section title="Ljud">
@@ -330,6 +333,7 @@ export function SettingsForm({ initial, quick, people, defaults, envBirthdays, e
         {s.briefingSections !== undefined && <button type="button" onClick={() => set('briefingSections', undefined)} className="self-start text-[0.875rem] text-dim underline">Återställ till automatiskt</button>}
       </Section>
           </>)}
+          {open === 'telefon' && <HealthLinkSettings />}
           {open === 'garmin' && <GarminSettings initial={garmin.mine} configured={garmin.configured} admin={garmin.admin} />}
           {open === 'allmant' && (<>
       <Section title="Hälsa">
