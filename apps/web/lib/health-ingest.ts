@@ -1,5 +1,5 @@
-// Apple Hälsa → hälsosidan: tolkar JSON från appen Health Auto Export (REST-automation) till dygnsvärden och pass
-// för databasfunktionen put_health. Tolerant: okända mått och trasiga poster hoppas över. Ren logik, testad.
+// Apple Hälsa och Android → hälsosidan: tolkar JSON från appen Health Auto Export (iPhone, REST-automation) och från
+// HC Webhook (Android, Health Connect) till dygnsvärden och pass för databasfunktionen put_health. Tolerant: okända mått och trasiga poster hoppas över. Ren logik, testad.
 
 export const DAILY_METRICS = [
   'steps', 'sleep_h', 'resting_hr', 'hrv', 'active_kcal', 'waist_cm',
@@ -9,9 +9,9 @@ export const DAILY_METRICS = [
   'cardio_recovery', 'run_speed', 'run_power', 'run_stride_cm', 'run_gct_ms', 'run_vert_cm',
 ] as const;
 export type DailyMetric = (typeof DAILY_METRICS)[number];
-export type DailyRow = { day: string; metric: DailyMetric; value: number; source: 'apple' };
+export type DailyRow = { day: string; metric: DailyMetric; value: number; source: 'apple' | 'android' };
 export type WorkoutRow = {
-  source: 'apple'; external_id: string; sport: string; name: string | null; started_at: string;
+  source: 'apple' | 'android'; external_id: string; sport: string; name: string | null; started_at: string;
   duration_s: number; distance_m: number | null; elevation_m: number | null; avg_hr: number | null; max_hr: number | null; calories: number | null;
 };
 
@@ -135,6 +135,7 @@ export function mapMedications(body: unknown): MedRow[] {
 }
 
 export function mapHealthExport(body: unknown): { daily: DailyRow[]; workouts: WorkoutRow[] } {
+  if (isHealthConnect(body)) return mapHealthConnect(body);
   const data = isObj(body) && isObj(body.data) ? body.data : isObj(body) ? body : {};
   const daily: DailyRow[] = [];
   for (const m of Array.isArray(data.metrics) ? data.metrics : []) {
@@ -193,10 +194,113 @@ function keysOf(v: unknown, depth = 0): string {
 
 /** Vad i exporten som inte tolkas än: okända mått (bara namn) och övriga avsnitt (bara nyckelstruktur). Tomt när allt känns igen. */
 export function describeExport(body: unknown): { unknownMetrics: string[]; sections: Record<string, string> } {
+  if (isHealthConnect(body)) {
+    const sections: Record<string, string> = {};
+    for (const [k, v] of Object.entries(body)) if (!HC_KNOWN.has(k)) sections[k] = keysOf(v).slice(0, 400);
+    return { unknownMetrics: [], sections };
+  }
   const data = isObj(body) && isObj(body.data) ? body.data : isObj(body) ? body : {};
   const unknownMetrics = (Array.isArray(data.metrics) ? data.metrics : [])
     .flatMap((m) => (isObj(m) && typeof m.name === 'string' && !METRICS[m.name] ? [m.name] : [])).slice(0, 40);
   const sections: Record<string, string> = {};
   for (const [k, v] of Object.entries(data)) if (k !== 'metrics' && k !== 'workouts' && k !== 'medications') sections[k] = keysOf(v).slice(0, 400);
   return { unknownMetrics, sections };
+}
+
+// ---------- Android: Health Connect via appen HC Webhook (Naveen MC, github.com/mcnaveen/health-connect-webhook) ----------
+// Formatet (docs/webhook.md): ett objekt med timestamp, app_version och en snake_case-lista per datatyp (steps, sleep,
+// heart_rate …); listor utan poster utelämnas. Tider i ISO-8601 (lokal tid eller UTC); dygnet räknas i svensk tid.
+// Appen läser ett rullande fönster (48 h), så det tidigaste dygnet i en sändning är bara delvis med: det hoppas över för
+// mått som summeras eller räknas i snitt över dygnet (annars skrevs ett helt dygn över med en del). Enstaka mätningar
+// (vikt, fett, vilopuls) och sömnpass tas alltid med. Okända datatyper syns (bara namn och fältnamn) i describeExport.
+
+/** HC Webhook-format: app_version på toppnivån och inga Health Auto Export-fält (data, metrics). */
+export const isHealthConnect = (b: unknown): b is Obj => isObj(b) && 'app_version' in b && !isObj(b.data) && !Array.isArray(b.metrics);
+
+const DAY_FMT = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Stockholm', year: 'numeric', month: '2-digit', day: '2-digit' });
+const CLOCK_FMT = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Stockholm', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
+const ms0 = (iso: unknown): number | null => (typeof iso === 'string' && !Number.isNaN(Date.parse(iso)) ? Date.parse(iso) : null);
+/** Dygnet (ÅÅÅÅ-MM-DD) i svensk tid för en ISO-tid. */
+export const swedishDay = (iso: unknown): string | null => { const t = ms0(iso); return t === null ? null : DAY_FMT.format(t); };
+
+type HcSpec = { key: string; metric: DailyMetric; agg: 'sum' | 'avg' | 'max'; pick: (p: Obj) => number | null; whole?: boolean };
+const HC: HcSpec[] = [
+  { key: 'steps', metric: 'steps', agg: 'sum', pick: field('count') },
+  { key: 'distance', metric: 'distance_km', agg: 'sum', pick: (p) => { const m = num(p.meters); return m === null ? null : m / 1000; } },
+  { key: 'active_calories', metric: 'active_kcal', agg: 'sum', pick: field('calories') },
+  { key: 'heart_rate', metric: 'hr_avg', agg: 'avg', pick: field('avg', 'bpm') },
+  { key: 'heart_rate', metric: 'hr_max', agg: 'max', pick: field('max', 'bpm') },
+  // Health Connect mäter HRV som RMSSD (Apple: SDNN); samma ruta, men värdena är inte jämförbara mellan telefonerna.
+  { key: 'heart_rate_variability', metric: 'hrv', agg: 'avg', pick: field('avg', 'rmssd_millis') },
+  { key: 'oxygen_saturation', metric: 'spo2', agg: 'avg', pick: (p) => { const v = field('avg', 'percentage')(p); return v === null ? null : percent(v); } },
+  { key: 'resting_heart_rate', metric: 'resting_hr', agg: 'avg', pick: field('bpm'), whole: true },
+  { key: 'weight', metric: 'weight_kg', agg: 'avg', pick: field('kilograms'), whole: true },
+  { key: 'body_fat', metric: 'body_fat', agg: 'avg', pick: field('percentage'), whole: true },
+];
+const HC_KNOWN = new Set([...HC.map((s) => s.key), 'sleep', 'exercise', 'timestamp', 'app_version', 'timezone', 'total_calories']);
+const list = (v: unknown): Obj[] => (Array.isArray(v) ? v.filter(isObj) : []);
+const at = (p: Obj) => (typeof p.start_time === 'string' ? p.start_time : typeof p.time === 'string' ? p.time : null);
+
+/** Sömnfas → vår kategori. Text ("deep", "STAGE_TYPE_REM", "awake_in_bed") eller Health Connects nummer (1 vaken, 3 ur sängen, 4 lätt, 5 djup, 6 REM, 7 vaken i sängen). */
+export function sleepStage(v: unknown): 'deep' | 'rem' | 'core' | 'awake' | 'sleep' {
+  const n = num(v);
+  if (n !== null) return n === 5 ? 'deep' : n === 6 ? 'rem' : n === 4 ? 'core' : n === 1 || n === 3 || n === 7 ? 'awake' : 'sleep';
+  const s = String(v ?? '').toLowerCase();
+  return /deep/.test(s) ? 'deep' : /rem/.test(s) ? 'rem' : /light/.test(s) ? 'core' : /awake|out_?of_?bed/.test(s) ? 'awake' : 'sleep';
+}
+
+export function mapHealthConnect(b: Obj): { daily: DailyRow[]; workouts: WorkoutRow[] } {
+  // Tidigaste tiden i sändningen ≈ fönstrets början: det dygnet är bara delvis med (om fönstret inte börjar vid midnatt).
+  let first: number | null = null;
+  for (const v of Object.values(b)) for (const p of list(v)) { const t = ms0(at(p)); if (t !== null && (first === null || t < first)) first = t; }
+  const partialDay = first !== null && CLOCK_FMT.format(first) !== '00:00:00' ? DAY_FMT.format(first) : null;
+
+  const daily: DailyRow[] = [];
+  const put = (day: string, metric: DailyMetric, value: number) => { if (value > 0) daily.push({ day, metric, value: Math.round(value * 100) / 100, source: 'android' }); };
+  for (const spec of HC) {
+    const perDay = new Map<string, number[]>();
+    for (const p of list(b[spec.key])) {
+      const day = swedishDay(at(p)), v = spec.pick(p);
+      if (!day || v === null || (!spec.whole && day === partialDay)) continue;
+      perDay.set(day, [...(perDay.get(day) ?? []), v]);
+    }
+    for (const [day, vs] of perDay) {
+      const sum = vs.reduce((x, y) => x + y, 0);
+      put(day, spec.metric, spec.agg === 'sum' ? sum : spec.agg === 'max' ? Math.max(...vs) : sum / vs.length);
+    }
+  }
+  // Sömn: per pass, räknas till dygnet då passet slutar (morgonen). Faserna ger djup/REM/lätt/vaken; utan faser hela passet.
+  const sleep = new Map<string, { total: number; deep: number; rem: number; core: number; awake: number }>();
+  for (const s of list(b.sleep)) {
+    const day = swedishDay(s.session_end_time);
+    if (!day) continue;
+    const acc = sleep.get(day) ?? { total: 0, deep: 0, rem: 0, core: 0, awake: 0 };
+    const stages = list(s.stages);
+    if (stages.length) {
+      for (const st of stages) {
+        const h = (num(st.duration_seconds) ?? 0) / 3600, k = sleepStage(st.stage);
+        if (k === 'awake') acc.awake += h; else { acc.total += h; if (k !== 'sleep') acc[k] += h; }
+      }
+    } else acc.total += (num(s.duration_seconds) ?? 0) / 3600;
+    sleep.set(day, acc);
+  }
+  for (const [day, a] of sleep) {
+    put(day, 'sleep_h', a.total); put(day, 'sleep_deep_h', a.deep); put(day, 'sleep_rem_h', a.rem);
+    put(day, 'sleep_core_h', a.core); put(day, 'sleep_awake_h', a.awake);
+  }
+  // Träningspass: typ som "running" eller "EXERCISE_TYPE_RUNNING" (sportName översätter).
+  const workouts: WorkoutRow[] = [];
+  for (const e of list(b.exercise)) {
+    const start = typeof e.start_time === 'string' && ms0(e.start_time) !== null ? e.start_time : null;
+    if (!start) continue;
+    const sport = String(e.type ?? '').replace(/^exercise_type_/i, '').toLowerCase();
+    const end = ms0(e.end_time);
+    workouts.push({
+      source: 'android', external_id: `hc:${start}:${sport}`.slice(0, 200), sport, name: null, started_at: start,
+      duration_s: Math.max(0, Math.round(num(e.duration_seconds) ?? (end !== null ? (end - Date.parse(start)) / 1000 : 0))),
+      distance_m: num(e.distance_meters), elevation_m: null,
+      avg_hr: num(e.avg_heart_rate_bpm), max_hr: num(e.max_heart_rate_bpm), calories: num(e.calories),
+    });
+  }
+  return { daily, workouts };
 }

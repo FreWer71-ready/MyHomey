@@ -177,6 +177,10 @@ const SPORTS: Record<string, string> = {
   utomhuscykling: 'Cykling', inomhuscykling: 'Cykling', traditionellstyrketräning: 'Styrka', funktionellstyrketräning: 'Styrka', styrketräning: 'Styrka',
   kärnträning: 'Styrka', övrigt: 'Träning', other: 'Träning', indoorwalk: 'Promenad', outdoorwalk: 'Promenad', indoorrun: 'Löpning', outdoorrun: 'Löpning',
   outdoorcycle: 'Cykling', indoorcycle: 'Cykling', traditionalstrengthtraining: 'Styrka', functionalstrengthtraining: 'Styrka', coretraining: 'Styrka',
+  // Health Connect (Android, HC Webhook): exercise_type_… utan prefix
+  biking: 'Cykling', bikingstationary: 'Cykling', runningtreadmill: 'Löpning', swimmingpool: 'Simning', swimmingopenwater: 'Simning',
+  strengthtraining: 'Styrka', weightlifting: 'Styrka', calisthenics: 'Styrka', highintensityintervaltraining: 'Träning', otherworkout: 'Träning',
+  pilates: 'Pilates', dancing: 'Dans', skiing: 'Skidor', snowboarding: 'Snowboard', rowingmachine: 'Rodd', stairclimbing: 'Trappor', badminton: 'Badminton',
 };
 
 /** Klockslag "07:12" (svensk tid). */

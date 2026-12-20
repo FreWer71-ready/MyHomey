@@ -50,7 +50,7 @@ export default function WorkoutCard({ w }: { w: Workout }) {
   if (w.maxHr) details.push(['Maxpuls', `${Math.round(w.maxHr)} slag`]);
   if (w.elevationM && w.elevationM >= 1) details.push(['Stigning', `${Math.round(w.elevationM)} m`]);
   if (w.calories && w.calories >= 1) { details.push(['Energi', `${Math.round(w.calories)} kcal`]); if (min >= 1) details.push(['Energi per minut', `${sv(w.calories / min, 1)} kcal`]); }
-  details.push(['Källa', w.source === 'strava' ? 'Strava' : w.source === 'apple' ? 'Apple Hälsa' : 'Motra']);
+  details.push(['Källa', w.source === 'strava' ? 'Strava' : w.source === 'apple' ? 'Apple Hälsa' : w.source === 'android' ? 'Health Connect (Android)' : 'Motra']);
   const hrFrac = w.avgHr && w.maxHr && w.maxHr > 0 ? Math.min(1, w.avgHr / w.maxHr) : null;
 
   return (
@@ -64,7 +64,7 @@ export default function WorkoutCard({ w }: { w: Workout }) {
           <p className="truncate text-[1.0625rem] font-semibold tracking-tight">{title}</p>
           <p className="h-muted text-[0.8125rem] font-medium">{title !== sportName(w.sport) ? `${sportName(w.sport)} · ` : ''}{fmtDay(t)} · {fmtClock(t)}</p>
         </div>
-        <span className="h-wo-src">{w.source === 'strava' ? 'Strava' : w.source === 'apple' ? 'Apple' : 'Motra'}</span>
+        <span className="h-wo-src">{w.source === 'strava' ? 'Strava' : w.source === 'apple' ? 'Apple' : w.source === 'android' ? 'Android' : 'Motra'}</span>
       </div>
       <p className="h-num pt-4 text-[2.75rem]">
         {km ? <>{sv(km, 1)}<span className="h-unit">km</span></> : <>{fmtDuration(w.durationS)}</>}
