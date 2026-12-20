@@ -341,7 +341,10 @@ export default function Avatar3D({ anchors = [], weight = null, weightTrend = nu
           }
           geo.computeBoundingBox();
           const b1 = geo.boundingBox!, sc = H / Math.max(b1.max.y - b1.min.y, 0.01), c1 = b1.getCenter(V(0, 0, 0));
-          geo.translate(-c1.x, -b1.min.y, -c1.z); geo.scale(sc, sc, sc);
+          // Fötternas höjd sparas före translate: three.js räknar om geo.boundingBox (samma objekt som b1) när nätet flyttas, så b1.min.y
+          // blev 0 och håret/kläderna hamnade y0 för högt (4,3 cm hos Ulrika, vars fötter står 4,3 cm upp i posen; 3,6 mm hos Fredrik).
+          const y0 = b1.min.y;
+          geo.translate(-c1.x, -y0, -c1.z); geo.scale(sc, sc, sc);
           // Hår och glasögon (avatar-hair.glb, avatar-glasses.glb: samma skelett som kroppen) bakas i samma ställning och mått som kroppen.
           const extras: InstanceType<typeof THREE.Mesh>[] = [];
           if (skinned) {
@@ -353,28 +356,23 @@ export default function Avatar3D({ anchors = [], weight = null, weightTrend = nu
                 if (dead) return;
                 for (const sk of sms) {
                   const g = bake(eg.scene, sk);
-                  g.translate(-c1.x, -b1.min.y, -c1.z); g.scale(sc, sc, sc);
-                  const look = f.endsWith('-look.glb'); // kläder: halvgenomskinliga så att vatten och fett syns
-                  // Hår och kläder som ligger tätt mot kroppen döljs annars av kroppens djupförpass (håret syntes inte på hjässan,
-                  // klänningen fick hål): skjut ut dem längs normalen (kläder 10 mm, hår 7 mm; uppmätt 0–4 mm resp. upp till 6 mm in i huvudet). Standardkroppens hår är oförändrat.
-                  const ut = look ? 0.01 : EGEN_HAR ? 0 : 0.007;
-                  if (ut) {
-                    if (!g.attributes.normal) g.computeVertexNormals();
-                    const pa = g.attributes.position, na = g.attributes.normal;
-                    for (let i = 0; i < pa.count; i++) pa.setXYZ(i, pa.getX(i) + na.getX(i) * ut, pa.getY(i) + na.getY(i) * ut, pa.getZ(i) + na.getZ(i) * ut);
-                    pa.needsUpdate = true;
-                  }
+                  g.translate(-c1.x, -y0, -c1.z); g.scale(sc, sc, sc);
+                  const look = f.endsWith('-look.glb'); // kläder
+                  // Hår och kläder ligger där Avaturn lagt dem. Huden under dem är indragen i kroppsfilen (scripts/avatar-fit.py, i posen),
+                  // så att kroppens djupförpass inte skymmer dem och huden inte sticker igenom (byst, bak, hjässa).
                   const mt = sk.material as InstanceType<typeof THREE.MeshStandardMaterial>;
                   const glass = look || (mt.transparent && !mt.map); // glasögonens glas: genomskinligt, skriver inte djup
-                  if (look) { mt.transparent = true; mt.opacity = fillOn ? 0.6 : 0.97; }
-                  if (ut) { mt.polygonOffset = true; mt.polygonOffsetFactor = -2; mt.polygonOffsetUnits = -2; }
+                  if (look) { mt.transparent = true; mt.opacity = fillOn ? 0.92 : 1; } // kläderna täcker kroppen, vätskorna anas igenom
                   // Andra kroppar (Avaturn-export): hårets yttre slingor (BLEND) blandas mjukt som i Avaturn i stället för att klippas,
                   // täckhåret (MASK) behåller sin egen gräns. Standardkroppens hår som förut.
                   const soft = !EGEN_HAR && !look && mt.transparent && !!mt.map;
                   if (soft) { mt.alphaTest = 0.08; mt.depthWrite = false; }
-                  else if (!glass) { mt.transparent = false; mt.alphaTest = mt.map ? (EGEN_HAR ? 0.45 : mt.alphaTest || 0.5) : 0; mt.depthWrite = true; }
-                  else mt.depthWrite = false;
-                  mt.side = look ? THREE.FrontSide : THREE.DoubleSide; if (mt.map) { mt.roughness = 0.9; mt.metalness = 0; }
+                  else if (!glass) {
+                    // Andra kroppar: täckhåret ritas i den genomskinliga kön (men helt täckande) så att det kommer efter kroppens djupförpass;
+                    // som ogenomskinligt ritades det före och hår bakom huvudet lyste igenom ansikte och hals.
+                    mt.transparent = !EGEN_HAR; mt.opacity = 1; mt.alphaTest = mt.map ? (EGEN_HAR ? 0.45 : mt.alphaTest || 0.5) : 0; mt.depthWrite = true;
+                  } else mt.depthWrite = false;
+                  mt.side = THREE.DoubleSide; if (mt.map) { mt.roughness = 0.9; mt.metalness = 0; }
                   const em = new THREE.Mesh(g, mt); em.userData.glass = glass || soft; extras.push(em);
                 }
               } catch { /* ingen fil: utan hår/glasögon */ }
