@@ -354,10 +354,20 @@ export default function Avatar3D({ anchors = [], weight = null, weightTrend = nu
                 for (const sk of sms) {
                   const g = bake(eg.scene, sk);
                   g.translate(-c1.x, -b1.min.y, -c1.z); g.scale(sc, sc, sc);
-                  const mt = sk.material as InstanceType<typeof THREE.MeshStandardMaterial>;
                   const look = f.endsWith('-look.glb'); // kläder: halvgenomskinliga så att vatten och fett syns
+                  // Hår och kläder som ligger tätt mot kroppen döljs annars av kroppens djupförpass (håret syntes inte på hjässan,
+                  // klänningen fick hål): skjut ut dem längs normalen (kläder 10 mm, hår 7 mm; uppmätt 0–4 mm resp. upp till 6 mm in i huvudet). Standardkroppens hår är oförändrat.
+                  const ut = look ? 0.01 : EGEN_HAR ? 0 : 0.007;
+                  if (ut) {
+                    if (!g.attributes.normal) g.computeVertexNormals();
+                    const pa = g.attributes.position, na = g.attributes.normal;
+                    for (let i = 0; i < pa.count; i++) pa.setXYZ(i, pa.getX(i) + na.getX(i) * ut, pa.getY(i) + na.getY(i) * ut, pa.getZ(i) + na.getZ(i) * ut);
+                    pa.needsUpdate = true;
+                  }
+                  const mt = sk.material as InstanceType<typeof THREE.MeshStandardMaterial>;
                   const glass = look || (mt.transparent && !mt.map); // glasögonens glas: genomskinligt, skriver inte djup
-                  if (look) { mt.transparent = true; mt.opacity = fillOn ? 0.5 : 0.95; }
+                  if (look) { mt.transparent = true; mt.opacity = fillOn ? 0.6 : 0.97; mt.side = THREE.FrontSide; }
+                  if (ut) { mt.polygonOffset = true; mt.polygonOffsetFactor = -2; mt.polygonOffsetUnits = -2; }
                   if (!glass) { mt.transparent = false; mt.alphaTest = mt.map ? 0.45 : 0; mt.depthWrite = true; }
                   else mt.depthWrite = false;
                   mt.side = THREE.DoubleSide; if (mt.map) { mt.roughness = 0.9; mt.metalness = 0; }
