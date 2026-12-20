@@ -366,12 +366,16 @@ export default function Avatar3D({ anchors = [], weight = null, weightTrend = nu
                   }
                   const mt = sk.material as InstanceType<typeof THREE.MeshStandardMaterial>;
                   const glass = look || (mt.transparent && !mt.map); // glasögonens glas: genomskinligt, skriver inte djup
-                  if (look) { mt.transparent = true; mt.opacity = fillOn ? 0.6 : 0.97; mt.side = THREE.FrontSide; }
+                  if (look) { mt.transparent = true; mt.opacity = fillOn ? 0.6 : 0.97; }
                   if (ut) { mt.polygonOffset = true; mt.polygonOffsetFactor = -2; mt.polygonOffsetUnits = -2; }
-                  if (!glass) { mt.transparent = false; mt.alphaTest = mt.map ? 0.45 : 0; mt.depthWrite = true; }
+                  // Andra kroppar (Avaturn-export): hårets yttre slingor (BLEND) blandas mjukt som i Avaturn i stället för att klippas,
+                  // täckhåret (MASK) behåller sin egen gräns. Standardkroppens hår som förut.
+                  const soft = !EGEN_HAR && !look && mt.transparent && !!mt.map;
+                  if (soft) { mt.alphaTest = 0.08; mt.depthWrite = false; }
+                  else if (!glass) { mt.transparent = false; mt.alphaTest = mt.map ? (EGEN_HAR ? 0.45 : mt.alphaTest || 0.5) : 0; mt.depthWrite = true; }
                   else mt.depthWrite = false;
-                  mt.side = THREE.DoubleSide; if (mt.map) { mt.roughness = 0.9; mt.metalness = 0; }
-                  const em = new THREE.Mesh(g, mt); em.userData.glass = glass; extras.push(em);
+                  mt.side = look ? THREE.FrontSide : THREE.DoubleSide; if (mt.map) { mt.roughness = 0.9; mt.metalness = 0; }
+                  const em = new THREE.Mesh(g, mt); em.userData.glass = glass || soft; extras.push(em);
                 }
               } catch { /* ingen fil: utan hår/glasögon */ }
             }
