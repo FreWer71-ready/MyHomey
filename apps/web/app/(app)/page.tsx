@@ -888,18 +888,12 @@ export default async function HomePage() {
               ))}
             </div>
             {playing.length > 0 && <div className="min-w-0 overflow-hidden"><NowPlayingStrip items={playing} /></div>}
-            <SoundLevel />
           </header>
         ) : (
           <header className="order-1 flex flex-wrap items-end gap-x-4 gap-y-1 md:col-span-2 lg:order-none lg:col-span-4 lg:col-start-1 lg:row-start-1 lg:flex-row lg:flex-wrap lg:items-end lg:gap-x-4 lg:gap-y-2 lg:self-start cols2:lg:col-span-1 cols2:lg:row-start-1 cols2:lg:flex-row cols2:lg:items-end">
             <h1 className="sr-only">Hemma</h1>
             {/* Stor skärm: klockraden och Spelar nu lika höga som varningsplattorna (4,5 rem + 0,5 rem mellanrum), så de linjerar. */}
             <Clock show="time" className={`${calFocus ? 'max-lg:!text-[4.125rem] ' : ''}text-[4.75rem] leading-[0.9] font-bold tracking-tight text-sun tabular-nums lg:flex lg:h-[4.5rem] lg:items-end lg:text-[5.5rem] lg:leading-[0.75]`} />
-            {/* Kalenderfokus på mobil: utetemperaturen uppe till höger bredvid klockan (på stor skärm i högerkolumnen). */}
-            {calFocus && outTemp != null && (
-              <Link href="/vader" aria-label={`Ute ${fmtTemp(outTemp)}. Visa väderprognosen.`}
-                className="ml-auto text-[4.125rem] leading-[0.9] font-bold tracking-tight text-white tabular-nums lg:hidden">{fmtTemp(outTemp)}</Link>
-            )}
             <span className={`flex flex-col pb-1 leading-tight ${calFocus ? 'max-lg:w-full' : ''}`}>
               <Clock show="date" className="text-[1.125rem] font-semibold first-letter:uppercase" />
               {names && <span className="text-[1rem] text-dim">Namnsdag <span className="text-sun">{names}</span></span>}
@@ -908,7 +902,6 @@ export default async function HomePage() {
             <div className="min-w-0 basis-full overflow-hidden">
               {playing.length > 0 && <NowPlayingStrip items={playing} />}
             </div>
-            <SoundLevel />
           </header>
         )}
 
@@ -954,15 +947,8 @@ export default async function HomePage() {
         </section>
 
         {/* NÄRVARO (höger, egen yta): vem är hemma, var de andra är. Källa (Life360/Smart Presence) visas på Hitta. */}
-        {(people.length > 0 || (calFocus && outTemp != null)) && (
+        {people.length > 0 && (
           <div className={`order-2 min-w-0 md:col-span-2 lg:order-none ${kpiOn ? 'lg:col-span-4 lg:col-start-9 lg:row-start-2 lg:self-center' : 'lg:col-span-4 lg:col-start-9 lg:row-start-1 lg:self-start 2xl:col-span-3 2xl:col-start-10'} cols2:lg:col-span-1 cols2:2xl:col-span-1 cols2:lg:col-start-2 ${kpiOn ? 'cols2:lg:row-start-2' : 'cols2:lg:row-start-1'} flex flex-col gap-3`}>
-          {/* Kalenderfokus (Ulrika): utetemperaturen stort överst till höger, i klockans storlek men vit. */}
-          {calFocus && outTemp != null && (
-            <Link href="/vader" aria-label={`Ute ${fmtTemp(outTemp)}. Visa väderprognosen.`}
-              className="hidden text-[4.75rem] leading-[0.9] font-bold tracking-tight text-white tabular-nums lg:block lg:text-right lg:text-[5.5rem] lg:leading-[0.75]">
-              {fmtTemp(outTemp)}
-            </Link>
-          )}
           {people.length > 0 && (
           <Link href="/hitta" aria-label="Närvaro – visa var alla är">
             {/* Bara ringar med initial (namnet för skärmläsare och i title); de borta med ort bredvid. Ryms på två rader. */}
@@ -1044,6 +1030,7 @@ export default async function HomePage() {
               </p>
             )}
           </Card>
+          <SoundLevel home={people.some((p) => p.present)} />
         </div>
 
         {/* HEMMET (höger): platta rader i ett kort. Avvikelser lyfts överst och får egen yta; det normala är dämpat. */}
