@@ -677,24 +677,50 @@ button.h-hud-chip:focus-visible, .h-scale-link:focus-visible { outline: 2px soli
 .h-wo-sum { display: block; width: 100%; text-align: left; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; min-height: 2.75rem; }
 .h-wo-sumgrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.75rem; padding-top: 0.5rem; }
 
-/* ===== EKG-remsa på /halsa (V2.10.0): kurvorna rullar åt vänster; två kopior bredvid varandra ger en sömlös slinga (bara transform). ===== */
-.ekg { position: relative; overflow: hidden; height: 14.25rem; border-radius: 1rem; touch-action: pan-y; cursor: crosshair;
-  background: linear-gradient(rgb(255 255 255 / 0.05) 1px, transparent 1px) 0 0 / 100% 25%, linear-gradient(90deg, rgb(255 255 255 / 0.04) 1px, transparent 1px) 0 0 / 2.5rem 100%, rgb(255 255 255 / 0.025);
-  -webkit-mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent); mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent); }
-@media (min-width: 900px) { .ekg { height: 17.25rem; } }
-.ekg-track { display: flex; width: 200%; height: 100%; animation: ekg-scroll 45s linear infinite; will-change: transform; }
-.ekg-copy { flex: 0 0 50%; width: 50%; height: 100%; display: flex; flex-direction: column; }
-.ekg-svg { flex: 1; min-height: 0; width: 100%; }
-/* Tunn tidsaxel: linje med små streck och datum. */
-.ekg-axis { position: relative; flex: none; height: 1.25rem; border-top: 1px solid rgb(255 255 255 / 0.18); }
-.ekg-axis span { position: absolute; top: 4px; transform: translateX(-50%); font-size: 0.6875rem; font-weight: 600; line-height: 1; color: var(--h-mute); white-space: nowrap; }
-.ekg-axis span.first { transform: none; }
-.ekg-axis span.last { transform: translateX(-100%); }
-.ekg-axis span.first::before { left: 0; }
-.ekg-axis span.last::before { left: 100%; }
-.ekg-axis span::before { content: ""; position: absolute; left: 50%; top: -5px; height: 4px; width: 1px; background: rgb(255 255 255 / 0.3); }
-@keyframes ekg-scroll { to { transform: translateX(-50%); } }
-.ekg-cursor { position: absolute; top: 0; bottom: 0; width: 1.5px; margin-left: -0.75px; background: rgb(255 255 255 / 0.75); pointer-events: none; box-shadow: 0 0 10px rgb(255 255 255 / 0.5); }
+/* ===== EKG i monitorläge på /halsa (V2.21.0): kanaler med värden till höger; skrivhuvudet sveper vänster→höger. Kurvorna står still;
+   bara transform (huvudet) och mask-position (efterglöd bakom huvudet, raderad lucka framför) animeras, i samma takt. ===== */
+.ekgm { display: grid; grid-template-columns: minmax(0, 1fr) 5.75rem; grid-template-rows: calc(var(--n) * 3.25rem) auto; column-gap: 0.5rem; }
+@media (min-width: 900px) { .ekgm { grid-template-columns: minmax(0, 1fr) 8.5rem; grid-template-rows: calc(var(--n) * 4.1rem) auto; } }
+.ekgm-traces { position: relative; display: flex; flex-direction: column; overflow: hidden; border-radius: 0.875rem; touch-action: pan-y; cursor: crosshair;
+  background: linear-gradient(rgb(255 90 60 / 0.10) 1px, transparent 1px) 0 0 / 100% 2.5rem, linear-gradient(90deg, rgb(255 90 60 / 0.10) 1px, transparent 1px) 0 0 / 2.5rem 100%,
+    linear-gradient(rgb(255 90 60 / 0.045) 1px, transparent 1px) 0 0 / 100% 0.5rem, linear-gradient(90deg, rgb(255 90 60 / 0.045) 1px, transparent 1px) 0 0 / 0.5rem 100%, rgb(0 0 0 / 0.38); }
+.ekgm-lane { position: relative; flex: 1; min-height: 0; border-bottom: 1px solid rgb(255 255 255 / 0.07); }
+.ekgm-lane:last-of-type { border-bottom: 0; }
+.ekgm-lane svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ekgm-dim, .ekgm-lit { -webkit-mask-size: 200% 100%; mask-size: 200% 100%; -webkit-mask-repeat: repeat-x; mask-repeat: repeat-x; animation: ekgm-sweep var(--sweep) linear infinite; }
+.ekgm-dim { opacity: 0.32; -webkit-mask-image: linear-gradient(90deg, #000 0 50%, transparent 50% 52.5%, #000 54% 100%); mask-image: linear-gradient(90deg, #000 0 50%, transparent 50% 52.5%, #000 54% 100%); }
+.ekgm-lit { filter: drop-shadow(0 0 4px currentColor); -webkit-mask-image: linear-gradient(90deg, transparent 0 16%, rgb(0 0 0 / 0.5) 36%, #000 49.4%, transparent 50% 100%); mask-image: linear-gradient(90deg, transparent 0 16%, rgb(0 0 0 / 0.5) 36%, #000 49.4%, transparent 50% 100%); }
+.ekgm-head { position: absolute; inset: 0; pointer-events: none; animation: ekgm-head var(--sweep) linear infinite; }
+.ekgm-head::before { content: ""; position: absolute; left: -1px; top: 0; bottom: 0; width: 2px; background: linear-gradient(transparent, rgb(255 255 255 / 0.85) 15%, rgb(255 255 255 / 0.85) 85%, transparent); box-shadow: 0 0 14px 3px rgb(255 255 255 / 0.25); }
+@keyframes ekgm-sweep { from { -webkit-mask-position: 100% 0; mask-position: 100% 0; } to { -webkit-mask-position: 0% 0; mask-position: 0% 0; } }
+@keyframes ekgm-head { from { transform: translateX(0); } to { transform: translateX(100%); } }
+.ekgm-cursor { position: absolute; top: 0; bottom: 0; width: 1.5px; margin-left: -0.75px; background: rgb(255 255 255 / 0.8); pointer-events: none; box-shadow: 0 0 10px rgb(255 255 255 / 0.5); }
+/* Pekar man (eller minska rörelse): svepet pausar och hela kurvan lyser. */
+.ekgm[data-paused] .ekgm-lit { -webkit-mask-image: none; mask-image: none; animation: none; }
+.ekgm[data-paused] .ekgm-dim, .ekgm[data-paused] .ekgm-head { display: none; }
+.ekgm-vals { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.ekgm-val { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: center; align-items: flex-end; border-bottom: 1px solid rgb(255 255 255 / 0.07); }
+.ekgm-val:last-child { border-bottom: 0; }
+.ekgm-vlabel { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.625rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; opacity: 0.85; }
+.ekgm-vnum { font-variant-numeric: tabular-nums; font-weight: 300; font-size: 1.55rem; line-height: 1.05; white-space: nowrap; text-shadow: 0 0 14px currentColor; }
+.ekgm-vunit { margin-left: 0.2rem; font-size: 0.6875rem; font-weight: 600; opacity: 0.75; text-shadow: none; }
+@media (min-width: 900px) { .ekgm-vnum { font-size: 2.3rem; } .ekgm-vlabel { font-size: 0.6875rem; } }
+.ekgm-axis { grid-column: 1; position: relative; height: 1.35rem; }
+.ekgm-axis span { position: absolute; top: 5px; transform: translateX(-50%); font-size: 0.6875rem; font-weight: 600; line-height: 1; color: var(--h-mute); white-space: nowrap; }
+.ekgm-axis span.first { transform: none; }
+.ekgm-axis span.last { transform: translateX(-100%); }
+@media (max-width: 599px) { .ekgm-axis span:nth-child(2), .ekgm-axis span:nth-child(4) { display: none; } }
+.ekgm-sum { display: flex; min-height: 2.75rem; cursor: pointer; align-items: center; gap: 0.75rem; font-weight: 600; list-style: none; }
+.ekgm-sum::-webkit-details-marker { display: none; }
+.ekgm-sum::before { content: "▸"; color: var(--h-mute); transition: transform 0.15s; }
+.ekgm-more[open] > .ekgm-sum::before { transform: rotate(90deg); }
+.ekgm-heart { display: inline-block; color: #FF4D5E; text-shadow: 0 0 10px rgb(255 77 94 / 0.7); animation: ekgm-beat var(--beat, 1s) ease-out infinite; }
+@keyframes ekgm-beat { 0% { transform: scale(1); } 12% { transform: scale(1.3); } 24% { transform: scale(1); } 34% { transform: scale(1.15); } 48%, 100% { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) {
+  .ekgm .ekgm-lit { -webkit-mask-image: none; mask-image: none; animation: none; }
+  .ekgm .ekgm-dim, .ekgm .ekgm-head { display: none; }
+  .ekgm-heart { animation: none; }
+}
 .ekg-chips { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.5rem), 1fr)); gap: 0.5rem; }
 @media (max-width: 899px) { .ekg-chip .h-unit { display: none; } .ekg-chip { gap: 0.4rem; padding: 0 0.6rem; } .ekg-chip > span { font-size: 0.8125rem; } .ekg-chip .h-num { font-size: 1rem; } }
 @media (min-width: 900px) { .ekg-chips { grid-template-columns: repeat(auto-fill, minmax(12.5rem, 1fr)); } .ekg-chip .h-num { min-width: 3.4rem; } }
@@ -704,4 +730,3 @@ button.h-hud-chip:focus-visible, .h-scale-link:focus-visible { outline: 2px soli
 .ekg-chip .h-num { margin-left: auto; flex: none; min-width: 2.2rem; text-align: right; white-space: nowrap; }
 .ekg-chip { display: inline-flex; min-height: 2.75rem; align-items: center; gap: 0.5rem; padding: 0 0.7rem; border-radius: 999px; border: 1px solid rgb(255 255 255 / 0.12); background: rgb(255 255 255 / 0.04); }
 .ekg-chip[aria-pressed='false'] { opacity: 0.55; }
-@media (prefers-reduced-motion: reduce) { .ekg-track { animation: none; } }

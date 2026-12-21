@@ -2,17 +2,19 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { fmtDay, sv, type Pt } from '@/lib/health';
-import { EKG_W, ekgPath, ekgRange, ekgT, ekgX, valueAt } from '@/lib/ekg';
+import { EKG_W, HEART_KEYS, beatSec, ecgPath, ekgRange, ekgT, ekgX, smoothPath, toggleLane, valueAt } from '@/lib/ekg';
 
-// EKG-remsa: flera dygnsmått i ett bredare diagram som rullar sakta åt vänster. Pekar man (mus, eller håller med fingret) stannar
-// rörelsen och alla måttens värden vid markören visas i knapparna. Knapparna slår också på och av måtten.
+// EKG i monitorläge (V2.21.0): ett band per mått (högst fyra), stora värden till höger i måttets färg och ett skrivhuvud som sveper
+// från vänster till höger. Bakom huvudet lyser kurvan och bleknar (efterglöd), framför syns förra svepet dämpat med en raderad lucka.
+// Pulsmåtten ritas som EKG-slag (ett per dygn, toppens höjd = värdet). Hjärtat i rubriken slår i takt med senaste vilopulsen.
+// Pekar man pausas svepet, hela kurvan lyser och rutorna visar värdena den dagen. Bara transform och mask animeras.
 export type EkgSeries = { key: string; label: string; pts: Pt[]; unit: string; d: number; color: string };
 
-/** Rullhastighet: sekunder per varv. Valet sparas på enheten. */
-const SPEEDS = [{ k: 'lugn', label: 'Lugn', s: 36 }, { k: 'normal', label: 'Normal', s: 20 }, { k: 'snabb', label: 'Snabb', s: 9 }] as const;
+/** Svepets fart: sekunder per svep. Valet sparas på enheten. */
+const SPEEDS = [{ k: 'lugn', label: 'Lugn', s: 14 }, { k: 'normal', label: 'Normal', s: 8 }, { k: 'snabb', label: 'Snabb', s: 4 }] as const;
 const SPEED_KEY = 'ekg-fart';
-const H = 200, M = 14;
-/** Egna färger per mått (väl skilda), så att kurvorna går att särskilja i samma diagram. */
+const H = 100, M = 12;
+/** Egna färger per mått (väl skilda), så att kanalerna går att särskilja. */
 const COLORS: Record<string, string> = {
   hr_avg: '#FF5A3C', hr_max: '#FF8FB0', walking_hr: '#FF9A3C', spo2: '#5CC4FF', resp_rate: '#B58CFF',
   exercise_min: '#FFD23C', distance_km: '#9BE564', flights: '#FF6AD9', stand_h: '#4FE8C8',
@@ -21,99 +23,98 @@ const COLORS: Record<string, string> = {
   cardio_recovery: '#FF4D6D', run_speed: '#4DD2FF', run_power: '#FFC24D', run_stride_cm: '#B6FF4D', run_gct_ms: '#E34DFF', run_vert_cm: '#4DFFA8',
 };
 const num = (v: number, d: number) => (d === 0 ? String(Math.round(v)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') : sv(v, d));
+const last = (pts: Pt[]) => pts[pts.length - 1]?.v ?? null;
 
 export default function EkgStrip({ series: raw, period, initial, bare = false }: { series: EkgSeries[]; period: string; initial: string[]; bare?: boolean }) {
   const series = raw.map((s) => ({ ...s, color: COLORS[s.key] ?? s.color }));
-  const [on, setOn] = useState<string[]>(initial);
+  const [on, setOn] = useState<string[]>(() => initial.slice(0, 4));
   const [at, setAt] = useState<{ x: number; t: number } | null>(null);
-  const box = useRef<HTMLDivElement>(null);
-  const track = useRef<HTMLDivElement>(null);
-  const shown = series.filter((s) => on.includes(s.key));
-  const r = ekgRange(series.map((s) => s.pts));
-  // Rörelsen fortsätter när man pekar: markören står still och värdena följer kurvorna som rullar förbi (se `measure`).
-  const ptrX = useRef<number | null>(null);
+  const traces = useRef<HTMLDivElement>(null);
   const [speed, setSpeed] = useState<(typeof SPEEDS)[number]['k']>('normal');
   useEffect(() => { const v = localStorage.getItem(SPEED_KEY); if (SPEEDS.some((x) => x.k === v)) setSpeed(v as typeof speed); }, []);
   const pick = (k: typeof speed) => { setSpeed(k); try { localStorage.setItem(SPEED_KEY, k); } catch { /* privat läge */ } };
-  const secs = SPEEDS.find((x) => x.k === speed)!.s;
-  const hovering = at !== null;
-  const rr = r;
-  useEffect(() => {
-    if (!hovering || !rr) return;
-    let raf = 0;
-    const tick = () => { measure(); raf = requestAnimationFrame(tick); };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hovering, rr?.t0, rr?.t1]);
+  const r = ekgRange(series.map((s) => s.pts));
   if (!r || series.length === 0) return null;
+  const shown = series.filter((s) => on.includes(s.key));
+  // Hjärtat i rubriken: senaste vilopuls, annars senaste snittpuls.
+  const bpm = last(series.find((s) => s.key === 'resting_hr')?.pts ?? []) ?? last(series.find((s) => s.key === 'hr_avg')?.pts ?? []);
 
-  /** Läser av vad som ligger under markören just nu (kurvorna rullar), avrundat till sex timmar så att bara riktiga ändringar ritar om. */
-  function measure() {
-    const b = box.current, tr = track.current, x = ptrX.current;
-    if (!b || !tr || x === null || !r) return;
-    const w = b.clientWidth;
-    const tx = new DOMMatrix(getComputedStyle(tr).transform).m41; // nuvarande förskjutning
-    const local = (((x - tx) % w) + w) % w; // läge inom en kopia
-    const q = 6 * 3_600_000, t = Math.round(ekgT((local / w) * EKG_W, r) / q) * q;
-    setAt((p) => (p && p.x === x && p.t === t ? p : { x, t }));
-  }
+  // Kurvorna står still (tiden går från vänster till höger), så markören läser bara av tiden under fingret/musen.
   const point = (e: React.PointerEvent) => {
-    const b = box.current;
+    const b = traces.current;
     if (!b) return;
-    ptrX.current = e.clientX - b.getBoundingClientRect().left;
-    measure();
+    const box = b.getBoundingClientRect(), x = Math.min(box.width, Math.max(0, e.clientX - box.left));
+    const q = 6 * 3_600_000, t = Math.round(ekgT((x / box.width) * EKG_W, r) / q) * q;
+    setAt((p) => (p && p.x === x && p.t === t ? p : { x, t }));
   };
-  const leave = () => { ptrX.current = null; setAt(null); };
-  const toggle = (k: string) => setOn((v) => (v.includes(k) ? (v.length > 1 ? v.filter((x) => x !== k) : v) : [...v, k]));
-  // Tunn tidsaxel längst ned: fem datum jämnt fördelade (rullar med kurvorna).
+  const leave = () => setAt(null);
   const ticks = [0, 1, 2, 3, 4].map((k) => r.t0 + (k * (r.t1 - r.t0)) / 4);
-  const copy = (i: number) => (
-    <div key={i} className="ekg-copy" aria-hidden="true">
-    <svg viewBox={`0 0 ${EKG_W} ${H}`} preserveAspectRatio="none" className="ekg-svg">
-      {shown.map((s) => {
-        const d = ekgPath(s.pts, r, H, M);
-        return <g key={s.key}>
-          <path d={d} fill="none" stroke={s.color} strokeOpacity={0.2} strokeWidth={8} strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
-          <path d={d} fill="none" stroke={s.color} strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
-        </g>;
-      })}
-    </svg>
-    <div className="ekg-axis">{ticks.map((t, k) => <span key={t} className={k === 0 ? 'first' : k === ticks.length - 1 ? 'last' : undefined} style={{ left: `${(ekgX(t, r) / EKG_W) * 100}%` }}>{fmtDay(t)}</span>)}</div>
-    </div>
-  );
+  const secs = SPEEDS.find((x) => x.k === speed)!.s;
 
   return (
     <Wrap bare={bare}>
-      <div className="flex items-baseline justify-between gap-3 pb-3">
-        <h3 className="h-label">Hjärta och rörelse · {period}</h3>
-        <p className="h-muted shrink-0 text-[0.875rem] font-semibold whitespace-nowrap" aria-live="off">{at ? fmtDay(at.t) : 'senaste värde'}</p>
+      <div className="flex items-center justify-between gap-3 pb-3">
+        <h3 className="h-label flex items-center gap-2">
+          <span aria-hidden="true" className="ekgm-heart" style={{ '--beat': `${beatSec(bpm)}s` } as React.CSSProperties}>♥</span>
+          Monitor · {period}
+        </h3>
+        <p className="h-muted shrink-0 text-[0.875rem] font-semibold whitespace-nowrap" aria-live="off">
+          {at ? fmtDay(at.t) : bpm != null ? <>{Math.round(bpm)} slag/min i vila</> : 'senaste värde'}
+        </p>
       </div>
-      <div ref={box} className="ekg" onPointerMove={point} onPointerDown={point} onPointerLeave={leave} onPointerCancel={leave} onPointerUp={(e) => { if (e.pointerType !== 'mouse') leave(); }}>
-        <div ref={track} className="ekg-track" style={{ animationDuration: `${secs}s` }}>{copy(0)}{copy(1)}</div>
-        {at && <i aria-hidden="true" className="ekg-cursor" style={{ left: at.x }} />}
+      <div className="ekgm" style={{ '--n': shown.length, '--sweep': `${secs}s` } as React.CSSProperties} data-paused={at ? '' : undefined}>
+        <div ref={traces} className="ekgm-traces" onPointerMove={point} onPointerDown={point} onPointerLeave={leave} onPointerCancel={leave}
+          onPointerUp={(e) => { if (e.pointerType !== 'mouse') leave(); }}>
+          {shown.map((s) => {
+            const heart = HEART_KEYS.includes(s.key);
+            const d = heart ? ecgPath(s.pts, r, H).d : smoothPath(s.pts, r, H, M);
+            const svg = (cls: string) => (
+              <svg viewBox={`0 0 ${EKG_W} ${H}`} preserveAspectRatio="none" className={cls} aria-hidden="true">
+                <path d={d} fill="none" stroke={s.color} strokeOpacity={heart ? 0.14 : 0.22} strokeWidth={heart ? 4 : 7} strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+                <path d={d} fill="none" stroke={s.color} strokeWidth={heart ? 2 : 2.25} strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+              </svg>
+            );
+            return <div key={s.key} className="ekgm-lane">{svg('ekgm-dim')}{svg('ekgm-lit')}</div>;
+          })}
+          <i aria-hidden="true" className="ekgm-head" />
+          {at && <i aria-hidden="true" className="ekgm-cursor" style={{ left: at.x }} />}
+        </div>
+        <ul className="ekgm-vals">
+          {shown.map((s) => {
+            const v = at ? valueAt(s.pts, at.t) : last(s.pts);
+            return (
+              <li key={s.key} className="ekgm-val" style={{ color: s.color }}>
+                <span className="ekgm-vlabel" title={s.label}>{s.label}</span>
+                <span className="ekgm-vnum">{v == null ? '–' : num(v, s.d)}{s.unit && v != null ? <span className="ekgm-vunit">{s.unit}</span> : null}</span>
+              </li>
+            );
+          })}
+        </ul>
+        <div className="ekgm-axis" aria-hidden="true">
+          {ticks.map((t, k) => <span key={t} className={k === 0 ? 'first' : k === ticks.length - 1 ? 'last' : undefined} style={{ left: `${(ekgX(t, r) / EKG_W) * 100}%` }}>{fmtDay(t)}</span>)}
+        </div>
       </div>
-      <ul className="ekg-chips mt-3">
-        {series.map((s) => {
-          const isOn = on.includes(s.key);
-          const last = s.pts[s.pts.length - 1];
-          const v = at ? valueAt(s.pts, at.t) : last?.v ?? null;
-          return (
-            <li key={s.key}>
-              <button type="button" aria-pressed={isOn} onClick={() => toggle(s.key)} className="ekg-chip" style={isOn ? { borderColor: s.color } : undefined}>
-                <i aria-hidden="true" className="size-2.5 rounded-full" style={{ background: isOn ? s.color : 'transparent', boxShadow: `inset 0 0 0 1.5px ${s.color}` }} />
-                <span className="h-muted font-semibold">{s.label}</span>
-                {isOn && <span className="h-num text-[1.0625rem]">{v == null ? '–' : num(v, s.d)}{s.unit && v != null ? <span className="h-unit">{s.unit}</span> : null}</span>}
-              </button>
-            </li>
-          );
-        })}
-      </ul>
-      <div className="mt-3 flex items-center gap-2" role="group" aria-label="Rullhastighet">
+      <details className="ekgm-more mt-3">
+        <summary className="ekgm-sum">Kanaler · {shown.length} av {series.length}<span className="h-muted text-[0.8125rem] font-normal">högst fyra åt gången</span></summary>
+        <ul className="ekg-chips mt-2" aria-label="Kanaler (högst fyra)">
+          {series.map((s) => {
+            const isOn = on.includes(s.key);
+            return (
+              <li key={s.key}>
+                <button type="button" aria-pressed={isOn} onClick={() => setOn((v) => toggleLane(v, s.key))} className="ekg-chip" style={isOn ? { borderColor: s.color } : undefined}>
+                  <i aria-hidden="true" className="size-2.5 rounded-full" style={{ background: isOn ? s.color : 'transparent', boxShadow: `inset 0 0 0 1.5px ${s.color}` }} />
+                  <span className="h-muted font-semibold">{s.label}</span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </details>
+      <div className="mt-3 flex items-center gap-2" role="group" aria-label="Svepets fart">
         <span className="h-muted text-[0.8125rem] font-semibold">Fart</span>
         {SPEEDS.map((x) => <button key={x.k} type="button" aria-pressed={speed === x.k} onClick={() => pick(x.k)} className="ekg-chip justify-center !px-4" style={speed === x.k ? { borderColor: 'var(--h-accent)', opacity: 1 } : undefined}>{x.label}</button>)}
       </div>
-      <p className="h-muted pt-2 text-[0.75rem]">Varje kurva skalas efter sitt eget lägsta och högsta värde, så formen går att jämföra men inte höjden.</p>
+      <p className="h-muted pt-2 text-[0.75rem]">Varje kanal skalas efter sitt eget lägsta och högsta värde. Pulsen ritas som ett EKG-slag per dygn; toppens höjd är värdet.</p>
     </Wrap>
   );
 }

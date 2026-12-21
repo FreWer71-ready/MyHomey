@@ -27,3 +27,39 @@ test('valueAt: närmaste värde, saknas om för långt bort', () => {
   assert.equal(valueAt(a, 3 * D), 20);
   assert.equal(valueAt([{ t: 0, v: 1 }], 9 * D), null);
 });
+
+import { beatSec, ecgPath, norm, smoothPath, toggleLane } from './ekg.ts';
+
+test('norm: eget min/max, platt mått i mitten', () => {
+  const n = norm(a);
+  assert.equal(n(10), 0); assert.equal(n(20), 1); assert.equal(n(15), 0.5);
+  assert.equal(norm([{ t: 0, v: 3 }, { t: 1, v: 3 }])(3), 0.5);
+});
+
+test('smoothPath: börjar i första punkten och slutar i sista', () => {
+  const r = ekgRange([a])!;
+  const d = smoothPath(a, r, 100, 10);
+  assert.match(d, new RegExp(`^M${ekgX(0, r).toFixed(1)} 90\\.0C`));
+  assert.ok(d.endsWith(`${ekgX(4 * D, r).toFixed(1)} 10.0`) === false); // sista punkten (15) ligger mitt i
+  assert.ok(d.endsWith(`${ekgX(4 * D, r).toFixed(1)} 50.0`));
+  assert.equal(smoothPath([], r, 100, 10), '');
+});
+
+test('ecgPath: ett slag per värde, högsta värdet ger högsta R-toppen, baslinjen gemensam', () => {
+  const r = ekgRange([a])!;
+  const { d, base, peaks } = ecgPath(a, r, 100);
+  assert.equal(base, 70);
+  assert.equal(peaks.length, 3);
+  assert.ok(peaks[1] < peaks[2] && peaks[2] < peaks[0]); // 20 högst, sedan 15, sist 10 (lägst = minst 20 % höjd)
+  assert.ok(Math.abs(peaks[0] - (70 - 62 * 0.2)) < 1e-9);
+  assert.ok(d.startsWith(`M${(EKG_PAD / 2).toFixed(1)} 70.0`) && d.endsWith(`L${(EKG_W - EKG_PAD / 2).toFixed(1)} 70.0`));
+  assert.equal((d.match(/Q/g) ?? []).length, 6); // P- och T-våg per slag
+});
+
+test('beatSec och toggleLane', () => {
+  assert.equal(beatSec(60), 1); assert.equal(beatSec(null), 1); assert.equal(beatSec(300), 60 / 180); assert.equal(beatSec(10), 60 / 35);
+  assert.deepEqual(toggleLane(['a', 'b'], 'c', 3), ['a', 'b', 'c']);
+  assert.deepEqual(toggleLane(['a', 'b', 'c'], 'd', 3), ['b', 'c', 'd']);
+  assert.deepEqual(toggleLane(['a', 'b'], 'a'), ['b']);
+  assert.deepEqual(toggleLane(['a'], 'a'), ['a']);
+});
