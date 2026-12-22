@@ -215,6 +215,16 @@ export default async function HistoryPage({
                 { id: 'max', label: 'Högst', color: '#E8418C', points: soundPts.map(([t, , m]) => [t, m] as [number, number]) },
                 { id: 'avg', label: 'Medel', color: '#12B76A', points: soundPts.map(([t, a]) => [t, a] as [number, number]) },
               ]} unit=" dB" decimals={0} bars={false} longPeriod={!SHORT.includes(period)} fit={500} />
+              {/* Färgförklaring: samma färger som serierna ovan; punkterna är hopslagna per 5 min, timme eller 4 timmar (loadSoundHistory). */}
+              <ul className="flex flex-col gap-1.5 px-1 text-[0.9375rem]" aria-label="Färgförklaring">
+                {([['#E8418C', 'Högst', 'starkaste ljudet'], ['#12B76A', 'Medel', 'snittnivån']] as const).map(([c, k, d]) => (
+                  <li key={k} className="flex items-center gap-2.5">
+                    <span aria-hidden className="h-1 w-6 shrink-0 rounded-full" style={{ background: c }} />
+                    <span><b>{k}</b> <span className="text-dim">– {d} {SHORT.includes(period) ? 'per 5 minuter' : period === '7d' ? 'per timme' : 'per 4 timmar'}</span></span>
+                  </li>
+                ))}
+                <li className="text-[0.8125rem] text-mute">Där mätningen varit av dras en rak linje mellan värdena.</li>
+              </ul>
               <dl className="grid grid-cols-3 gap-2 text-center">
                 {([['Senast', `${soundPts[soundPts.length - 1][1]} dB`], ['Medel', `${Math.round(dbMean(soundPts.map((x) => x[1])))} dB`], ['Högst', `${Math.max(...soundPts.map((x) => x[2]))} dB`]] as const).map(([k, v]) => (
                   <div key={k} className="rounded-[1.25rem] bg-white/5 px-2 py-2"><dt className="text-[0.875rem] font-bold text-dim">{k}</dt><dd className="text-xl font-extrabold tabular-nums">{v}</dd></div>
