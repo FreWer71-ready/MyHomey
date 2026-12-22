@@ -4,7 +4,7 @@ import { TONE_COLOR } from '@/lib/commute';
 import { hhmm } from '@/lib/prices';
 
 /** Klockan i klienten: börjar på serverns tid (ingen hydreringsskillnad) och tickar sedan var 15:e sekund. */
-function useNow(serverNow: number) {
+export function useNow(serverNow: number) {
   const [now, setNow] = useState(serverNow);
   useEffect(() => {
     setNow(Date.now());
