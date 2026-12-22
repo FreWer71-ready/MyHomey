@@ -339,3 +339,19 @@ test('sectionsOn: valda delar går före automatik, hälsa är aldrig på av sig
   assert.ok(!HEALTH_SECTIONS.some((k) => sectionsOn(undefined, has).has(k)));
   assert.equal(DEFAULT_SECTIONS.length, SECTIONS.length - HEALTH_SECTIONS.length);
 });
+
+test('rapport: hälsovalen i Inställningar kommer med i manuset och går före BRIEFING', () => {
+  const on = sectionsOn('vader,avslut', { vader: true, tag: false, pendlar: false, bil: false }, ['somn', 'steg', 'puls', 'traning', 'vikt', 'avslut']);
+  const parts = briefingParts({ health: { sleepH: 7.5, steps: 5000, restingHr: 52, hrv: 40, workouts: 2, weightKg: 80 } }, on);
+  assert.equal(parts.length, 6);
+  assert.match(parts[0], /^Du sov /);
+  assert.match(parts[4], /^Din vikt /);
+});
+
+test('rapport: källan skickar hushållets val till varje sectionsOn', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const src = await readFile(new URL('./briefing-source.ts', import.meta.url), 'utf8');
+  const calls = src.split('sectionsOn(process.env.BRIEFING').slice(1);
+  assert.ok(calls.length >= 2);
+  for (const c of calls) assert.match(c.slice(0, 400), /\}, chosen\)/);
+});

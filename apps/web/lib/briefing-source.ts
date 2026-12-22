@@ -115,7 +115,7 @@ async function buildBriefing(now: number, opts: { anonymous?: boolean; token?: s
   const goal = transitConfigured() && commute?.trains && !isWeekend(now) && !dayInfo(dayOf(now), now).free ? transitGoal() : null;
   const viaPref = !!process.env.TRANSIT_VIA && !!process.env.TRANSIT_TRANSFER;
   const carGoal = etaConfigured() && !!process.env.DEFAULT_DESTINATION && !!commute && !commute.trains;
-  const on = sectionsOn(process.env.BRIEFING, { vader: !!weather, tag: !!goal && viaPref, pendlar: !!goal, bil: carGoal, hemma: !!home, skola: school.length > 0, kalender: calendarConfigured() });
+  const on = sectionsOn(process.env.BRIEFING, { vader: !!weather, tag: !!goal && viaPref, pendlar: !!goal, bil: carGoal, hemma: !!home, skola: school.length > 0, kalender: calendarConfigured() }, chosen);
   // Hälsa är känslig: bara med inloggning (knappen i appen), aldrig via genvägsadressen.
   if (!session) for (const k of HEALTH_SECTIONS) on.delete(k);
   const health = HEALTH_SECTIONS.some((k) => on.has(k)) ? await lim('halsa', healthInput(now, on), null) : null;
