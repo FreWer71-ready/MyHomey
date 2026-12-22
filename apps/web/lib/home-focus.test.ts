@@ -11,6 +11,8 @@ test('fokus på Hem: resa före jobbet före hemma', () => {
   assert.equal(homeFocus({ ...base, atHome: true, leaveInMin: -20 }), 'hemma'); // för sent: inte längre resa
   assert.equal(homeFocus({ ...base, atWork: true }), 'jobb');
   assert.equal(homeFocus({ ...base, atWork: true, travelling: true }), 'resa');
+  assert.equal(homeFocus({ ...base, atWork: true, picked: true }), 'resa'); // vald avgång
+  assert.equal(homeFocus({ ...base, atHome: true, picked: true }), 'resa');
 });
 
 test('tröghet: nytt läge efter 3 min, resa direkt, kakan tolkas', () => {

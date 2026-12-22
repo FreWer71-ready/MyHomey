@@ -21,6 +21,8 @@ import { journeyFor, loadOnward, loadTransit, transitConfigured, transitGoal, tr
 import { EventTransit } from '@/components/EventTransit';
 import { TransitLegs, tripDelay } from '@/components/TransitTrip';
 import { LeaveIn } from '@/components/LeaveIn';
+import { KpiCountdown, KpiSound } from '@/components/KpiLive';
+import { activePick, kpiKeys, legCountdown, suggestTrain, trainArrival, type KpiKey } from '@/lib/home-kpi';
 import { Briefing } from '@/components/Briefing';
 import { Suspense } from 'react';
 import { GarminCards } from '@/components/GarminCards';
@@ -58,7 +60,7 @@ import { nextLegIndex } from '@/lib/transit-view';
 import { weatherAlerts } from '@/components/WarningBanners';
 import { humidityWarnings, rainWarning } from '@/lib/alerts';
 import { stopwatch } from '@/lib/timing';
-import { geocode, loadArea, loadCommute, loadLocate, loadMunicipal, loadPolice, loadFlows, loadVariables, PLACE, loadHistory, loadHome, loadHomeySeen, loadTvStatuses, loadNameDay, loadNet, loadNowPlaying, loadPrices, loadWarnings, loadWeather, loadWine } from '@/lib/data';
+import { geocode, loadArea, loadCommute, loadLocate, loadMunicipal, loadPolice, loadFlows, loadVariables, PLACE, loadHistory, loadHome, loadHomeySeen, loadTvStatuses, loadNameDay, loadNet, loadNowPlaying, loadPrices, loadWarnings, loadWeather, loadWine, loadSoundNow } from '@/lib/data';
 import { homeySilence, silentFor } from '@/lib/homey-alive';
 import { joinNames } from '@/lib/days';
 import { compass } from '@/lib/home';
@@ -181,6 +183,8 @@ export default async function HomePage() {
   const settingsP = sw.lap('installningar', loadSettings());
   // Vald avgång (hushållets, samma på alla enheter).
   const pickP = sw.lap('val', loadPick());
+  // Ljudnivån till rutan överst (läget hemma), bara med nyckeltal.
+  const soundP = process.env.HOME_KPI === '1' ? loadSoundNow().catch(() => null) : Promise.resolve(null);
   const yearAgoP = sw.lap('ifjol', settingsP.then((st) => (st.yearAgo === false ? null : loadYearAgo(PLACE))).catch(() => null));
   const muniP = sw.lap('kommun', loadMunicipal().catch(() => []));
   const wxP = sw.lap('varningar', loadWeather().then((w) => loadWarnings(w)));
@@ -458,9 +462,14 @@ export default async function HomePage() {
   // Kortet i fokus efter läget (lib/home-focus.ts): resa → jobbet (kalendern) → hemma (Hemmet). Mobil: kortet flyttas direkt
   // under klockan och varningarna (order-2); dator: samma plats, med fokusram (.i-fokus).
   const focusLive = !!focus && now >= focus.dep - LEAVE_SOON_MIN * 60_000 && now <= focus.arr;
+  // Vald avgång (hushållets val) byter till läget resa tills tåget är framme (lib/home-kpi.ts); utan val blir det inte resa
+  // bara för att det snart är dags att gå.
+  const chosen = commute ? activePick(commutePick, [...commute.out, ...commute.home], now) : null;
+  const pickGone = !!chosen && !ridden && (chosen.est ?? chosen.dep) <= now;
   const rawFocus = homeFocus({
     travelling: !!ridden || focusLive || (!!transitPos?.known && transitPos.done > 0) || origin(locate.members).driving,
-    leaveInMin: focus ? (now < focus.dep ? Math.round((focus.dep - now) / 60_000) : null) : nextTransit ? leaveIn : null,
+    picked: !!chosen,
+    leaveInMin: focus && now < focus.dep ? Math.round((focus.dep - now) / 60_000) : null,
     atWork: !!homePos && ((!!work && km(homePos.at, work) < 0.4) || !!homeGoal?.atGoal),
     atHome: !!homePos && km(homePos.at, PLACE) <= 0.4,
   });
@@ -589,24 +598,37 @@ export default async function HomePage() {
       ? { href: '/kalender', title: shortTitle(nextUp.title), when: `${dayOf(nextUp.start) === dayOf(now) ? 'idag' : dayOf(nextUp.start) === addDays(dayOf(now), 1) ? 'imorgon' : dayInfo(dayOf(nextUp.start), now).main.toLowerCase()} ${hhmm(nextUp.start)}` }
       : null;
 
-  // Nyckeltal på översta raden (HOME_KPI=1, Fredrik; V1.31.0): samma stil som klockan, valda efter läget (fmode), ersätter
-  // hälsningskortet. Hemma/annars: ute, inne, nästa händelse. Resa: framme, nästa steg, nästa händelse. Jobbet: nästa händelse,
-  // väder, gå hem. Nyckeltal utan data visas inte.
+  // Nyckeltal på översta raden (HOME_KPI=1; V1.31.0, rutorna per läge V2.22.0, lib/home-kpi.ts): klockan och tre rutor,
+  // utetemperaturen alltid tvåa. Hemma/inget: ute, inne, ljud (dB). Resa: ute, nedräkning, framme/hemma. Jobbet: ute,
+  // nästa möte, förslag på tåg hem (från 12, som pendlingskortet). Rutor utan data visas inte.
   const kpiOn = process.env.HOME_KPI === '1';
-  type Kpi = { key: string; value: string; label: React.ReactNode; aria: string; href: string; color?: string; alarm?: boolean };
+  type Kpi = { key: string; value: React.ReactNode; label: React.ReactNode; aria: string; href: string; color?: string; alarm?: boolean };
   let kpis: Kpi[] = [];
   if (kpiOn) {
     const evDay = nextUp?.start != null ? (dayOf(nextUp.start) === dayOf(now) ? '' : dayOf(nextUp.start) === addDays(dayOf(now), 1) ? ' · imorgon' : ` · ${dayInfo(dayOf(nextUp.start), now).main.toLowerCase()}`) : '';
     const ev: Kpi | null = nextUp?.start != null ? { key: 'ev', value: hhmm(nextUp.start), label: `${shortTitle(nextUp.title)}${evDay}`, aria: `Nästa händelse: ${shortTitle(nextUp.title)}${evDay} klockan ${hhmm(nextUp.start)}`, href: '/kalender' } : null;
     const ute: Kpi | null = outTemp != null ? { key: 'ute', value: fmtTemp(outTemp), label: sky ? `Ute · ${sky.label.toLowerCase()}` : 'Ute', aria: `Ute ${fmtTemp(outTemp)}${sky ? `, ${sky.label.toLowerCase()}` : ''}`, href: '/vader', color: tempColor(outTemp, 'ute'), alarm: tempAlarm(outTemp, 'ute') } : null;
     const inne: Kpi | null = tempAvg != null ? { key: 'inne', value: fmtTemp(Math.round(tempAvg * 10) / 10), label: 'Inne · snitt', aria: `Inne ${fmtTemp(Math.round(tempAvg * 10) / 10)} i snitt`, href: '/temperatur', color: tempColor(tempAvg, 'inne'), alarm: tempAlarm(tempAvg, 'inne') } : null;
-    const arr = focus && focusLive ? focus.arr : ridden ? goalTime : nextTransit ? nextTransit.arr : homeGoal ? homeGoal.eta.arrive : null;
-    const homeBound = focus && focusLive ? false : ridden ? !riddenToWork : nextTransit ? dir === 'home' : !!homeGoal?.home;
+    const homeBound = focus && focusLive ? false : ridden ? !riddenToWork : chosen ? !!commute?.home.includes(chosen) : nextTransit ? dir === 'home' : !!homeGoal?.home;
+    const arr = focus && focusLive ? focus.arr : ridden ? goalTime : pickGone ? trainArrival(chosen!) : nextTransit ? nextTransit.arr : homeGoal ? homeGoal.eta.arrive : null;
     const eta: Kpi | null = arr != null ? { key: 'eta', value: hhmm(arr), label: homeBound ? 'Hemma' : 'Framme', aria: `${homeBound ? 'Hemma' : 'Framme'} klockan ${hhmm(arr)}`, href: '/pendling' } : null;
-    const stepText = stepLeg ? (stepLeg.kind === 'walk' ? `Gå till ${stepLeg.to}` : `${stepLeg.label} → ${stepLeg.to}`) : '';
-    const step: Kpi | null = stepLeg ? { key: 'steg', value: hhmm(stepLeg.dep), label: stepText, aria: `Nästa steg klockan ${hhmm(stepLeg.dep)}: ${stepText}`, href: '/pendling', alarm: !ridden && stepIdx === 0 && stepLeg.dep < now - 60_000 } : null;
-    const hem: Kpi | null = transitHome && nextTransit ? { key: 'hem', value: hhmm(nextTransit.dep), label: <>Gå hem <LeaveIn dep={nextTransit.dep} serverNow={now} variant="in" /></>, aria: `Gå hem klockan ${hhmm(nextTransit.dep)}`, href: '/pendling', alarm: nextTransit.dep < now - 60_000 } : null;
-    kpis = (fmode === 'resa' ? [eta, step, ev] : fmode === 'jobb' ? [ev, ute, hem] : [ute, inne, ev]).filter((k): k is Kpi => !!k);
+    // Nedräkning: nästa steg i Dagens resa eller resplanen (pågående sträcka: till dess ankomst), annars till ankomsten.
+    const fIdx = focus && focusLive ? nextLegIndex(focus.legs, now, focusPos) : -1;
+    const toArr = arr != null ? { at: arr, label: homeBound ? 'Hemma om' : 'Framme om', late: false } : null;
+    const cd = (fIdx >= 0 ? legCountdown(focus!.legs, fIdx, now) : !pickGone && stepLeg ? legCountdown(nextTransit!.legs, stepIdx, now) : null) ?? toArr;
+    const count: Kpi | null = cd ? { key: 'nedrakning', value: <KpiCountdown at={cd.at} serverNow={now} />, label: cd.label, aria: `${cd.label}, klockan ${hhmm(cd.at)}`, href: '/pendling', alarm: cd.late && !ridden } : null;
+    // Förslag på tåg hem på jobbet: samma tåg som pendlingskortet föreslår (första man hinner till), bara när listan gäller hemresan.
+    const sug = commute?.trains && listDir === 'home' ? suggestTrain(trains, now) : null;
+    const tag: Kpi | null = sug ? {
+      key: 'tag', value: hhmm(sug.est ?? sug.dep), href: '/pendling', color: sug.delay >= 5 ? C.warn : undefined,
+      label: `Tåg hem${sug.track ? ` · spår ${sug.track}` : ''}${sug.delay > 0 ? ` · ${sug.delay} min sen` : ''}`,
+      aria: `Förslag: tåg hem klockan ${hhmm(sug.est ?? sug.dep)}${sug.track ? `, spår ${sug.track}` : ''}${sug.delay > 0 ? `, ${sug.delay} minuter sent` : ''}`,
+    } : null;
+    // Ljudnivån (senaste 15 min, sparad av enheten som mäter); på den enheten uppdateras siffran direkt.
+    const db = await soundP;
+    const ljud: Kpi | null = db != null ? { key: 'ljud', value: <KpiSound db={db} part="value" />, label: <KpiSound db={db} part="label" />, aria: `Ljudnivå ${db} dB`, href: '/historik?m=sound' } : null;
+    const byKey: Record<KpiKey, Kpi | null> = { ute, inne, ljud, nedrakning: count, eta, mote: ev, tag };
+    kpis = kpiKeys(fmode).map((k) => byKey[k]).filter((k): k is Kpi => !!k);
   }
 
   // Elpris: dygnets timmar som staplar (idag, Stockholmstid).

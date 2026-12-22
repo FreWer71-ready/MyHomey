@@ -370,6 +370,16 @@ export async function loadSoundHistory(period: PeriodKey): Promise<[number, numb
   return bucketSound(rows, bucketS);
 }
 
+/** Senaste ljudnivån (medel dB över ca 5 min) om den är högst 15 min gammal, till rutan överst på Hem. Annars null. */
+async function loadSoundNowFresh(): Promise<number | null> {
+  if (DEMO) return 42;
+  const sb = await createClient();
+  const { data } = await sb.from('sound_levels').select('avg_db').gte('at', new Date(Date.now() - 15 * 60_000).toISOString())
+    .order('at', { ascending: false }).limit(1).maybeSingle();
+  return data?.avg_db != null ? Math.round(Number(data.avg_db)) : null;
+}
+export const loadSoundNow = cache(loadSoundNowFresh);
+
 /** Senaste dygnets ljudnivå per timme (medel dB) till minigrafen på startsidan. */
 export async function loadSoundTrend(): Promise<number[]> {
   const byHour = new Map<number, number[]>();

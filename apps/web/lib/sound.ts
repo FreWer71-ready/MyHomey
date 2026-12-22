@@ -2,6 +2,18 @@
 /** Nyckel i enhetens localStorage: mätningen är på bara på de enheter där den slagits på (t.ex. surfplattan, inte mobilen). */
 export const SOUND_DEVICE_KEY = 'myhomey-sound-meter';
 
+/** Händelsen som mätningen skickar varje sekund (detail = dB), så att rutan överst på Hem kan visa nivån direkt. */
+export const SOUND_EVENT = 'myhomey:ljud';
+
+/** Ljudnivån i ord, med klass för färgen. */
+export function levelLabel(db: number): { text: string; cls: string } {
+  if (db < 35) return { text: 'Tyst', cls: 'text-ok' };
+  if (db < 50) return { text: 'Lugnt', cls: 'text-ok' };
+  if (db < 65) return { text: 'Samtal', cls: 'text-fg' };
+  if (db < 80) return { text: 'Högt', cls: 'text-sun' };
+  return { text: 'Mycket högt', cls: 'text-danger' };
+}
+
 export type SoundRow = { at: string; avg_db: number; max_db: number };
 
 /** Energimedel av dB-värden. */

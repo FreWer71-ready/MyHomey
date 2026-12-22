@@ -31,7 +31,10 @@ Tre saker styr sidan:
 - Dagens resa pågår, från 20 min före avgång till ankomst.
 - Positionen visar att minst en sträcka i resplanen är avklarad.
 - Life360 säger att man kör bil.
-- Det är högst 20 min kvar tills man ska gå, eller man är högst 15 min sen (`LEAVE_SOON_MIN`). Tiden räknas från Dagens resa före avgång, annars från nästa kollektivresa. Kollektivresan planeras bara hos Fredrik och bara på arbetsdagar (inte helg eller röda dagar).
+- En avgång är vald i pendlingskortet (Bekräfta eller Välj). Valet gäller tills tåget är framme, även om positionen inte har hittat tåget (`activePick` i `lib/home-kpi.ts`, V2.22.0).
+- Dagens resa avgår inom 20 min (`LEAVE_SOON_MIN`), eller man är högst 15 min sen.
+
+Utan vald avgång blir det inte resa bara för att det snart är dags att gå. Före V2.22.0 räckte det med 20 min kvar till nästa planerade kollektivresa.
 
 **Jobbet:** positionen ligger inom 400 m från jobbet. Hos Ulrika gäller i stället att bilresan är "framme" (`homeGoal.atGoal`).
 
@@ -58,17 +61,26 @@ Positionen kommer från mobilen, Life360 eller Apple Watch, i den ordningen, och
 - **Dator:** kortet stannar på sin plats och får en bärnstensram (`.i-fokus`).
 - **Dator med resa i fokus** (`HOME_FOCUS_WIDE=1`): resekorten läggs i en egen rad över mitten och höger. Kalendrarna sträcker sig då över två rader.
 
-### Nyckeltalen överst (`HOME_KPI=1`)
+### Rutorna överst (`HOME_KPI=1`, V2.22.0)
 
-| Läge | Ruta 1 | Ruta 2 | Ruta 3 |
-|---|---|---|---|
-| Resa | Framme/Hemma (tid) | Nästa steg | Nästa händelse |
-| Jobbet | Nästa händelse | Ute | Gå hem |
-| Hemma/inget | Ute | Inne (snitt) | Nästa händelse |
+Klockan står alltid först och utetemperaturen tvåa (`kpiKeys` i `lib/home-kpi.ts`).
 
-- Ett nyckeltal utan data visas inte. "Gå hem" finns bara när hemresan är planerad kollektivt, alltså hos Fredrik. Nästa händelse är den första i kalendern inom 36 h.
+| Läge | Ruta 3 | Ruta 4 |
+|---|---|---|
+| Hemma/inget | Inne (snitt) | Ljudnivå (dB) |
+| Resa | Nedräkning | Framme/Hemma (tid) |
+| Jobbet | Nästa möte | Förslag på tåg hem |
+
+- **Ljudnivå:** senaste sparade värdet (medel över 5 min, högst 15 min gammalt) från enheten som mäter (se Ljudnivå i `CLAUDE.md`). På den enheten uppdateras siffran varje sekund (händelsen `myhomey:ljud`). Ordet under följer nivån: tyst, lugnt, samtal, högt.
+- **Nedräkning** (tickar i webbläsaren, `KpiCountdown`):
+  - Före avresan räknar den ned till nästa steg i resplanen eller Dagens resa, till exempel "12 min · Gå till Eskilstuna C".
+  - Under en sträcka räknar den ned till sträckans ankomst ("Framme Stockholm C").
+  - På tåget, med bil eller när det valda tåget har gått räknar den ned till ankomsten ("Hemma om").
+  - Har första steget passerat utan att man gått blir rutan röd.
+- **Förslag på tåg hem:** samma tåg som pendlingskortet föreslår, alltså det första man hinner till (`suggestTrain`), med spår och försening. Det visas bara när listan gäller hemresan, från 12, så före 12 på jobbet visas tre rutor.
 - **Färg:** Ute och Inne blir blå när det är kallt och röda när det är varmt (`tempColor`).
-- **Larm** (röd ruta, pulserande siffra): ute under −15° eller från 30°, inne under 10° eller från 32°. Även när första steget eller "Gå hem" har passerat utan att man gått.
+- **Larm** (röd ruta, pulserande siffra): ute under −15° eller från 30°, inne under 10° eller från 32°, eller när första steget har passerat utan att man gått.
+- En ruta utan data visas inte. Med ett udda antal rutor går klockan över hela bredden i mobilen.
 
 ## 4. Klockan och veckodagen
 
@@ -160,6 +172,6 @@ Varningsraden visas bara när något händer.
   - Kontrollera avståndet: hem och jobb räknas inom 400 m.
   - Med tröghet: vänta 3 min, eller radera kakan `hem_fokus`.
 - **Resa slår inte till?**
-  - Kräver en planerad kollektivresa (gå om högst 20 min), Dagens resa, att man kör enligt Life360 eller att man är på tåget.
-  - Ulrika har ingen kollektiv plan, så hos henne slår resa bara till när hon kör eller har Dagens resa.
+  - Kräver en vald avgång, Dagens resa (inom 20 min), att man kör enligt Life360 eller att man är på tåget.
+  - Ulrika har inga tåg att välja, så hos henne slår resa bara till när hon kör eller har Dagens resa.
 - **Långsam sida?** Vercel-loggen `Hem …` visar millisekunder per steg (`data1`, `kalender-nasta`, `helg`, `kollektiv`, `tagslage`, `vidare`, `klar`).

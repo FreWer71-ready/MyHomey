@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { getSoundTrend, saveSoundLevel } from '@/app/actions/sound';
-import { SOUND_DEVICE_KEY } from '@/lib/sound';
+import { levelLabel, SOUND_DEVICE_KEY, SOUND_EVENT } from '@/lib/sound';
 
 /** Ungefärlig ljudnivå (dB) från enhetens mikrofon. Ljudet analyseras bara i webbläsaren – inget spelas in eller skickas. */
 const OFFSET = 100; // dBFS → ungefärlig dB SPL (mikrofoner är olika, siffran är en uppskattning)
@@ -14,14 +14,6 @@ function Spark({ v }: { v: number[] }) {
   const lo = Math.min(...v), hi = Math.max(...v, lo + 10);
   const pts = v.map((x, i) => `${(i / (v.length - 1)) * 64},${20 - ((x - lo) / (hi - lo)) * 18 - 1}`).join(' ');
   return <svg aria-hidden="true" viewBox="0 0 64 20" className="ml-auto h-5 w-16 shrink-0 opacity-80"><polyline points={pts} fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" strokeLinecap="round" /></svg>;
-}
-
-export function levelLabel(db: number): { text: string; cls: string } {
-  if (db < 35) return { text: 'Tyst', cls: 'text-ok' };
-  if (db < 50) return { text: 'Lugnt', cls: 'text-ok' };
-  if (db < 65) return { text: 'Samtal', cls: 'text-fg' };
-  if (db < 80) return { text: 'Högt', cls: 'text-sun' };
-  return { text: 'Mycket högt', cls: 'text-danger' };
 }
 
 type Status = 'idle' | 'on' | 'denied' | 'unsupported';
@@ -62,6 +54,7 @@ export function SoundLevel({ home }: { home: boolean }) {
           avg = 0; n = 0;
           const v = Math.min(MAX, Math.max(MIN, 20 * Math.log10(Math.max(rms, 1e-6)) + OFFSET));
           setDb(Math.round(v));
+          window.dispatchEvent(new CustomEvent(SOUND_EVENT, { detail: Math.round(v) }));
           win += 10 ** (v / 10); winN++; winMax = Math.max(winMax, v);
           if (winN >= REPORT_S) {
             void saveSoundLevel(10 * Math.log10(win / winN), winMax).catch(() => {});
