@@ -4,7 +4,7 @@ import { BASE_PATH } from '@/lib/paths';
 import { phonePos } from '@/lib/phone-pos';
 import { hhmm } from '@/lib/prices';
 import type { Train } from '@/lib/commute';
-import type { TransitTrip } from '@/lib/transit';
+import type { TransitLeg, TransitTrip } from '@/lib/transit';
 import { TransitTripCard, tripDelay } from './TransitTrip';
 import { RoadImpact } from './RoadImpact';
 import { FocusTripButton } from './FocusTripButton';
@@ -15,7 +15,7 @@ type From = 'here' | To;
 type Mode = 'transit' | 'car';
 type Hinder = { type: string; road: string; place: string | null; tone: Tone; count: number };
 type When = 'now' | 'dep' | 'arr';
-type Result = { from: From; to: To; when?: When; at?: number; fromName?: string; place?: string; fromAddr?: string | null; toAddr?: string | null; hinder?: Hinder[]; mode: Mode; start: 'phone' | 'life360' | To; here?: boolean; trips?: TransitTrip[]; trains?: Train[]; eta?: { minutes: number; trafficMin: number; km: number; arrive: number; depart?: number; live?: boolean } };
+type Result = { from: From; to: To; when?: When; at?: number; fromName?: string; place?: string; fromAddr?: string | null; toAddr?: string | null; hinder?: Hinder[]; mode: Mode; fromAt?: { lat: number; lon: number }; toAt?: { lat: number; lon: number }; start: 'phone' | 'life360' | To; here?: boolean; trips?: TransitTrip[]; trains?: Train[]; eta?: { minutes: number; trafficMin: number; km: number; arrive: number; depart?: number; live?: boolean } };
 
 const SRC = { phone: 'telefonens plats', life360: 'Life360-positionen' } as const;
 
@@ -191,6 +191,15 @@ export function TripFromHere({ defaultTo, workLabel, transit, car, collapsed }: 
 
 const cap = (v: string) => v.charAt(0).toUpperCase() + v.slice(1);
 
+/** Bilresan som ett ben (`car`) i Dagens resa: avresa = framme minus körtiden. */
+function carLeg(res: Result, from: string, to: string): TransitLeg {
+  const arr = res.eta!.arrive, dep = res.eta!.depart ?? arr - res.eta!.minutes * 60_000;
+  return {
+    kind: 'car', from, to, dep, arr, minutes: Math.round((arr - dep) / 60_000), label: 'Bil', num: null, dir: null, track: null,
+    meters: Math.round(res.eta!.km * 1000), fromAt: res.fromAt ?? null, toAt: res.toAt ?? null,
+  };
+}
+
 /** Svaret: från/till med adress, ankomst stort, och läget – förseningar, trafik och hinder längs vägen. */
 function TripResult({ res, name }: { res: Result; name: (k: From, place?: string) => string }) {
   const fromName = cap(name(res.from, res.fromName)), toName = cap(name(res.to, res.place));
@@ -244,6 +253,8 @@ function TripResult({ res, name }: { res: Result; name: (k: From, place?: string
               ))}
             </ul>
           ) : ok('Inga hinder längs vägen')}
+          {/* Bilresan kan också väljas som dagens resa: Hem byter till läget resa med nedräkning och framme-tid. */}
+          <FocusTripButton legs={[carLeg(res, fromName, toName)]} to={toName} home={res.to === 'home'} />
         </>
       )}
 

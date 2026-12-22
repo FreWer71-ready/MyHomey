@@ -1,4 +1,4 @@
-// Dagens resa: en resa ur Sök resa som användaren valt. Den ersätter pendlingsförslagen på Hem och Pendling resten av
+// Dagens resa: en resa ur Sök resa som användaren valt (kollektivt, eller bil som ett enda ben av slaget `car`). Den ersätter pendlingsförslagen på Hem och Pendling resten av
 // dagen (kakan focus_trip på enheten). Ren logik, klientsäker (inga värden ur transit.ts).
 import type { TransitLeg, TransitTrip } from './transit.ts';
 
@@ -16,7 +16,7 @@ const LL = (p: unknown) => {
   const x = p as { lat?: unknown; lon?: unknown } | null | undefined;
   return x && typeof x.lat === 'number' && typeof x.lon === 'number' ? { lat: +x.lat.toFixed(5), lon: +x.lon.toFixed(5) } : null;
 };
-const KINDS = new Set(['walk', 'train', 'bus', 'metro', 'tram', 'other']);
+const KINDS = new Set(['walk', 'train', 'bus', 'metro', 'tram', 'other', 'car']);
 const str = (v: unknown, max = 60) => (typeof v === 'string' ? v.slice(0, max) : null);
 
 /** Bara det som behövs för att visa resan (kortare kaka). Null om benet är ogiltigt. */

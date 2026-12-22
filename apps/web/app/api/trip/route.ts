@@ -89,7 +89,9 @@ export async function GET(req: Request) {
     // Hinder längs vägen (Trafikverket): olyckor, vägarbeten, avstängningar – högst tre.
     const hinder = groupRoad(onRoute(area, eta.path ?? [])).slice(0, 3)
       .map((g) => ({ type: g.type, road: g.road, place: g.places[0] ?? null, tone: g.tone, count: g.count }));
-    return NextResponse.json({ ...info, eta: { minutes: eta.minutes, trafficMin: eta.trafficMin, km: eta.km, arrive: eta.arrive, depart: eta.depart, live: eta.live }, hinder }, noStore);
+    // Start och mål avrundade till ~100 m: följer med om resan väljs som Dagens resa (var man är under resan).
+    const r3 = (p: { lat: number; lon: number }) => ({ lat: +p.lat.toFixed(3), lon: +p.lon.toFixed(3) });
+    return NextResponse.json({ ...info, fromAt: r3(pos.at), toAt: r3(dest), eta: { minutes: eta.minutes, trafficMin: eta.trafficMin, km: eta.km, arrive: eta.arrive, depart: eta.depart, live: eta.live }, hinder }, noStore);
   }
   // Hemifrån (inom 150 m) räknas från hemmets hållplats med promenad, som på pendlingssidan.
   const atHome = from === 'home' || km(pos.at, PLACE) <= 0.15;

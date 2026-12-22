@@ -2,7 +2,7 @@
 import { zoned } from './calendar.ts';
 import { km as dist } from './trip.ts';
 
-export type LegKind = 'walk' | 'train' | 'bus' | 'metro' | 'tram' | 'other';
+export type LegKind = 'walk' | 'train' | 'bus' | 'metro' | 'tram' | 'other' | 'car';
 export type TransitLeg = {
   kind: LegKind; from: string; to: string; dep: number; arr: number; minutes: number;
   /** "Regionaltåg 914", "Pendeltåg 41", "Buss 3"; null för gång. */ label: string | null;

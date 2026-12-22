@@ -1,7 +1,8 @@
 /**
  * Vilket kort Hem lyfter fram, efter läget (position och klocka). Prioritet: resa → jobbet → hemma → inget (som vanligt).
- * - resa: på tåget, Dagens resa pågår, på väg (positionen har klarat av en sträcka), kör bil, en vald avgång (`picked`,
- *   gäller tills tåget är framme), eller Dagens resa avgår inom LEAVE_SOON_MIN minuter (och högst 15 min sen).
+ * - resa: på tåget, Dagens resa (kollektivt eller bil, från valet till ankomsten; sidan räknar det som `travelling`), på väg
+ *   (positionen har klarat av en sträcka), kör bil, eller en vald avgång (`picked`, gäller tills tåget är framme).
+ *   `leaveInMin` (högst LEAVE_SOON_MIN min kvar, högst 15 min sen) finns kvar för den som vill använda det.
  * - jobb: positionen vid jobbet → kalendern. - hemma: positionen hemma → Hemmet-kortet.
  */
 export type HomeFocus = 'resa' | 'jobb' | 'hemma' | null;

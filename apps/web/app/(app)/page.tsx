@@ -7,7 +7,7 @@ import { CalendarWidget } from '@/components/CalendarWidget';
 import { ActionTiles, type Action } from '@/components/ActionTiles';
 import { buildQuickList } from '@/lib/quick';
 import { loadPick } from '@/lib/pick-source';
-import { FOCUS_MEMO_COOKIE, FOCUS_MEMO_S, focusMemoValue, holdFocus, homeFocus, LEAVE_SOON_MIN, parseFocusMemo, type HomeFocus } from '@/lib/home-focus';
+import { FOCUS_MEMO_COOKIE, FOCUS_MEMO_S, focusMemoValue, holdFocus, homeFocus, parseFocusMemo, type HomeFocus } from '@/lib/home-focus';
 import { FocusMemo } from '@/components/FocusMemo';
 import { tempAlarm, tempColor } from '@/lib/temp-tone';
 import { loadSettings } from '@/lib/settings-source';
@@ -461,7 +461,8 @@ export default async function HomePage() {
   const atWork = dir === 'out' && !ridden && !!here && !!work && km(here.at, work) < 0.4;
   // Kortet i fokus efter läget (lib/home-focus.ts): resa → jobbet (kalendern) → hemma (Hemmet). Mobil: kortet flyttas direkt
   // under klockan och varningarna (order-2); dator: samma plats, med fokusram (.i-fokus).
-  const focusLive = !!focus && now >= focus.dep - LEAVE_SOON_MIN * 60_000 && now <= focus.arr;
+  // Dagens resa (kollektivt eller bil) ger läget resa från valet till ankomsten, som en vald avgång.
+  const focusLive = !!focus && now <= focus.arr;
   // Vald avgång (hushållets val) byter till läget resa tills tåget är framme (lib/home-kpi.ts); utan val blir det inte resa
   // bara för att det snart är dags att gå.
   const chosen = commute ? activePick(commutePick, [...commute.out, ...commute.home], now) : null;
@@ -609,13 +610,13 @@ export default async function HomePage() {
     const ev: Kpi | null = nextUp?.start != null ? { key: 'ev', value: hhmm(nextUp.start), label: `${shortTitle(nextUp.title)}${evDay}`, aria: `Nästa händelse: ${shortTitle(nextUp.title)}${evDay} klockan ${hhmm(nextUp.start)}`, href: '/kalender' } : null;
     const ute: Kpi | null = outTemp != null ? { key: 'ute', value: fmtTemp(outTemp), label: sky ? `Ute · ${sky.label.toLowerCase()}` : 'Ute', aria: `Ute ${fmtTemp(outTemp)}${sky ? `, ${sky.label.toLowerCase()}` : ''}`, href: '/vader', color: tempColor(outTemp, 'ute'), alarm: tempAlarm(outTemp, 'ute') } : null;
     const inne: Kpi | null = tempAvg != null ? { key: 'inne', value: fmtTemp(Math.round(tempAvg * 10) / 10), label: 'Inne · snitt', aria: `Inne ${fmtTemp(Math.round(tempAvg * 10) / 10)} i snitt`, href: '/temperatur', color: tempColor(tempAvg, 'inne'), alarm: tempAlarm(tempAvg, 'inne') } : null;
-    const homeBound = focus && focusLive ? false : ridden ? !riddenToWork : chosen ? !!commute?.home.includes(chosen) : nextTransit ? dir === 'home' : !!homeGoal?.home;
+    const homeBound = focus && focusLive ? focus.home : ridden ? !riddenToWork : chosen ? !!commute?.home.includes(chosen) : nextTransit ? dir === 'home' : !!homeGoal?.home;
     const arr = focus && focusLive ? focus.arr : ridden ? goalTime : pickGone ? trainArrival(chosen!) : nextTransit ? nextTransit.arr : homeGoal ? homeGoal.eta.arrive : null;
     const eta: Kpi | null = arr != null ? { key: 'eta', value: hhmm(arr), label: homeBound ? 'Hemma' : 'Framme', aria: `${homeBound ? 'Hemma' : 'Framme'} klockan ${hhmm(arr)}`, href: '/pendling' } : null;
     // Nedräkning: nästa steg i Dagens resa eller resplanen (pågående sträcka: till dess ankomst), annars till ankomsten.
     const fIdx = focus && focusLive ? nextLegIndex(focus.legs, now, focusPos) : -1;
     const toArr = arr != null ? { at: arr, label: homeBound ? 'Hemma om' : 'Framme om', late: false } : null;
-    const cd = (fIdx >= 0 ? legCountdown(focus!.legs, fIdx, now) : !pickGone && stepLeg ? legCountdown(nextTransit!.legs, stepIdx, now) : null) ?? toArr;
+    const cd = (fIdx >= 0 ? legCountdown(focus!.legs, fIdx, now, focusPos) : !pickGone && stepLeg ? legCountdown(nextTransit!.legs, stepIdx, now, transitPos) : null) ?? toArr;
     const count: Kpi | null = cd ? { key: 'nedrakning', value: <KpiCountdown at={cd.at} serverNow={now} />, label: cd.label, aria: `${cd.label}, klockan ${hhmm(cd.at)}`, href: '/pendling', alarm: cd.late && !ridden } : null;
     // Förslag på tåg hem på jobbet: samma tåg som pendlingskortet föreslår (första man hinner till), bara när listan gäller hemresan.
     const sug = commute?.trains && listDir === 'home' ? suggestTrain(trains, now) : null;

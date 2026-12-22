@@ -6,7 +6,7 @@ import type { Progress, Track, TransitLeg, TransitTrip } from '@/lib/transit';
 import { PlanTrack } from './PlanTrack';
 import { LeaveIn } from './LeaveIn';
 
-const KIND: Record<TransitLeg['kind'], string> = { walk: 'Gå', train: 'Tåg', bus: 'Buss', metro: 'T-bana', tram: 'Spårv', other: 'Resa' };
+const KIND: Record<TransitLeg['kind'], string> = { walk: 'Gå', train: 'Tåg', bus: 'Buss', metro: 'T-bana', tram: 'Spårv', other: 'Resa', car: 'Bil' };
 /** Linjesymboler för färdsätt (följer textfärgen). */
 const LEG_ICON: Record<TransitLeg['kind'], React.ReactNode> = {
   walk: <><circle cx="13" cy="4.5" r="1.7" /><path d="M13 8.5v5l-3 7M13 13.5l3 3 1 4.5M13 9l-3.5 2-1 3M13 9l3 2.5 2.5.5" /></>,
@@ -15,6 +15,7 @@ const LEG_ICON: Record<TransitLeg['kind'], React.ReactNode> = {
   tram: <><path d="M8 2.5l8 2M12 3.5V6" /><rect x="5" y="6" width="14" height="11" rx="2.5" /><path d="M5 12h14M8 21l1.5-4M16 21l-1.5-4" /></>,
   bus: <><rect x="4" y="3" width="16" height="14" rx="2.5" /><path d="M4 11h16M7 21v-4M17 21v-4" /><circle cx="8" cy="14" r=".7" /><circle cx="16" cy="14" r=".7" /></>,
   other: <path d="M5 12h14M13 6l6 6-6 6" />,
+  car: <><path d="M4 16v-4l2-5h12l2 5v4z" /><path d="M4 12h16" /><circle cx="7.5" cy="17.5" r="1.8" /><circle cx="16.5" cy="17.5" r="1.8" /></>,
 };
 function LegIcon({ kind, size = 20 }: { kind: TransitLeg['kind']; size?: number }) {
   return (
@@ -57,7 +58,7 @@ export function TransitTripCard({ trip, trains, first, home = false, pos, action
         {pos?.waiting
           // Positionen är kvar vid startpunkten fast avgångstiden passerat.
           ? <span className="text-[1.375rem] font-extrabold" style={{ color: TONE_COLOR.warn }}>Du har inte gått än</span>
-          : <LeaveIn dep={trip.dep} serverNow={serverNow} variant="card" />}
+          : <LeaveIn dep={trip.dep} serverNow={serverNow} variant="card" car={trip.legs[0]?.kind === 'car'} />}
         <span className="text-[1.0625rem] font-semibold">
           {home ? 'hemma' : 'framme'} {delay ? <>ca <span style={{ color: TONE_COLOR.warn }}>{hhmm(trip.arr + delay * 60_000)}</span></> : hhmm(trip.arr)}
         </span>
