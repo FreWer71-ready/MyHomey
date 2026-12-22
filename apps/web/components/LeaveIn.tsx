@@ -18,7 +18,7 @@ export function useNow(serverNow: number) {
  * Nedräkning till avresan som tickar (sidan är annars serverrenderad per visning):
  * "Gå om 3 min", "Gå nu" och när avresan passerat "Gått kl 13:53". `card` = rubrik i resekortet, `line` = rad på Hem.
  */
-export function LeaveIn({ dep, serverNow, variant }: { dep: number; serverNow: number; variant: 'card' | 'line' | 'in' }) {
+export function LeaveIn({ dep, serverNow, variant, car = false }: { dep: number; serverNow: number; variant: 'card' | 'line' | 'in'; /** Bilresa: "Åk om" i stället för "Gå om". */ car?: boolean }) {
   const now = useNow(serverNow);
   const min = Math.round((dep - now) / 60_000);
   const gone = min < -1;
@@ -34,9 +34,9 @@ export function LeaveIn({ dep, serverNow, variant }: { dep: number; serverNow: n
     );
   }
   return gone
-    ? <span className="text-[1.375rem] font-extrabold tabular-nums text-dim">Gått kl {hhmm(dep)}</span>
+    ? <span className="text-[1.375rem] font-extrabold tabular-nums text-dim">{car ? 'Åkte' : 'Gått'} kl {hhmm(dep)}</span>
     : <>
-        <span className="text-[1.375rem] font-extrabold tabular-nums">{min <= 0 ? 'Gå nu' : `Gå om ${min} min`}</span>
+        <span className="text-[1.375rem] font-extrabold tabular-nums">{min <= 0 ? (car ? 'Åk nu' : 'Gå nu') : `${car ? 'Åk' : 'Gå'} om ${min} min`}</span>
         <span className="text-[0.9375rem] text-dim tabular-nums">kl {hhmm(dep)}</span>
       </>;
 }

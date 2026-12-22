@@ -28,11 +28,10 @@ Tre saker styr sidan:
 **Resa** om något av detta gäller:
 
 - Man sitter på tåget, bekräftat, enligt tågets GPS eller gissat ur positionen.
-- Dagens resa pågår, från 20 min före avgång till ankomst.
+- Dagens resa är vald, kollektivt eller med bil, från valet till ankomsten (V2.23.0).
 - Positionen visar att minst en sträcka i resplanen är avklarad.
 - Life360 säger att man kör bil.
 - En avgång är vald i pendlingskortet (Bekräfta eller Välj). Valet gäller tills tåget är framme, även om positionen inte har hittat tåget (`activePick` i `lib/home-kpi.ts`, V2.22.0).
-- Dagens resa avgår inom 20 min (`LEAVE_SOON_MIN`), eller man är högst 15 min sen.
 
 Utan vald avgång blir det inte resa bara för att det snart är dags att gå. Före V2.22.0 räckte det med 20 min kvar till nästa planerade kollektivresa.
 
@@ -73,13 +72,14 @@ Klockan står alltid först och utetemperaturen tvåa (`kpiKeys` i `lib/home-kpi
 
 - **Ljudnivå:** senaste sparade värdet (medel över 5 min, högst 15 min gammalt) från enheten som mäter (se Ljudnivå i `CLAUDE.md`). På den enheten uppdateras siffran varje sekund (händelsen `myhomey:ljud`). Ordet under följer nivån: tyst, lugnt, samtal, högt.
 - **Nedräkning** (tickar i webbläsaren, `KpiCountdown`):
-  - Före avresan räknar den ned till nästa steg i resplanen eller Dagens resa, till exempel "12 min · Gå till Eskilstuna C".
-  - Under en sträcka räknar den ned till sträckans ankomst ("Framme Stockholm C").
+  - Före avresan räknar den ned till nästa steg i resplanen eller Dagens resa, till exempel "12 min · Gå till Eskilst. C" eller "Åk till Västerås" för bil.
+  - Under en sträcka räknar den ned till sträckans ankomst ("Framme Sthlm C"). En bilresa och en promenad som positionen visar har börjat räknas som pågående.
   - På tåget, med bil eller när det valda tåget har gått räknar den ned till ankomsten ("Hemma om").
   - Har första steget passerat utan att man gått blir rutan röd.
 - **Förslag på tåg hem:** samma tåg som pendlingskortet föreslår, alltså det första man hinner till (`suggestTrain`), med spår och försening. Det visas bara när listan gäller hemresan, från 12, så före 12 på jobbet visas tre rutor.
 - **Färg:** Ute och Inne blir blå när det är kallt och röda när det är varmt (`tempColor`).
 - **Larm** (röd ruta, pulserande siffra): ute under −15° eller från 30°, inne under 10° eller från 32°, eller när första steget har passerat utan att man gått.
+- **Korta ortnamn** (`shortStop`, `shortLine`): "Stockholm C" blir "Sthlm C", "Eskilstuna C" blir "Eskilst. C", "Regionaltåg 914" blir "Tåg 914" och landsnamn inom parentes tas bort. Gäller rutorna och tågraderna i pendlingskortet.
 - En ruta utan data visas inte. Med ett udda antal rutor går klockan över hela bredden i mobilen.
 
 ## 4. Klockan och veckodagen
@@ -172,6 +172,6 @@ Varningsraden visas bara när något händer.
   - Kontrollera avståndet: hem och jobb räknas inom 400 m.
   - Med tröghet: vänta 3 min, eller radera kakan `hem_fokus`.
 - **Resa slår inte till?**
-  - Kräver en vald avgång, Dagens resa (inom 20 min), att man kör enligt Life360 eller att man är på tåget.
+  - Kräver en vald avgång, en vald Dagens resa (även bil), att man kör enligt Life360 eller att man är på tåget.
   - Ulrika har inga tåg att välja, så hos henne slår resa bara till när hon kör eller har Dagens resa.
 - **Långsam sida?** Vercel-loggen `Hem …` visar millisekunder per steg (`data1`, `kalender-nasta`, `helg`, `kollektiv`, `tagslage`, `vidare`, `klar`).

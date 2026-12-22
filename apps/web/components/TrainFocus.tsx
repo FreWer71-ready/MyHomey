@@ -1,4 +1,5 @@
 'use client';
+import { shortStop } from '@/lib/home-kpi';
 import { useEffect, useState } from 'react';
 import { TONE_COLOR, countdownTone, departsAt, focusTrain, trainStatus, trainTone, type Train } from '@/lib/commute';
 import { TrainProgress, TrainRoute, TrainStops } from '@/components/TrainProgress';
@@ -11,7 +12,7 @@ import { dayOf } from '@/lib/calendar-view';
 import { tint } from '@/lib/scale';
 
 /** "framme 16:56" när tåget slutar vid målet, annars var ankomsten gäller ("Eskilstuna 17:00" för ett Örebro-tåg). */
-const arrLabel = (t: Train) => (!t.arrAt || t.arrAt === t.dest ? 'framme' : t.arrAt.replace(/ C$/, ''));
+const arrLabel = (t: Train) => (!t.arrAt || t.arrAt === t.dest ? 'framme' : shortStop(t.arrAt).replace(/ C$/, ''));
 
 // Hem: man väljer eller bekräftar en avgång; den valda visas i fokus (lugnt, "om N min", ingen sekundnedräkning)
 // med avgången före och efter dämpade. Nedräkningen räknas här i webbläsaren.
@@ -70,7 +71,7 @@ function Focus({ t, now, journey, plan }: { t: Train; now: number; journey?: 'ou
         <span className="ml-auto text-[0.9375rem] font-bold" style={{ color: ton === 'ok' ? MUTE : TONE_COLOR[ton] }}>{s.text}</span>
       </div>
       <span className="truncate text-[0.9375rem] font-semibold text-dim">
-        {[t.track && `spår ${t.track}`, t.dest, t.arr ? `${arrLabel(t)} ${hhmm(t.arr)}${t.homeAt ? ` · hemma ${hhmm(t.homeAt)}` : ''}` : null, t.delay >= 3 ? `ord. ${hhmm(t.dep)}` : null].filter(Boolean).join(' · ')}
+        {[t.track && `spår ${t.track}`, shortStop(t.dest), t.arr ? `${arrLabel(t)} ${hhmm(t.arr)}${t.homeAt ? ` · hemma ${hhmm(t.homeAt)}` : ''}` : null, t.delay >= 3 ? `ord. ${hhmm(t.dep)}` : null].filter(Boolean).join(' · ')}
       </span>
       {/* Var tåget är nu (stationer och driftplatser), tryck för hela sträckan. */}
       <TrainProgress ident={t.ident} />
@@ -108,7 +109,7 @@ function Row({ t, now, label, strong, hint, onPick, dim }: { t: Train; now: numb
           <span className="ml-auto shrink-0 text-[0.875rem] font-semibold" style={{ color: tone === 'ok' ? MUTE : TONE_COLOR[tone] }}>{trainStatus(t).text}</span>
         </span>
         <span className="truncate text-[0.875rem] text-dim">
-          {[hint, t.track && `spår ${t.track}`, t.dest].filter(Boolean).join(' · ')}
+          {[hint, t.track && `spår ${t.track}`, shortStop(t.dest)].filter(Boolean).join(' · ')}
         </span>
       </TrainRoute>
       {!t.canceled && (
@@ -263,7 +264,7 @@ export function PageTrainList({ trains, serverNow, journey }: { trains: Train[];
             </span>
             <span className="flex min-w-0 grow flex-col leading-tight">
               <span className="truncate font-extrabold">
-                {t.dest}{t.arr && !t.canceled ? <span className="font-bold opacity-85"> · {arrLabel(t)} {hhmm(t.arr)}{t.homeAt ? ` · hemma ${hhmm(t.homeAt)}` : ''}</span> : null}
+                {shortStop(t.dest)}{t.arr && !t.canceled ? <span className="font-bold opacity-85"> · {arrLabel(t)} {hhmm(t.arr)}{t.homeAt ? ` · hemma ${hhmm(t.homeAt)}` : ''}</span> : null}
               </span>
               <span className="truncate text-[0.875rem] font-bold opacity-85">
                 {[t.product, `tåg ${t.ident}`, t.track && `spår ${t.track}`, ...t.notes].filter(Boolean).join(' · ')}

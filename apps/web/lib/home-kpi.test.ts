@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { activePick, countdownText, kpiKeys, legCountdown, suggestTrain, trainArrival } from './home-kpi.ts';
+import { activePick, countdownText, kpiKeys, legCountdown, legText, shortLine, shortStop, suggestTrain, trainArrival } from './home-kpi.ts';
 import type { Train } from './commute.ts';
 
 const min = 60_000, t0 = 1_800_000_000_000;
@@ -44,9 +44,29 @@ test('nedräkning i resplanen: nästa avgång, pågående sträcka till ankomste
     { kind: 'walk', to: 'Eskilstuna C', label: null, dep: t0, arr: t0 + 10 * min },
     { kind: 'train', to: 'Stockholm C', label: 'Regionaltåg 914', dep: t0 + 15 * min, arr: t0 + 75 * min },
   ];
-  assert.deepEqual(legCountdown(legs, 0, t0 - 5 * min), { at: t0, label: 'Gå till Eskilstuna C', late: false });
-  assert.deepEqual(legCountdown(legs, 0, t0 + 3 * min), { at: t0, label: 'Gå till Eskilstuna C', late: true });
-  assert.deepEqual(legCountdown(legs, 1, t0 + 20 * min), { at: t0 + 75 * min, label: 'Framme Stockholm C', late: false });
-  assert.deepEqual(legCountdown(legs, 1, t0 + 12 * min), { at: t0 + 15 * min, label: 'Regionaltåg 914 → Stockholm C', late: false });
+  assert.deepEqual(legCountdown(legs, 0, t0 - 5 * min), { at: t0, label: 'Gå till Eskilst. C', late: false });
+  assert.deepEqual(legCountdown(legs, 0, t0 + 3 * min), { at: t0, label: 'Gå till Eskilst. C', late: true });
+  assert.deepEqual(legCountdown(legs, 1, t0 + 20 * min), { at: t0 + 75 * min, label: 'Framme Sthlm C', late: false });
+  assert.deepEqual(legCountdown(legs, 1, t0 + 12 * min), { at: t0 + 15 * min, label: 'Tåg 914 → Sthlm C', late: false });
   assert.equal(legCountdown(legs, 5, t0), null);
+});
+
+test('nedräkning: bil och promenad som pågår räknar till ankomsten', () => {
+  const car = [{ kind: 'car', to: 'Västerås', label: 'Bil', dep: t0, arr: t0 + 40 * min }];
+  assert.deepEqual(legCountdown(car, 0, t0 - 10 * min), { at: t0, label: 'Åk till Västerås', late: false });
+  assert.deepEqual(legCountdown(car, 0, t0 + 5 * min), { at: t0 + 40 * min, label: 'Framme Västerås', late: false });
+  const walk = [{ kind: 'walk', to: 'Eskilstuna C', label: null, dep: t0, arr: t0 + 10 * min }];
+  assert.equal(legCountdown(walk, 0, t0 + 3 * min, { known: true, waiting: false })?.label, 'Framme Eskilst. C');
+  assert.equal(legCountdown(walk, 0, t0 + 3 * min, { known: true, waiting: true })?.late, true);
+});
+
+test('korta ortnamn och linjer', () => {
+  assert.equal(shortStop('Stockholm C'), 'Sthlm C');
+  assert.equal(shortStop('Eskilstuna Centralstation'), 'Eskilst. C');
+  assert.equal(shortStop('Köpenhamn H (Danmark)'), 'Köpenhamn H');
+  assert.equal(shortStop('Arboga'), 'Arboga');
+  assert.equal(shortStop('Stockholms central'), 'Sthlm C');
+  assert.equal(shortLine('Regionaltåg 914'), 'Tåg 914');
+  assert.equal(shortLine('Pendeltåg 41'), 'Pendeltåg 41');
+  assert.equal(legText({ kind: 'train', to: 'Stockholm C', label: 'Snabbtåg 552', dep: 0, arr: 1 }), 'Tåg 552 → Sthlm C');
 });

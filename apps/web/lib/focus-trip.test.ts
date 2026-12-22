@@ -19,3 +19,11 @@ test('dagens resa: packas, gäller bara samma dag och kräver giltiga ben', () =
   assert.equal(parseFocus('{trasig', dep), null);
   assert.equal(packFocus({ legs: [{ ...legs[0], kind: 'raket' }] as never }, 'X', false), null);
 });
+
+test('bilresa som Dagens resa: ett ben av slaget car', () => {
+  const dep = Date.UTC(2026, 11, 22, 14, 0), arr = dep + 40 * 60_000;
+  const f = packFocus({ legs: [{ kind: 'car', from: 'Hemma', to: 'Västerås', dep, arr, minutes: 40, label: 'Bil', num: null, dir: null, track: null, meters: 41000, toAt: { lat: 59.611, lon: 16.545 } }] }, 'Västerås', false);
+  assert.equal(f?.legs[0].kind, 'car');
+  assert.equal(f?.arr, arr);
+  assert.deepEqual(f?.legs[0].toAt, { lat: 59.611, lon: 16.545 });
+});

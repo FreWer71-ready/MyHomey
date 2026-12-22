@@ -42,18 +42,37 @@ export function countdownText(min: number): { num: string; unit: string; late: b
   return { num: `${Math.floor(min / 60)}:${String(min % 60).padStart(2, '0')}`, unit: 'h', late: false };
 }
 
+/** Kortare ortnamn så att de ryms i en ruta: "Stockholm C" → "Sthlm C", "Eskilstuna C" → "Eskilst. C", utan "(Danmark)". */
+const PLACE_ABBR: [RegExp, string][] = [
+  [/\s*\([^)]*\)\s*$/, ''], [/\s+(centralstation|central)$/i, ' C'], [/\s+(tågstation|station)$/i, ''],
+  [/^Stockholms?\b/, 'Sthlm'], [/^Göteborgs?\b/, 'Gbg'], [/^Eskilstuna\b/, 'Eskilst.'],
+  [/^Norrköping\b/, 'Norrk.'], [/^Linköping\b/, 'Linkp.'], [/^Södertälje\b/, 'S-tälje'],
+];
+export function shortStop(name: string): string {
+  return PLACE_ABBR.reduce((s, [re, to]) => s.replace(re, to), name.trim());
+}
+
+/** Kortare linjenamn: "Regionaltåg 914" → "Tåg 914", "Tunnelbana 17" → "T-bana 17". */
+export function shortLine(label: string): string {
+  return label.replace(/^(Regionaltåg|Snabbtåg|Intercitytåg|Fjärrtåg|Nattåg|InterCity)\s*/i, 'Tåg ').replace(/^Tunnelbana/i, 'T-bana').replace(/^Spårvagn/i, 'Spårv');
+}
+
 type Leg = { kind: string; to: string; label: string | null; dep: number; arr: number };
-/** Ledet som text: "Gå till Eskilstuna C" eller "Regionaltåg 914 → Stockholm C". */
-export const legText = (l: Leg) => (l.kind === 'walk' ? `Gå till ${l.to}` : `${l.label ?? 'Resa'} → ${l.to}`);
+/** Ledet som kort text: "Gå till Eskilst. C", "Åk till Västerås" (bil) eller "Tåg 914 → Sthlm C". */
+export const legText = (l: Leg) => {
+  const to = shortStop(l.to);
+  return l.kind === 'walk' ? `Gå till ${to}` : l.kind === 'car' ? `Åk till ${to}` : `${shortLine(l.label ?? 'Resa')} → ${to}`;
+};
 
 /**
- * Nedräkningens mål i resplanen: nästa sträckas avgång, eller ankomsten för en sträcka som pågår (inte den första).
- * `late`: första steget (gå) har passerat utan att man gått.
+ * Nedräkningens mål i resplanen: nästa sträckas avgång, eller ankomsten för en sträcka som pågår. Första sträckan räknas som
+ * pågående när positionen visar att man lämnat (`pos`), och alltid för bil. `late`: första steget har passerat utan att man gått.
  */
-export function legCountdown(legs: Leg[], idx: number, now: number): { at: number; label: string; late: boolean } | null {
+export function legCountdown(legs: Leg[], idx: number, now: number, pos?: { known: boolean; waiting: boolean }): { at: number; label: string; late: boolean } | null {
   const l = legs[idx];
   if (!l) return null;
   const passed = l.dep < now - 60_000;
-  if (passed && idx > 0) return { at: l.arr, label: `Framme ${l.to}`, late: false };
+  const left = idx > 0 || l.kind === 'car' || (!!pos?.known && !pos.waiting);
+  if (passed && left) return { at: l.arr, label: `Framme ${shortStop(l.to)}`, late: false };
   return { at: l.dep, label: legText(l), late: passed && idx === 0 };
 }
