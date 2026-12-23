@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { describeExport, isoDate, mapHealthExport, mapMedications } from './health-ingest.ts';
+import { describeExport, isoDate, mapHealthExport, mapMedications, isTestPayload } from './health-ingest.ts';
 
 test('isoDate: Health Auto Export-format till ISO', () => {
   assert.equal(isoDate('2026-12-15 06:00:00 +0100'), '2026-12-15T06:00:00+01:00');
@@ -199,4 +199,10 @@ test('HC Webhook: träningspass och okända datatyper (bara fältnamn)', () => {
 
 test('HC Webhook: Apple-exporten tolkas inte som Android', () => {
   assert.ok(mapHealthExport(body).daily.every((r) => r.source === 'apple'));
+});
+
+test('Health Connect: testsändningen (påhittade värden) känns igen', () => {
+  assert.equal(isTestPayload({ test: true, app_version: '1', steps: [] }), true);
+  assert.equal(isTestPayload({ app_version: '1', steps: [] }), false);
+  assert.equal(isTestPayload(null), false);
 });

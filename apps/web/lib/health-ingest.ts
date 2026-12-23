@@ -214,6 +214,9 @@ export function describeExport(body: unknown): { unknownMetrics: string[]; secti
 // mått som summeras eller räknas i snitt över dygnet (annars skrevs ett helt dygn över med en del). Enstaka mätningar
 // (vikt, fett, vilopuls) och sömnpass tas alltid med. Okända datatyper syns (bara namn och fältnamn) i describeExport.
 
+/** Testsändning från HC Webhook (MockPayloadBuilder): påhittade värden, märkta `"test": true`. Får aldrig sparas. */
+export const isTestPayload = (body: unknown): boolean => isObj(body) && body.test === true;
+
 /** HC Webhook-format: app_version på toppnivån och inga Health Auto Export-fält (data, metrics). */
 export const isHealthConnect = (b: unknown): b is Obj => isObj(b) && 'app_version' in b && !isObj(b.data) && !Array.isArray(b.metrics);
 

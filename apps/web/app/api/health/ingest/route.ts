@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { bearer } from '@/lib/briefing-auth';
-import { describeExport, mapHealthExport, mapMedications } from '@/lib/health-ingest';
+import { describeExport, isTestPayload, mapHealthExport, mapMedications } from '@/lib/health-ingest';
 import { createClient } from '@/lib/supabase/server';
 
 // Tar emot Apple Hälsa-data utan inloggning: appen Health Auto Export (REST API-automation, JSON) postar hit med
@@ -23,9 +23,11 @@ export async function POST(req: Request) {
   } catch {
     return NextResponse.json({ error: 'Ogiltig JSON.' }, { status: 400, headers: noStore });
   }
-  const { daily, workouts } = mapHealthExport(body);
-  const meds = mapMedications(body);
-  console.info('health-ingest antal', JSON.stringify({ dygn: daily.length, pass: workouts.length })); // bara antal, aldrig värden
+  // Testknappen i HC Webhook skickar påhittade värden ("test": true): nyckeln kontrolleras, inget sparas.
+  const test = isTestPayload(body);
+  const { daily, workouts } = test ? { daily: [], workouts: [] } : mapHealthExport(body);
+  const meds = test ? [] : mapMedications(body);
+  console.info('health-ingest antal', JSON.stringify({ dygn: daily.length, pass: workouts.length, ...(test ? { test } : {}) })); // bara antal, aldrig värden
   const seen = describeExport(body); // bara namn och nyckelstruktur, aldrig värden
   if (seen.unknownMetrics.length || Object.keys(seen.sections).length) console.info('health-ingest ej tolkat', JSON.stringify(seen));
   const sb = await createClient();
