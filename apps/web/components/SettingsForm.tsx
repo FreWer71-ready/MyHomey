@@ -124,7 +124,14 @@ export function SettingsForm({ initial, quick, people, defaults, envBirthdays, e
   };
   // Ringa mobilen: mobiler i Vercel (bara namn) och tillagda här (namn + kanal).
   const phones = s.phones ?? [];
-  const allPhones = [...envPhones, ...phones.map((p) => p.name)];
+  const vercelPhones = envPhones.filter((n) => !s.hiddenPhones?.includes(n) && !phones.some((p) => p.name.toLowerCase() === n.toLowerCase()));
+  const allPhones = [...vercelPhones, ...phones.map((p) => p.name)];
+  /** Tillagda mobiler tas bort helt; de i Vercel döljs (hiddenPhones). */
+  const removePhone = (n: string) => {
+    if (phones.some((p) => p.name === n)) set('phones', phones.filter((p) => p.name !== n));
+    else set('hiddenPhones', [...(s.hiddenPhones ?? []), n]);
+    if (s.pingPeople) set('pingPeople', pingOn.filter((x) => x !== n));
+  };
   const pingOn = s.pingPeople ?? allPhones;
   const togglePing = (n: string) => set('pingPeople', pingOn.includes(n) ? pingOn.filter((x) => x !== n) : [...pingOn, n]);
   const [pName, setPName] = useState('');
@@ -281,7 +288,7 @@ export function SettingsForm({ initial, quick, people, defaults, envBirthdays, e
                   <button type="button" aria-pressed={pingOn.includes(n)} onClick={() => togglePing(n)} className={`pill min-h-11 ${pingOn.includes(n) ? 'on' : ''}`}>{pingOn.includes(n) ? '✓ ' : ''}{n}</button>
                   <span className="grow" />
                   <button type="button" onClick={() => setHelp({ name: n, topic: own?.topic })} className="btn !min-h-11 px-3 text-[0.9375rem]">Så kopplar du</button>
-                  {own && <button type="button" aria-label={`Ta bort ${n}`} onClick={() => { set('phones', phones.filter((p) => p !== own)); if (s.pingPeople) set('pingPeople', pingOn.filter((x) => x !== n)); }} className="btn !min-h-11 !w-11 !p-0">✕</button>}
+                  <button type="button" aria-label={`Ta bort ${n}`} onClick={() => removePhone(n)} className="btn !min-h-11 !w-11 !p-0">✕</button>
                 </li>
               );
             })}

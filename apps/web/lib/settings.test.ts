@@ -48,3 +48,7 @@ test('inställningar: vatten och fett i kroppen (bodyFill) sparas bara som sant/
   assert.equal(parseSettings({ bodyFill: 'nej' }).bodyFill, undefined);
   assert.equal(parseSettings({}).bodyFill, undefined);
 });
+
+test('borttagna mobiler i Vercel (hiddenPhones) sparas som förnamn', () => {
+  assert.deepEqual(parseSettings({ hiddenPhones: ['Ulrika', 5] }).hiddenPhones, ['Ulrika']);
+});

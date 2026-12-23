@@ -8,9 +8,11 @@ import { loadSettings } from '@/lib/settings-source';
 
 /** Förnamn → kanal: NTFY_TOPICS i Vercel plus mobiler tillagda på Inställningar (de går före vid samma namn). */
 async function topics(): Promise<Map<string, string>> {
-  const env = (process.env.NTFY_TOPICS ?? '').split(',').map((x) => x.split('=').map((s) => s.trim()))
-    .filter(([n, t]) => n && t && /^[\w-]{12,64}$/.test(t)).map(([n, t]) => [n.toLowerCase(), t] as [string, string]);
   const st = await loadSettings();
+  const gone = new Set((st.hiddenPhones ?? []).map((n) => n.toLowerCase()));
+  const env = (process.env.NTFY_TOPICS ?? '').split(',').map((x) => x.split('=').map((s) => s.trim()))
+    .filter(([n, t]) => n && t && /^[\w-]{12,64}$/.test(t)).map(([n, t]) => [n.toLowerCase(), t] as [string, string])
+    .filter(([n]) => !gone.has(n)); // borttagna på Inställningar
   return new Map([...env, ...(st.phones ?? []).map((p) => [p.name.toLowerCase(), p.topic] as [string, string])]);
 }
 
