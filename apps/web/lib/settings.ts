@@ -35,6 +35,8 @@ export type Settings = {
   pingPeople?: string[];
   /** Mobiler tillagda här (förnamn + hemlig ntfy-kanal), utöver NTFY_TOPICS i Vercel. */
   phones?: { name: string; topic: string }[];
+  /** Mobiler i NTFY_TOPICS som tagits bort på Inställningar (förnamn); variabeln i Vercel rörs inte. */
+  hiddenPhones?: string[];
   /** Knapparna på rumskorten på Styrning (zon-id → högst tre). Saknas = Ljust, Mys, Släck. */
   roomButtons?: Record<string, RoomButton[]>;
   /** Spotify-kortet på Styrning. */
@@ -120,6 +122,7 @@ export function parseSettings(raw: unknown): Settings {
       const name = str(o?.name, 30), topic = typeof o?.topic === 'string' && TOPIC_RE.test(o.topic) ? o.topic : null;
       return name && topic ? [{ name, topic }] : [];
     }).slice(0, 10) : undefined,
+    hiddenPhones: names(x.hiddenPhones, 20),
     roomButtons: x.roomButtons && typeof x.roomButtons === 'object' && !Array.isArray(x.roomButtons)
       ? Object.fromEntries(Object.entries(x.roomButtons as Record<string, unknown>).slice(0, 60).flatMap(([zone, list]) =>
         (/^[\w-]{1,64}$/.test(zone) && Array.isArray(list) ? [[zone, list.map(roomButton).filter((b): b is RoomButton => !!b).slice(0, ROOM_BUTTONS)]] : [])))
