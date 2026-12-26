@@ -1,5 +1,5 @@
 import { Curve } from '@/components/HealthParts';
-import { asOfDaily, fmtDay, freshness, mean, sv, type Pt } from '@/lib/health';
+import { asOfDaily, fmtDay, freshness, mean, sv, trendLine, type Pt } from '@/lib/health';
 
 // Dygnsmått utan egen plats på kroppen (Apple Hälsa, Withings): rutor med senaste värde och en liten kurva. Bara rutor med data visas.
 export type Tile = { key: string; label: string; pts: Pt[]; unit: string; d: number; color: string; value?: string; note?: string; at?: number };
@@ -7,6 +7,13 @@ export type TileGroup = { title: string; tiles: Tile[] };
 
 const num = (v: number, d: number) => (d === 0 ? String(Math.round(v)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') : sv(v, d));
 const hm = (h: number) => `${Math.floor(h)}:${String(Math.round((h % 1) * 60)).padStart(2, '0')}`.replace(/:60$/, ':00');
+
+/** Rutans lilla kurva med trendlinje, i gemensam skala så att linjens ändar ryms. */
+function TileCurve({ t }: { t: Tile }) {
+  const tl = trendLine(t.pts), vs = [...t.pts, ...(tl ?? [])].map((p) => p.v), ts = t.pts.map((p) => p.t);
+  return <Curve pts={t.pts} color={t.color} id={`tl-${t.key}`} w={240} h={56} thin dot={false} trendTo={tl}
+    dom={{ min: Math.min(...vs), max: Math.max(...vs), t0: Math.min(...ts), t1: Math.max(...ts) }} />;
+}
 
 export function TileGrid({ groups, now, period, latestOnly = false }: { groups: TileGroup[]; now: number; period: string; latestOnly?: boolean }) {
   return (
@@ -27,7 +34,7 @@ export function TileGrid({ groups, now, period, latestOnly = false }: { groups: 
                   <p className="h-muted text-[0.6875rem] font-medium">
                     {latestOnly ? <><i aria-hidden className="h-fresh" style={{ background: fr.color }} />{fr.text}{t.note ? ` · ${t.note}` : ''}</> : stale ? `senast ${fmtDay(last.t)} · ` : ''}{!latestOnly && t.pts.length >= 2 && avg !== null && t.key !== 'bp' ? `snitt ${num(avg, t.d)}` : ''}
                   </p>
-                  {!latestOnly && t.pts.length >= 2 && <div className="pt-2"><Curve pts={t.pts} color={t.color} id={`tl-${t.key}`} w={240} h={56} thin dot={false} /></div>}
+                  {!latestOnly && t.pts.length >= 2 && <div className="pt-2"><TileCurve t={t} /></div>}
                 </li>
               );
             })}

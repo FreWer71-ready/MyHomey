@@ -2,16 +2,17 @@
 
 import { useEffect, useRef, useState } from 'react';
 import Avatar3D, { type Anchor } from '@/components/Avatar3D';
-import { FRESH_LEGEND, fmtDay, fmtDelta, mean, spark, trend, type Fresh, type Pt } from '@/lib/health';
+import { FRESH_LEGEND, fmtDay, fmtDelta, mean, spark, trend, trendLine, type Fresh, type Pt } from '@/lib/health';
 
 // Byggstenar för hälsosidan (/halsa): kurva, förändringsbricka och kroppen med nyckeltal. Trycker/håller man över ett tal visas dess diagram.
 
-/** Kurva med tonad yta. `color` är CSS-färg; `dom` = gemensam skala när flera kurvor ligger i samma ruta. */
-export function Curve({ pts, color, id, w = 600, h = 200, thin = false, dot = true, dom }: {
-  pts: Pt[]; color: string; id: string; w?: number; h?: number; thin?: boolean; dot?: boolean; dom?: Parameters<typeof spark>[4];
+/** Kurva med tonad yta. `trendTo` = trendlinje (trendLine) som ritas rak och vit ovanpå. `color` är CSS-färg; `dom` = gemensam skala när flera kurvor ligger i samma ruta. */
+export function Curve({ pts, color, id, w = 600, h = 200, thin = false, dot = true, dom, trendTo }: {
+  trendTo?: Pt[] | null; pts: Pt[]; color: string; id: string; w?: number; h?: number; thin?: boolean; dot?: boolean; dom?: Parameters<typeof spark>[4];
 }) {
   const s = spark(pts, w, h, 8, dom);
   if (!s) return null;
+  const tl = trendTo ? spark(trendTo, w, h, 8, dom) : null;
   return (
     <div className="relative w-full" style={{ aspectRatio: `${w} / ${h}` }}>
       <svg viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" className="absolute inset-0 size-full overflow-visible" aria-hidden="true">
@@ -23,6 +24,7 @@ export function Curve({ pts, color, id, w = 600, h = 200, thin = false, dot = tr
         </defs>
         {!thin && <path d={s.area} fill={`url(#${id})`} />}
         <path d={s.line} fill="none" stroke={color} strokeWidth={thin ? 2.5 : 4} strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+        {tl && <path d={tl.line} fill="none" stroke="rgb(255 255 255 / 0.85)" strokeWidth={thin ? 1.5 : 2} strokeLinecap="round" vectorEffect="non-scaling-stroke" />}
       </svg>
       {dot && <span aria-hidden="true" className="absolute size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full h-dot"
         style={{ left: `${(s.last.x / w) * 100}%`, top: `${(s.last.y / h) * 100}%`, background: color }} />}
@@ -61,7 +63,9 @@ const fmtNum = (v: number, d: number) => (d === 0 ? String(Math.round(v)).replac
 function ChartPop({ id, it, style }: { id: string; it: HudItem; style: React.CSSProperties }) {
   const c = it.chart!;
   const series = c.pts ?? [];
-  const all = [...series, ...(c.smooth ?? [])];
+  const tl = trendLine(series);
+  const all = [...series, ...(c.smooth ?? []), ...(tl ?? [])]; // trendlinjens ändar ska rymmas i rutan
+  const vs = series.map((p) => p.v);
   const dom = all.length >= 2 && series.length >= 2
     ? { min: Math.min(...all.map((p) => p.v)), max: Math.max(...all.map((p) => p.v)), t0: series[0].t, t1: series[series.length - 1].t }
     : undefined;
@@ -73,20 +77,21 @@ function ChartPop({ id, it, style }: { id: string; it: HudItem; style: React.CSS
     <div id={id} role="tooltip" className="h-pop" style={style}>
       <div className="flex items-start justify-between gap-2">
         <p className="h-label">{c.title}</p>
-        {series.length >= 2 && <Delta pts={series} d={c.d} unit={c.unit} eps={c.eps} />}
+        {series.length >= 2 && <Delta pts={tl ?? series} d={c.d} unit={c.unit} eps={c.eps} label={tl ? 'trend' : undefined} />}
       </div>
       {dom ? (
         <>
           <div className="grid pt-2">
             {c.smooth && c.smooth.length > 0 && <div style={{ gridArea: '1 / 1' }}><Curve pts={series} color="rgb(255 255 255 / 0.28)" id={`${id}-r`} w={600} h={180} thin dot={false} dom={dom} /></div>}
-            <div style={{ gridArea: '1 / 1' }}><Curve pts={c.smooth && c.smooth.length > 0 ? c.smooth : series} color={c.color} id={id} w={600} h={180} dom={dom} /></div>
+            <div style={{ gridArea: '1 / 1' }}><Curve pts={c.smooth && c.smooth.length > 0 ? c.smooth : series} color={c.color} id={id} w={600} h={180} dom={dom} trendTo={tl} /></div>
             {avgTop !== null && <div aria-hidden className="h-avg" style={{ gridArea: '1 / 1', top: `${avgTop}%` }}><span>Snitt {f(avg!)}</span></div>}
           </div>
           <div className="h-muted flex justify-between gap-2 pt-1 text-[0.6875rem] font-semibold">
             <span>{fmtDay(series[0].t)}</span>
             <span>{fmtDay(series[series.length - 1].t)}</span>
           </div>
-          <p className="h-muted pt-1 text-center text-[0.75rem] font-semibold">Lägst {f(dom.min)} · Snitt {f(avg ?? dom.min)} · Högst {f(dom.max)}</p>
+          <p className="h-muted pt-1 text-center text-[0.75rem] font-semibold">Lägst {f(Math.min(...vs))} · Snitt {f(avg ?? dom.min)} · Högst {f(Math.max(...vs))}</p>
+          {tl && <p className="h-muted flex items-center justify-center gap-2 pt-1 text-[0.75rem] font-semibold"><span aria-hidden className="h-0.5 w-5 rounded-full bg-white/85" />Trendlinje</p>}
         </>
       ) : c.bars ? (
         <>
