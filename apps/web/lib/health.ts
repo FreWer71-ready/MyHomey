@@ -66,6 +66,16 @@ export function trend(pts: Pt[], eps = 0): Trend | null {
   return { from, to, delta, dir: Math.abs(delta) <= eps ? 'flat' : delta > 0 ? 'up' : 'down' };
 }
 
+/** Rät trendlinje (minsta kvadrat) genom punkterna som start- och slutpunkt. Under fem punkter eller utan tidsspann: ingen linje. */
+export function trendLine(pts: Pt[]): [Pt, Pt] | null {
+  const c = clean(pts), n = c.length;
+  if (n < 5 || c[n - 1].t === c[0].t) return null;
+  const mt = c.reduce((a, p) => a + p.t, 0) / n, mv = c.reduce((a, p) => a + p.v, 0) / n;
+  const k = c.reduce((a, p) => a + (p.t - mt) * (p.v - mv), 0) / c.reduce((a, p) => a + (p.t - mt) ** 2, 0);
+  const at = (t: number): Pt => ({ t, v: mv + k * (t - mt) });
+  return [at(c[0].t), at(c[n - 1].t)];
+}
+
 /** Glidande medelvärde över `days` dygn bakåt i tid (för en lugnare kurva). */
 export function movingAvg(pts: Pt[], days: number): Pt[] {
   const c = clean(pts);

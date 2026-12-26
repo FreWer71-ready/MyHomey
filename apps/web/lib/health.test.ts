@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { dedupeWorkouts, doseState, asOfDaily, isSnapshot, medsToday, freshness, summarizeWorkouts, trendDir, summarizeMeds, withoutToday, mean, plausible, sanePass, fmtDelta, isoWeek, fmtDuration, fmtPace, movingAvg, parseRange, sportKind, sportName, spark, sv, trend, weekStart, weekly, type Pt, type Workout } from './health.ts';
+import { dedupeWorkouts, doseState, asOfDaily, isSnapshot, medsToday, freshness, summarizeWorkouts, trendDir, trendLine, summarizeMeds, withoutToday, mean, plausible, sanePass, fmtDelta, isoWeek, fmtDuration, fmtPace, movingAvg, parseRange, sportKind, sportName, spark, sv, trend, weekStart, weekly, type Pt, type Workout } from './health.ts';
 
 const D = 86_400_000;
 const t0 = Date.parse('2026-12-01T12:00:00Z');
@@ -201,4 +201,13 @@ test('dedupeWorkouts: Apples svenska namn slås ihop med Strava och kalorier fyl
   assert.equal(out.find((w) => w.id === 'c')?.calories, 200);
   assert.equal(sportKind('Utomhus Gång'), 'walk');
   assert.equal(sportKind('Traditionell styrketräning'), 'strength');
+});
+
+test('trendLine: rät linje genom punkterna, enstaka toppar styr inte, minst fem punkter', () => {
+  const p = (v: number[]): Pt[] => v.map((x, i) => ({ t: i * 86_400_000, v: x }));
+  const l = trendLine(p([1, 2, 3, 4, 5]))!;
+  assert.deepEqual(l.map((x) => Math.round(x.v * 1000) / 1000), [1, 5]);
+  const flat = trendLine(p([5, 5, 9, 5, 5]))!; // topp i mitten: plan linje
+  assert.ok(Math.abs(flat[1].v - flat[0].v) < 1e-9);
+  assert.equal(trendLine(p([1, 2, 3, 4])), null);
 });
