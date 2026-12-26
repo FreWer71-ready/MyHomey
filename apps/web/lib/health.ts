@@ -66,6 +66,18 @@ export function trend(pts: Pt[], eps = 0): Trend | null {
   return { from, to, delta, dir: Math.abs(delta) <= eps ? 'flat' : delta > 0 ? 'up' : 'down' };
 }
 
+/** Jämna skalstreck (2–5 st) inom [min, max]: steg 1/2/5 × tiopotens, för timmar (`hm`) kvart, halvtimme eller hel timme. */
+export function scaleTicks(min: number, max: number, hm = false): number[] {
+  const span = max - min;
+  if (!(span > 0)) return [];
+  const p = 10 ** Math.floor(Math.log10(span));
+  const steps = hm ? [0.25, 0.5, 1, 2, 5] : [0.1, 0.2, 0.5, 1, 2, 5].map((x) => x * p);
+  const count = (st: number) => Math.floor(max / st + 1e-9) - Math.ceil(min / st - 1e-9) + 1;
+  const step = steps.find((st) => count(st) <= 4) ?? steps[steps.length - 1];
+  const from = Math.ceil(min / step - 1e-9);
+  return Array.from({ length: Math.max(0, count(step)) }, (_, i) => Number(((from + i) * step).toFixed(6)));
+}
+
 /** Rät trendlinje (minsta kvadrat) genom punkterna som start- och slutpunkt. Under fem punkter eller utan tidsspann: ingen linje. */
 export function trendLine(pts: Pt[]): [Pt, Pt] | null {
   const c = clean(pts), n = c.length;

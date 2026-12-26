@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import Avatar3D, { type Anchor } from '@/components/Avatar3D';
-import { FRESH_LEGEND, fmtDay, fmtDelta, mean, spark, trend, trendLine, type Fresh, type Pt } from '@/lib/health';
+import { FRESH_LEGEND, fmtDay, fmtDelta, mean, scaleTicks, spark, trend, trendLine, type Fresh, type Pt } from '@/lib/health';
 
 // Byggstenar för hälsosidan (/halsa): kurva, förändringsbricka och kroppen med nyckeltal. Trycker/håller man över ett tal visas dess diagram.
 
@@ -72,7 +72,12 @@ function ChartPop({ id, it, style }: { id: string; it: HudItem; style: React.CSS
   const max = Math.max(...(c.bars ?? []).map((b) => b.v), 0.01);
   const f = (v: number) => (c.hm ? hmFmt(v) : fmtNum(v, c.d));
   const avg = mean(series);
-  const avgTop = dom && avg !== null && dom.max > dom.min ? ((180 - 8 - ((avg - dom.min) / (dom.max - dom.min)) * (180 - 16)) / 180) * 100 : null;
+  const top = (v: number) => ((180 - 8 - ((v - dom!.min) / (dom!.max - dom!.min)) * (180 - 16)) / 180) * 100;
+  const avgTop = dom && avg !== null && dom.max > dom.min ? top(avg) : null;
+  // Diskret skala: jämna värden till vänster med tunna linjer. Decimaler bara när steget kräver det.
+  const ticks = dom ? scaleTicks(dom.min, dom.max, c.hm) : [];
+  const tickD = [0, 1, 2].find((n) => ticks.every((v) => Math.abs(v * 10 ** n - Math.round(v * 10 ** n)) < 1e-6)) ?? 2;
+  const tick = (v: number) => (c.hm ? hmFmt(v) : fmtNum(v, tickD));
   return (
     <div id={id} role="tooltip" className="h-pop" style={style}>
       <div className="flex items-start justify-between gap-2">
@@ -81,13 +86,21 @@ function ChartPop({ id, it, style }: { id: string; it: HudItem; style: React.CSS
       </div>
       {dom ? (
         <>
-          <div className="grid pt-2">
+          <div className="flex gap-2 pt-2">
+          {ticks.length > 0 && <div aria-hidden className="h-scale">
+            <span className="invisible">{ticks.map(tick).reduce((x, y) => (y.length > x.length ? y : x))}</span>
+            {ticks.map((v) => <span key={v} className="absolute right-0 -translate-y-1/2" style={{ top: `${top(v)}%` }}>{tick(v)}</span>)}
+          </div>}
+          <div className="relative grid min-w-0 grow">
+            {ticks.map((v) => <i key={v} aria-hidden className="h-gridline" style={{ top: `${top(v)}%` }} />)}
             {c.smooth && c.smooth.length > 0 && <div style={{ gridArea: '1 / 1' }}><Curve pts={series} color="rgb(255 255 255 / 0.28)" id={`${id}-r`} w={600} h={180} thin dot={false} dom={dom} /></div>}
             <div style={{ gridArea: '1 / 1' }}><Curve pts={c.smooth && c.smooth.length > 0 ? c.smooth : series} color={c.color} id={id} w={600} h={180} dom={dom} trendTo={tl} /></div>
             {avgTop !== null && <div aria-hidden className="h-avg" style={{ gridArea: '1 / 1', top: `${avgTop}%` }}><span>Snitt {f(avg!)}</span></div>}
           </div>
+          </div>
           <div className="h-muted flex justify-between gap-2 pt-1 text-[0.6875rem] font-semibold">
             <span>{fmtDay(series[0].t)}</span>
+            <span>{fmtDay((series[0].t + series[series.length - 1].t) / 2)}</span>
             <span>{fmtDay(series[series.length - 1].t)}</span>
           </div>
           <p className="h-muted pt-1 text-center text-[0.75rem] font-semibold">Lägst {f(Math.min(...vs))} · Snitt {f(avg ?? dom.min)} · Högst {f(Math.max(...vs))}</p>

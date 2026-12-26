@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { dedupeWorkouts, doseState, asOfDaily, isSnapshot, medsToday, freshness, summarizeWorkouts, trendDir, trendLine, summarizeMeds, withoutToday, mean, plausible, sanePass, fmtDelta, isoWeek, fmtDuration, fmtPace, movingAvg, parseRange, sportKind, sportName, spark, sv, trend, weekStart, weekly, type Pt, type Workout } from './health.ts';
+import { dedupeWorkouts, doseState, asOfDaily, isSnapshot, medsToday, freshness, summarizeWorkouts, trendDir, trendLine, scaleTicks, summarizeMeds, withoutToday, mean, plausible, sanePass, fmtDelta, isoWeek, fmtDuration, fmtPace, movingAvg, parseRange, sportKind, sportName, spark, sv, trend, weekStart, weekly, type Pt, type Workout } from './health.ts';
 
 const D = 86_400_000;
 const t0 = Date.parse('2026-12-01T12:00:00Z');
@@ -210,4 +210,12 @@ test('trendLine: rät linje genom punkterna, enstaka toppar styr inte, minst fem
   const flat = trendLine(p([5, 5, 9, 5, 5]))!; // topp i mitten: plan linje
   assert.ok(Math.abs(flat[1].v - flat[0].v) < 1e-9);
   assert.equal(trendLine(p([1, 2, 3, 4])), null);
+});
+
+test('scaleTicks: jämna steg inom skalan', () => {
+  assert.deepEqual(scaleTicks(3732, 10997), [4000, 6000, 8000, 10000]);
+  assert.deepEqual(scaleTicks(84.6, 86.2), [85, 85.5, 86]);
+  assert.deepEqual(scaleTicks(6.1, 7.4, true), [6.5, 7]);
+  assert.deepEqual(scaleTicks(5, 5), []);
+  for (const [a, b] of [[0.3, 0.9], [51, 54], [96, 98], [1700, 1760]]) { const n = scaleTicks(a, b).length; assert.ok(n >= 2 && n <= 4, `${a}-${b}: ${n}`); }
 });
