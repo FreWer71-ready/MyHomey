@@ -643,6 +643,9 @@ button.h-hud-chip:focus-visible, .h-scale-link:focus-visible { outline: 2px soli
 @container (min-width: 36rem) { .h-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .h-tile { padding: 0.85rem 0.9rem 0.8rem; border-radius: 1.1rem; border: 1px solid rgb(255 255 255 / 0.08); background: rgb(255 255 255 / 0.035); min-width: 0; }
 
+/* Diskret skala i hälsans diagram: små dämpade siffror och hårfina linjer. */
+.h-scale { position: relative; flex: none; text-align: right; font-size: 0.625rem; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; color: rgb(255 255 255 / 0.5); }
+.h-gridline { position: absolute; left: 0; right: 0; height: 1px; background: rgb(255 255 255 / 0.08); pointer-events: none; }
 .h-avg { position: relative; height: 0; pointer-events: none; }
 .h-avg::before { content: ''; position: absolute; left: 0; right: 0; top: 0; border-top: 1.5px dashed rgb(255 255 255 / 0.45); }
 .h-avg span { position: absolute; right: 0; top: -1.15rem; font-size: 0.625rem; font-weight: 700; letter-spacing: 0.04em; color: rgb(255 255 255 / 0.7); }

@@ -11,8 +11,14 @@ const hm = (h: number) => `${Math.floor(h)}:${String(Math.round((h % 1) * 60)).p
 /** Rutans lilla kurva med trendlinje, i gemensam skala så att linjens ändar ryms. */
 function TileCurve({ t }: { t: Tile }) {
   const tl = trendLine(t.pts), vs = [...t.pts, ...(tl ?? [])].map((p) => p.v), ts = t.pts.map((p) => p.t);
-  return <Curve pts={t.pts} color={t.color} id={`tl-${t.key}`} w={240} h={56} thin dot={false} trendTo={tl}
-    dom={{ min: Math.min(...vs), max: Math.max(...vs), t0: Math.min(...ts), t1: Math.max(...ts) }} />;
+  const min = Math.min(...vs), max = Math.max(...vs);
+  const lo = num(min, t.d), hi = num(max, t.d);
+  return (
+    <div className="flex items-stretch gap-1.5">
+      <div className="min-w-0 grow"><Curve pts={t.pts} color={t.color} id={`tl-${t.key}`} w={240} h={56} thin dot={false} trendTo={tl} dom={{ min, max, t0: Math.min(...ts), t1: Math.max(...ts) }} /></div>
+      {lo !== hi && <div aria-hidden className="h-scale flex flex-col justify-between !text-[0.5625rem] !leading-none"><span>{hi}</span><span>{lo}</span></div>}
+    </div>
+  );
 }
 
 export function TileGrid({ groups, now, period, latestOnly = false }: { groups: TileGroup[]; now: number; period: string; latestOnly?: boolean }) {
