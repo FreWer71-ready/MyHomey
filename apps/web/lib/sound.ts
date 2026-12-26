@@ -19,15 +19,37 @@ export type SoundRow = { at: string; avg_db: number; max_db: number };
 /** Energimedel av dB-värden. */
 export const dbMean = (v: number[]): number => v.length ? 10 * Math.log10(v.reduce((s, x) => s + 10 ** (x / 10), 0) / v.length) : 0;
 
-/** [unix-sekunder, medel, högsta] per fack (bucketS sekunder), sorterat; tomma fack hoppas över. */
-export function bucketSound(rows: SoundRow[], bucketS: number): [number, number, number][] {
-  const by = new Map<number, { a: number[]; m: number }>();
+/** Ett tidsfack i ljuddiagrammet. `low` = lägsta femminutersmedlet, `high` = starkaste ljudet; null = ingen mätning. */
+export type SoundSlot = { t: number; hours: number; low: number | null; avg: number | null; high: number | null };
+
+const LOCAL = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Stockholm', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23' });
+/** Svensk tid: fackets nyckel (datum + del av dygnet) för en tidpunkt i ms. */
+function slotKey(ms: number, hours: number): string {
+  const p = Object.fromEntries(LOCAL.formatToParts(ms).map((x) => [x.type, x.value]));
+  return `${p.year}-${p.month}-${p.day}|${Math.floor(Number(p.hour) / hours)}`;
+}
+
+/** Timmar per stapel: en timme upp till ett dygn, sex timmar för en vecka, annars ett dygn (så att staplarna ryms i mobilen). */
+export const slotHours = (periodHours: number): number => (periodHours <= 24 ? 1 : periodHours <= 168 ? 6 : 24);
+
+/** Alla fack mellan from och to (ms) i svensk tid, även de utan mätning. */
+export function soundSlots(rows: SoundRow[], hours: number, from: number, to: number): SoundSlot[] {
+  const by = new Map<string, SoundRow[]>();
   for (const r of rows) {
-    const t = Math.floor(Date.parse(r.at) / 1000 / bucketS) * bucketS;
-    if (!Number.isFinite(t)) continue;
-    const b = by.get(t) ?? { a: [], m: 0 };
-    b.a.push(r.avg_db); b.m = Math.max(b.m, r.max_db);
-    by.set(t, b);
+    const ms = Date.parse(r.at);
+    if (Number.isFinite(ms)) { const k = slotKey(ms, hours); by.set(k, [...(by.get(k) ?? []), r]); }
   }
-  return [...by.entries()].sort((x, y) => x[0] - y[0]).map(([t, b]) => [t, Math.round(dbMean(b.a)), b.m]);
+  const out = new Map<string, SoundSlot>();
+  for (let ms = Math.floor(from / 3600_000) * 3600_000; ms <= to; ms += 3600_000) {
+    const k = slotKey(ms, hours);
+    if (out.has(k)) continue;
+    const v = by.get(k) ?? [], a = v.map((r) => r.avg_db);
+    out.set(k, {
+      t: ms / 1000, hours,
+      low: a.length ? Math.round(Math.min(...a)) : null,
+      avg: a.length ? Math.round(dbMean(a)) : null,
+      high: a.length ? Math.round(Math.max(...v.map((r) => r.max_db))) : null,
+    });
+  }
+  return [...out.values()];
 }

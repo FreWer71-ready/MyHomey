@@ -9,11 +9,14 @@ const OFFSET = 100; // dBFS → ungefärlig dB SPL (mikrofoner är olika, siffra
 const MIN = 20, MAX = 110;
 const REPORT_S = 300; // spara medel/högsta var 5:e minut
 
-/** Minigraf (timmedel, senaste dygnet). */
-function Spark({ v }: { v: number[] }) {
-  const lo = Math.min(...v), hi = Math.max(...v, lo + 10);
-  const pts = v.map((x, i) => `${(i / (v.length - 1)) * 64},${20 - ((x - lo) / (hi - lo)) * 18 - 1}`).join(' ');
-  return <svg aria-hidden="true" viewBox="0 0 64 20" className="ml-auto h-5 w-16 shrink-0 opacity-80"><polyline points={pts} fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" strokeLinecap="round" /></svg>;
+/** Ministaplar: lägsta till högsta dB per timme, senaste dygnet. */
+function Spark({ v }: { v: [number, number][] }) {
+  const lo = Math.min(...v.map((x) => x[0])), span = Math.max(10, Math.max(...v.map((x) => x[1])) - lo), w = 64 / v.length;
+  return (
+    <svg aria-hidden="true" viewBox="0 0 64 20" className="ml-auto h-5 w-16 shrink-0 opacity-80" fill="currentColor">
+      {v.map(([a, b], i) => <rect key={i} x={i * w + w * 0.2} y={20 - ((b - lo) / span) * 20} width={w * 0.6} height={Math.max(1.5, ((b - a) / span) * 20)} rx="0.7" />)}
+    </svg>
+  );
 }
 
 type Status = 'idle' | 'on' | 'denied' | 'unsupported';
@@ -21,7 +24,7 @@ type Status = 'idle' | 'on' | 'denied' | 'unsupported';
 /** Egen ruta för ljudnivå. Visas och mäter bara när någon är hemma (home) och på enheter där mätningen slagits på. */
 export function SoundLevel({ home }: { home: boolean }) {
   const [enabled, setEnabled] = useState(false); // bara på enheter där det slagits på (Inställningar)
-  const [trend, setTrend] = useState<number[]>([]);
+  const [trend, setTrend] = useState<[number, number][]>([]);
   const [status, setStatus] = useState<Status>('idle');
   const [db, setDb] = useState<number | null>(null);
   const stopRef = useRef<(() => void) | null>(null);

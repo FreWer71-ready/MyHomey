@@ -17,7 +17,7 @@ import { readSnapshot } from './snapshot-source';
 import { buildLocate, type Item, type LocCap, type Member } from './locate';
 import { extractHits, toItems, type MuniItem } from './municipal';
 import { usableHit, type GeoHit } from './trip';
-import { bucketSound, dbMean, type SoundRow } from './sound';
+import { slotHours, soundSlots, type SoundRow, type SoundSlot } from './sound';
 import { buildSeries, METRICS, PERIODS, STALE_CHECKED, type MetricKey, type PeriodKey, type Row, type Series } from './history';
 import type { WineBottle } from './wine';
 
@@ -350,24 +350,30 @@ async function loadHistoryAvailFresh(): Promise<HistoryAvail> {
 }
 export const loadHistoryAvail = cache(loadHistoryAvailFresh);
 
-/** Ljudnivåer för en period som [unix-sekunder, medel dB, högsta dB] per tidsfack. */
-export async function loadSoundHistory(period: PeriodKey): Promise<[number, number, number][]> {
-  const cfg = PERIODS[period];
-  const bucketS = cfg.hours <= 24 ? 300 : cfg.hours <= 168 ? 3600 : 4 * 3600;
-  const since = new Date(Date.now() - cfg.hours * 3600_000);
-  let rows: SoundRow[];
+/** Ljudnivåer för en period: raderna (medel/högsta per ca 5 min) och staplarna till diagrammet (lib/sound.ts). */
+export async function loadSoundHistory(period: PeriodKey): Promise<{ rows: SoundRow[]; slots: SoundSlot[] }> {
+  const { hours } = PERIODS[period];
+  const now = Date.now(), from = now - hours * 3600_000;
+  let rows: SoundRow[] = [];
   if (DEMO) {
-    rows = Array.from({ length: cfg.hours * 12 }, (_, i) => {
-      const at = new Date(since.getTime() + i * 300_000), h = (at.getUTCHours() + 1) % 24;
+    rows = Array.from({ length: hours * 12 }, (_, i) => {
+      const at = new Date(from + i * 300_000), h = (at.getUTCHours() + 1) % 24;
       const base = h >= 7 && h <= 22 ? 44 + 8 * Math.sin(i / 5) + (i % 29 === 0 ? 14 : 0) : 30 + 2 * Math.sin(i / 3);
       return { at: at.toISOString(), avg_db: Math.round(base), max_db: Math.round(base + 8 + (i % 7)) };
-    });
+    }).filter((r) => { const h = (new Date(r.at).getUTCHours() + 1) % 24; return h !== 3 && h !== 4; }); // lucka i mätningen
   } else {
     const sb = await createClient();
-    const { data } = await sb.from('sound_levels').select('at,avg_db,max_db').gte('at', since.toISOString()).order('at').limit(10000);
-    rows = (data ?? []) as SoundRow[];
+    // Databasen ger högst 1 000 rader per fråga (en vecka är ca 2 000): hämta sida för sida.
+    const PAGE = 1000;
+    for (let i = 0; i < 12; i++) {
+      const { data } = await sb.from('sound_levels').select('at,avg_db,max_db').gte('at', new Date(from).toISOString())
+        .order('at', { ascending: false }).range(i * PAGE, (i + 1) * PAGE - 1);
+      rows.push(...((data ?? []) as SoundRow[]));
+      if (!data || data.length < PAGE) break;
+    }
+    rows.reverse();
   }
-  return bucketSound(rows, bucketS);
+  return { rows, slots: soundSlots(rows, slotHours(hours), from, now) };
 }
 
 /** Senaste ljudnivån (medel dB över ca 5 min) om den är högst 15 min gammal, till rutan överst på Hem. Annars null. */
@@ -380,14 +386,9 @@ async function loadSoundNowFresh(): Promise<number | null> {
 }
 export const loadSoundNow = cache(loadSoundNowFresh);
 
-/** Senaste dygnets ljudnivå per timme (medel dB) till minigrafen på startsidan. */
-export async function loadSoundTrend(): Promise<number[]> {
-  const byHour = new Map<number, number[]>();
-  for (const [t, a] of await loadSoundHistory('24h')) {
-    const h = Math.floor(t / 3600);
-    byHour.set(h, [...(byHour.get(h) ?? []), a]);
-  }
-  return [...byHour.entries()].sort((x, y) => x[0] - y[0]).map(([, v]) => Math.round(dbMean(v)));
+/** Senaste dygnets ljudnivå per timme ([lägsta, högsta] dB) till ministaplarna på startsidan. */
+export async function loadSoundTrend(): Promise<[number, number][]> {
+  return (await loadSoundHistory('24h')).slots.flatMap((s) => (s.low !== null && s.high !== null ? [[s.low, s.high] as [number, number]] : []));
 }
 
 /** Vinkällaren (från Trandvine via wine-ingest). Null om hushållet inte har någon källare kopplad. */
