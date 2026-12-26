@@ -14,6 +14,6 @@ export async function saveSoundLevel(avg: number, max: number): Promise<boolean>
 }
 
 /** Senaste dygnets ljudnivå per timme till minigrafen (hämtas bara på enheter där mätningen är på). */
-export async function getSoundTrend(): Promise<number[]> {
+export async function getSoundTrend(): Promise<[number, number][]> {
   return loadSoundTrend().catch(() => []);
 }

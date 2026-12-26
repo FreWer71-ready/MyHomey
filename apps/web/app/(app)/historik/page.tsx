@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { SoundBars } from '@/components/SoundBars';
 import { HistoryChart } from '@/components/HistoryChart';
 import { Icon, type IconName } from '@/components/Icon';
 import { LightTimeline } from '@/components/LightTimeline';
@@ -113,7 +114,7 @@ export default async function HistoryPage({
     return c ? withLive(list, [...c.out, ...c.home, ...(c.recent?.out ?? []), ...(c.recent?.home ?? [])]) : list;
   })() : [];
   const flights = view === 'flight' ? await loadFlights() : [];
-  const soundPts = view === 'sound' ? await loadSoundHistory(period) : [];
+  const sound = view === 'sound' ? await loadSoundHistory(period) : { rows: [], slots: [] };
   const [series, timeline] = view === 'wine' || view === 'road' || view === 'train' || view === 'flight' || view === 'sound'
     ? [[], null]
     : view === 'lights' || view === 'presence'
@@ -209,25 +210,12 @@ export default async function HistoryPage({
 
       {view === 'sound' && (
         <section className="flex flex-col gap-3 rounded-[1.5rem] glass p-3">
-          {soundPts.length > 1 ? (
+          {sound.rows.length > 0 ? (
             <>
-              <HistoryChart series={[
-                { id: 'max', label: 'Högst', color: '#E8418C', points: soundPts.map(([t, , m]) => [t, m] as [number, number]) },
-                { id: 'avg', label: 'Medel', color: '#12B76A', points: soundPts.map(([t, a]) => [t, a] as [number, number]) },
-              ]} unit=" dB" decimals={0} bars={false} longPeriod={!SHORT.includes(period)} fit={500} />
-              {/* Färgförklaring: samma färger som serierna ovan; punkterna är hopslagna per 5 min, timme eller 4 timmar (loadSoundHistory). */}
-              <ul className="flex flex-col gap-1.5 px-1 text-[0.9375rem]" aria-label="Färgförklaring">
-                {([['#E8418C', 'Högst', 'starkaste ljudet'], ['#12B76A', 'Medel', 'snittnivån']] as const).map(([c, k, d]) => (
-                  <li key={k} className="flex items-center gap-2.5">
-                    <span aria-hidden className="h-1 w-6 shrink-0 rounded-full" style={{ background: c }} />
-                    <span><b>{k}</b> <span className="text-dim">– {d} {SHORT.includes(period) ? 'per 5 minuter' : period === '7d' ? 'per timme' : 'per 4 timmar'}</span></span>
-                  </li>
-                ))}
-                <li className="text-[0.8125rem] text-mute">Där mätningen varit av dras en rak linje mellan värdena.</li>
-              </ul>
+              <SoundBars slots={sound.slots} />
               <dl className="grid grid-cols-3 gap-2 text-center">
-                {([['Senast', `${soundPts[soundPts.length - 1][1]} dB`], ['Medel', `${Math.round(dbMean(soundPts.map((x) => x[1])))} dB`], ['Högst', `${Math.max(...soundPts.map((x) => x[2]))} dB`]] as const).map(([k, v]) => (
-                  <div key={k} className="rounded-[1.25rem] bg-white/5 px-2 py-2"><dt className="text-[0.875rem] font-bold text-dim">{k}</dt><dd className="text-xl font-extrabold tabular-nums">{v}</dd></div>
+                {([['Senast', sound.rows[sound.rows.length - 1].avg_db], ['Medel', dbMean(sound.rows.map((x) => x.avg_db))], ['Högst', Math.max(...sound.rows.map((x) => x.max_db))]] as const).map(([k, v]) => (
+                  <div key={k} className="rounded-[1.25rem] bg-white/5 px-2 py-2"><dt className="text-[0.875rem] font-bold text-dim">{k}</dt><dd className="text-xl font-extrabold tabular-nums">{Math.round(v)} dB</dd></div>
                 ))}
               </dl>
               <p className="px-1 text-[0.8125rem] text-mute">Ungefärliga värden från enhetens mikrofon (okalibrerad).</p>
