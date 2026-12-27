@@ -136,7 +136,10 @@ export function parseSmhi(json: SmhiJson, isDay: (ms: number) => boolean): Weath
     .filter((h): h is WeatherHour => h !== null);
 }
 
-export type WeatherDay = { date: string; min: number; max: number; precip: number; symbol: string };
+export type WeatherDay = {
+  date: string; min: number; max: number; precip: number; symbol: string;
+  /** Få prognostider (var sjätte timme längre fram): högsta och lägsta är ungefärliga. */ rough?: boolean;
+};
 
 const dayKeySthlm = (ms: number) =>
   new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Stockholm', year: 'numeric', month: '2-digit', day: '2-digit' }).format(ms);
@@ -144,30 +147,39 @@ const hourSthlm = (ms: number) => Number(new Intl.DateTimeFormat('sv-SE', { time
 
 /**
  * SMHI: dygnsprognos ur hela tidsserien (timmar nära, sedan 3/6/12-timmarsintervall).
- * Min/max ur temperaturerna, nederbörd summerad per intervall, symbolen närmast kl 13.
+ * Min/max ur temperaturerna, nederbörd summerad per intervall (på dygnet där intervallets mitt ligger), symbolen närmast kl 13.
+ * SMHI:s prognos räcker cirka tio dygn; ett sista dygn utan prognos mitt på dagen utelämnas.
  */
-export function smhiDays(json: SmhiJson, now: number, count = 5): WeatherDay[] {
+export function smhiDays(json: SmhiJson, now: number, count = 10): WeatherDay[] {
   const today = dayKeySthlm(now);
   const byDay = new Map<string, { temps: number[]; precip: number; best: { d: number; code: number } | null }>();
+  const dayOf = (ms: number) => {
+    const key = dayKeySthlm(ms);
+    if (key <= today) return null;
+    if (!byDay.has(key)) byDay.set(key, { temps: [], precip: 0, best: null });
+    return byDay.get(key)!;
+  };
   for (const t of json.timeSeries ?? []) {
     const ms = Date.parse(t.time);
-    const key = dayKeySthlm(ms);
-    if (key <= today) continue;
-    const g = byDay.get(key) ?? { temps: [], precip: 0, best: null };
+    // Nederbörden gäller intervallet fram till tiden: kl 01 med sex timmars intervall hör till dygnet före.
+    const from = t.intervalParametersStartTime ? Date.parse(t.intervalParametersStartTime) : ms;
+    const wet = dayOf((from + ms) / 2);
+    if (wet) wet.precip += t.data.precipitation_amount_mean_deterministic ?? t.data.precipitation_amount_mean ?? 0;
+    const g = dayOf(ms);
+    if (!g) continue;
     if (t.data.air_temperature != null) g.temps.push(t.data.air_temperature);
-    g.precip += t.data.precipitation_amount_mean_deterministic ?? t.data.precipitation_amount_mean ?? 0;
     if (t.data.symbol_code != null) {
       const d = Math.abs(hourSthlm(ms) - 13);
       if (!g.best || d < g.best.d) g.best = { d, code: t.data.symbol_code };
     }
-    byDay.set(key, g);
   }
   return [...byDay.entries()]
-    .filter(([, g]) => g.temps.length && g.best)
+    .filter(([, g]) => g.temps.length && g.best && g.best.d <= 4)
     .slice(0, count)
     .map(([date, g]) => ({
       date, min: Math.min(...g.temps), max: Math.max(...g.temps),
       precip: Math.round(g.precip * 10) / 10, symbol: smhiSymbol(g.best!.code, true),
+      ...(g.temps.length < 8 ? { rough: true } : {}),
     }));
 }
 

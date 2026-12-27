@@ -2,7 +2,7 @@
 import { useEffect, useRef } from 'react';
 import type { SkyState } from '@/lib/sky';
 
-type Cloud = { x: number; y: number; w: number; h: number; s: number; img: HTMLCanvasElement };
+type Cloud = { x: number; y: number; w: number; h: number; s: number; img: HTMLCanvasElement; /** synlighet 0–1 och om molnet tonar bort */ o: number; out?: boolean };
 type Drop = { x: number; y: number; l: number; v: number };
 type Flake = { x: number; y: number; r: number; v: number; p: number };
 type Star = { x: number; y: number; r: number; f: number; p: number };
@@ -18,6 +18,8 @@ const FPS = 30;
  */
 export function SkyCanvas({ sky, el }: { sky: SkyState; el: number }) {
   const ref = useRef<HTMLCanvasElement>(null);
+  // Moln, regn och snö följer med när vädret byts (timmarna spelas upp), så att himlen inte hoppar.
+  const keep = useRef<{ phase: string; clouds: Cloud[]; drops: Drop[]; flakes: Flake[]; stars: Star[] }>({ phase: '', clouds: [], drops: [], flakes: [], stars: [] });
 
   useEffect(() => {
     const canvas = ref.current;
@@ -57,18 +59,30 @@ export function SkyCanvas({ sky, el }: { sky: SkyState; el: number }) {
         c.fillStyle = g;
         c.fillRect(cx - r, cy - r, r * 2, r * 2);
       }
-      return { x: x ?? rand(-0.2, 1) * W, y: rand(0.02, 0.5) * H, w, h, s: rand(0.6, 1.3), img };
+      return { x: x ?? rand(-0.2, 1) * W, y: rand(0.02, 0.5) * H, w, h, s: rand(0.6, 1.3), img, o: 1 };
     };
     // Antal efter kortets yta (1 = ett kort på mobilen, cirka 366 × 330 px), så att det blir lika tätt på stor skärm.
     const area = clamp((W * H) / 120_000, 0.6, 2.5);
-    const clouds: Cloud[] = Array.from({ length: Math.round(2 + sky.clouds * 9) }, () => makeCloud());
+    const phase = night ? 'night' : dusk ? 'dusk' : 'day';
+    const old = keep.current;
+    /** Behåller de som finns och fyller på till `n`. */
+    const fit = <T,>(prev: T[], n: number, make: () => T): T[] => [...prev.slice(0, n), ...Array.from({ length: Math.max(0, n - prev.length) }, make)];
+    const nClouds = Math.round(2 + sky.clouds * 9);
+    const stay = old.phase === phase ? old.clouds.filter((c) => !c.out) : [];
+    const first = old.phase === '';
+    let clouds: Cloud[] = [
+      ...old.clouds.filter((c) => !stay.includes(c)).map((c) => ({ ...c, out: true })),
+      ...stay.map((c, i) => (i < nClouds ? c : { ...c, out: true })),
+      ...Array.from({ length: Math.max(0, nClouds - stay.length) }, () => ({ ...makeCloud(), o: first ? 1 : 0 })),
+    ];
     const nRain = wet ? Math.round(clamp(sky.precip * 160, 90, 420) * area) : 0;
-    const drops: Drop[] = Array.from({ length: nRain }, () => ({ x: rand(0, W), y: rand(0, H), l: rand(10, 20), v: rand(380, 620) }));
+    const drops: Drop[] = fit(old.drops, nRain, () => ({ x: rand(0, W), y: rand(0, H), l: rand(10, 20), v: rand(380, 620) }));
     const nSnow = snowy ? Math.round(clamp(sky.precip * 220, 90, 320) * area) : 0;
-    const flakes: Flake[] = Array.from({ length: nSnow }, () => ({ x: rand(0, W), y: rand(0, H), r: rand(1.2, 3.4), v: rand(22, 60), p: rand(0, 6.28) }));
+    const flakes: Flake[] = fit(old.flakes, nSnow, () => ({ x: rand(0, W), y: rand(0, H), r: rand(1.2, 3.4), v: rand(22, 60), p: rand(0, 6.28) }));
     const nStars = night && sky.clouds < 0.65 ? Math.round(120 * (1 - sky.clouds) * area) : 0;
-    const stars: Star[] = Array.from({ length: nStars }, () => ({ x: rand(0, W), y: rand(0, H * 0.6), r: rand(0.8, 2.2), f: rand(0.5, 2), p: rand(0, 6.28) }));
+    const stars: Star[] = fit(old.stars, nStars, () => ({ x: rand(0, W), y: rand(0, H * 0.6), r: rand(0.8, 2.2), f: rand(0.5, 2), p: rand(0, 6.28) }));
     const slant = clamp(vx / 260, -0.4, 0.4);
+    keep.current = { phase, clouds, drops, flakes, stars };
     let flash = 0, nextFlash = performance.now() + rand(4000, 9000);
 
     const draw = (t: number, dt: number) => {
@@ -83,9 +97,16 @@ export function SkyCanvas({ sky, el }: { sky: SkyState; el: number }) {
 
       for (const c of clouds) {
         c.x += vx * c.s * dt;
+        c.o = c.out ? c.o - dt / 1.2 : Math.min(1, c.o + dt / 1.2);
+        ctx.globalAlpha = clamp(c.o, 0, 1);
         if (dir > 0 && c.x - c.w > W) Object.assign(c, makeCloud(-c.w));
         if (dir < 0 && c.x + c.w < 0) Object.assign(c, makeCloud(W + c.w));
         ctx.drawImage(c.img, c.x - c.img.width / 2, c.y - c.img.height / 2);
+      }
+      ctx.globalAlpha = 1;
+      if (clouds.some((c) => c.out && c.o <= 0)) {
+        clouds = clouds.filter((c) => !c.out || c.o > 0);
+        keep.current.clouds = clouds;
       }
 
       if (sky.condition === 'fog') {
@@ -131,6 +152,8 @@ export function SkyCanvas({ sky, el }: { sky: SkyState; el: number }) {
 
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (reduced) {
+      clouds = clouds.filter((c) => !c.out).map((c) => ({ ...c, o: 1 }));
+      keep.current.clouds = clouds;
       draw(0, 0);
       const ro = new ResizeObserver(() => { resize(); draw(0, 0); });
       ro.observe(canvas);
