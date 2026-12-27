@@ -189,3 +189,11 @@ export function hourLabel(ms: number): string {
     .formatToParts(ms).map((x) => [x.type, x.value]));
   return p.hour === '00' ? p.weekday.replace('.', '') : p.hour;
 }
+
+/** Midnatt i Stockholm (ms) för ett datum "2026-12-28", `add` dygn senare. */
+export function dayStart(date: string, add = 0): number {
+  const utc = Date.parse(`${date}T00:00:00Z`) + add * 86400_000;
+  const guess = utc - 3600_000;
+  // Vintertid UTC+1, sommartid UTC+2: midnatt är den av dem som ger timme 0.
+  return hourSthlm(guess) === 0 ? guess : guess - 3600_000;
+}

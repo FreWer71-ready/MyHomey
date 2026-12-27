@@ -1,6 +1,8 @@
 'use client';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { WarnMark } from './WarnMark';
 import { WeatherIcon } from './WeatherIcon';
+import { LEVEL_NAME, warningAt, type SmhiWarning } from '@/lib/warnings';
 import { skyState, solarElevation, type SkyState } from '@/lib/sky';
 import { hourLabel, symbolInfo, weatherKind, type WeatherHour } from '@/lib/weather';
 
@@ -16,6 +18,8 @@ const HOUR_MS = 1500; // tid per timme när raden spelas upp
 const HOLD_MS = 1200; // paus vid sista timmen
 const BACK_MS = 1800; // glider tillbaka till nu
 const STEP_REM = 4; // en timmes bredd: 3,75 rem + 0,25 rem mellanrum
+const HOUR = 3600_000;
+const NONE: SmhiWarning[] = [];
 const ease = (x: number) => (x < 0.5 ? 2 * x * x : 1 - (2 - 2 * x) ** 2 / 2);
 
 /** Tonar över när innehållet byts: det gamla ligger kvar och tonas ut medan det nya tonas in på samma plats. */
@@ -48,9 +52,9 @@ function CrossFade({ k, className = '', children }: { k: string; className?: str
  * Raden spelas upp steglöst (V2.27.2): läget är ett decimaltal som ökar jämnt; raden och markeringen glider, temperatur, klocka,
  * solhöjd, moln, vind och nederbörd räknas fram mellan timmarna och symbol och text tonas över. Efter sista timmen glider den
  * tillbaka till nu. Svep eller tryck på en timme pausar; knappen startar igen. Pausar när kortet inte syns, startar inte själv
- * vid "minska rörelse". `interactive=false` (Hem-kortet, som är en länk): bara svepbar rad, utan val och uppspelning.
+ * vid "minska rörelse". Timmar med SMHI-varning (`warnings`) har en triangel och visas som en egen rad (V2.28.0). `interactive=false` (Hem-kortet, som är en länk): bara svepbar rad, utan val och uppspelning.
  */
-export function HourStrip({ hours, lat, lon, interactive = true }: { hours: WeatherHour[]; lat: number; lon: number; interactive?: boolean }) {
+export function HourStrip({ hours, lat, lon, interactive = true, warnings = NONE }: { hours: WeatherHour[]; lat: number; lon: number; interactive?: boolean; warnings?: SmhiWarning[] }) {
   const [sel, setSel] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [seen, setSeen] = useState(true);
@@ -184,14 +188,16 @@ export function HourStrip({ hours, lat, lon, interactive = true }: { hours: Weat
   const from = h?.wind != null && h.windFrom != null ? ` ${fromDir(h.windFrom)}` : '';
   const gust = h?.gust != null ? `byar ${num(h.gust, 0)} m/s` : '';
   const wet = h && h.precip >= 0.1 ? `${num(h.precip)} mm nederbörd` : 'Ingen nederbörd';
+  const warns = useMemo(() => hours.map((x) => warningAt(warnings, x.time, x.time + HOUR)), [hours, warnings]);
+  const warn = warns[sel] ?? null;
   const items = useMemo(() => hours.map((x, i) => (
     <>
-      <span className="text-[0.9375rem] text-dim tabular-nums">{i === 0 && interactive ? 'Nu' : hourLabel(x.time)}</span>
+      <span className="flex items-center gap-1 text-[0.9375rem] text-dim tabular-nums">{i === 0 && interactive ? 'Nu' : hourLabel(x.time)}{warns[i] && <WarnMark level={warns[i].level} size={13} />}</span>
       <WeatherIcon kind={weatherKind(x.symbol)} size={interactive ? 34 : 28} label={symbolInfo(x.symbol).label} />
       <span className="text-[1rem] font-semibold tabular-nums">{Number.isFinite(x.temp) ? `${Math.round(x.temp)}°` : '–'}</span>
       {interactive && <span className="h-4 text-[0.8125rem] text-[#4FA3FF] tabular-nums">{x.precip >= 0.1 ? `${num(x.precip)}` : ''}</span>}
     </>
-  )), [hours, interactive]);
+  )), [hours, interactive, warns]);
   const cell = (i: number) => `flex w-[3.75rem] shrink-0 snap-start flex-col items-center rounded-[0.75rem] py-1.5 ${i % 2 ? 'bg-white/[0.04]' : ''}`;
 
   return (
@@ -221,6 +227,12 @@ export function HourStrip({ hours, lat, lon, interactive = true }: { hours: Weat
           </span>
         </div>
       )}
+      {/* Egen rad med fast höjd när någon timme har en varning, så att kortet inte hoppar. */}
+      {interactive && warns.some(Boolean) && (
+        <CrossFade k={warn?.id ?? ''} className="min-h-6 text-[1rem] leading-6 font-semibold">
+          {warn ? <span className="flex items-center gap-2"><WarnMark level={warn.level} size={18} /><span className="truncate">{LEVEL_NAME[warn.level]} · {warn.event.toLowerCase()}</span></span> : <>&nbsp;</>}
+        </CrossFade>
+      )}
       <div ref={view} onScroll={onScroll} onPointerDown={interactive ? stop : undefined} onWheel={interactive ? stop : undefined}
         onTouchStart={interactive ? () => { touching.current = true; } : undefined}
         onTouchEnd={interactive ? () => { touching.current = false; onScroll(); } : undefined}
@@ -232,7 +244,7 @@ export function HourStrip({ hours, lat, lon, interactive = true }: { hours: Weat
             {hours.map((x, i) => (
               <li key={x.time}>
                 {interactive
-                  ? <button type="button" onClick={() => pick(i)} aria-pressed={sel === i} aria-label={`${i === 0 ? 'Nu' : dayTime(x.time)}: ${Math.round(x.temp)} grader, ${symbolInfo(x.symbol).label}`} className={cell(i)}>{items[i]}</button>
+                  ? <button type="button" onClick={() => pick(i)} aria-pressed={sel === i} aria-label={`${i === 0 ? 'Nu' : dayTime(x.time)}: ${Math.round(x.temp)} grader, ${symbolInfo(x.symbol).label}${warns[i] ? `, ${LEVEL_NAME[warns[i].level].toLowerCase()}: ${warns[i].event.toLowerCase()}` : ''}`} className={cell(i)}>{items[i]}</button>
                   : <span className={cell(i)}>{items[i]}</span>}
               </li>
             ))}

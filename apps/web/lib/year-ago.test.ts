@@ -35,3 +35,12 @@ test('för ett år sedan: samma timme och skillnad mot nu', () => {
   assert.equal(wmoKind(66), 'sleet');
   assert.equal(wmoKind(86), 'snow');
 });
+
+test('midnatt i Stockholm: vinter, sommar och dygnet då klockan ställs om', async () => {
+  const { dayStart } = await import('./weather.ts');
+  const iso = (d: string, a = 0) => new Date(dayStart(d, a)).toISOString();
+  assert.equal(iso('2026-12-28'), '2026-12-27T23:00:00.000Z');
+  assert.equal(iso('2026-07-01'), '2026-06-30T22:00:00.000Z');
+  assert.equal(iso('2027-03-28'), '2027-03-27T23:00:00.000Z');
+  assert.equal(iso('2027-03-28', 1), '2027-03-28T22:00:00.000Z');
+});

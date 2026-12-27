@@ -3,7 +3,11 @@ import { Icon } from '@/components/Icon';
 import { SkyScene } from '@/components/SkyScene';
 import { conditionOf, skyState, solarElevation } from '@/lib/sky';
 import { WeatherIcon } from '@/components/WeatherIcon';
-import { loadCommute, loadHome, loadWeather, PLACE } from '@/lib/data';
+import { loadCommute, loadHome, loadWarnings, loadWeather, PLACE } from '@/lib/data';
+import { when } from '@/components/WarningBanners';
+import { WarnMark } from '@/components/WarnMark';
+import { LEVEL_COLOR, LEVEL_NAME, warningAt, type SmhiWarning, type Storm } from '@/lib/warnings';
+import { dayStart } from '@/lib/weather';
 import { fmtTemp } from '@/lib/scale';
 import { hourSthlm, wmoKind, wmoText, yearAgoDiff, yearAgoText } from '@/lib/year-ago';
 import { loadYearsAgo } from '@/lib/year-ago-source';
@@ -16,6 +20,43 @@ export const dynamic = 'force-dynamic';
 const num = (v: number, d = 1) => v.toLocaleString('sv-SE', { maximumFractionDigits: d });
 const card = 'flex min-w-0 flex-col gap-3 rounded-[1.25rem] bg-card p-5 lg:p-6';
 const h2 = 'flex items-center gap-2.5 text-[1.125rem] font-semibold text-dim';
+
+/** Aktuella varningar överst: SMHI:s (gul, orange, röd) med tid, område och text, sedan oväder ur prognosen. Inget utan varningar. */
+function WeatherWarnings({ smhi, storms, now }: { smhi: SmhiWarning[]; storms: Storm[]; now: number }) {
+  if (!smhi.length && !storms.length) return null;
+  const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+  const row = 'flex gap-3 rounded-[0.875rem] p-3.5';
+  const paint = (c: string) => ({ background: `color-mix(in srgb, ${c} 11%, transparent)`, boxShadow: `inset 3px 0 0 ${c}` });
+  return (
+    <section aria-label="Vädervarningar" className={`${card} lg:col-span-12`}>
+      <h2 className={h2}><Icon name="bellAlert" size={22} />Vädervarningar</h2>
+      <ul className="flex flex-col gap-2.5">
+        {smhi.map((w) => (
+          <li key={w.id} className={row} style={paint(LEVEL_COLOR[w.level])}>
+            <WarnMark level={w.level} size={26} />
+            <div className="flex min-w-0 flex-col gap-0.5">
+              <span className="text-[1.125rem] leading-snug font-bold">{cap(w.event)}</span>
+              <span className="text-[1rem] font-semibold" style={{ color: LEVEL_COLOR[w.level] }}>
+                {LEVEL_NAME[w.level]} · {w.start != null && w.start > now ? `från ${when(w.start)}` : 'gäller nu'}{w.end != null ? ` till ${when(w.end)}` : ''}
+              </span>
+              {w.text && <p className="text-[1rem] leading-snug">{w.text}</p>}
+              <span className="text-[0.875rem] text-dim">{w.area} · SMHI</span>
+            </div>
+          </li>
+        ))}
+        {storms.map((s) => (
+          <li key={s.kind} className={row} style={paint('#8BA6B3')}>
+            <Icon name={s.kind === 'gust' ? 'wind' : s.kind === 'thunder' ? 'thunder' : s.kind === 'snow' ? 'snow' : 'rain'} size={26} />
+            <div className="flex min-w-0 flex-col gap-0.5">
+              <span className="text-[1.125rem] leading-snug font-bold">{s.label}</span>
+              <span className="text-[0.9375rem] text-dim">{s.at > now ? `Från ${when(s.at)}` : 'Nu'} · ur prognosen, ingen varning från SMHI</span>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
 
 /**
  * Samma dag och timme för 1 år och vart tionde år till 70 år sedan, med skillnaden mot temperaturen nu (samma källa som Ute på Hem).
@@ -63,15 +104,17 @@ export default async function WeatherPage() {
   const w = await loadWeather();
   const now = Date.now();
   if (!w) return <p className={`${card} text-[1.0625rem] text-dim`}>Ingen väderprognos just nu.</p>;
+  const wx = await loadWarnings(w);
   const rough = w.days?.find((d) => d.rough);
   return (
-    <div className="flex flex-col gap-4 lg:grid lg:grid-cols-12 lg:grid-rows-[auto_auto_1fr] lg:items-start lg:gap-6">
+    <div className={`flex flex-col gap-4 lg:grid lg:grid-cols-12 lg:items-start lg:gap-6 ${wx.smhi.length || wx.storms.length ? 'lg:grid-rows-[auto_auto_auto_1fr]' : 'lg:grid-rows-[auto_auto_1fr]'}`}>
       <h1 className="text-[1.75rem] leading-tight font-bold tracking-tight lg:col-span-12">Väder{w.source ? ` · ${w.source}` : ''}</h1>
+      <WeatherWarnings smhi={wx.smhi} storms={wx.storms} now={now} />
       <section aria-label="Kommande timmar" className={`${card} on-sky relative isolate overflow-hidden lg:col-span-7`}>
         <SkyScene condition={conditionOf(w.current.symbol)} sky={skyState(w.current)} el0={solarElevation(now, PLACE.lat, PLACE.lon)} lat={PLACE.lat} lon={PLACE.lon} />
         <h2 className={h2}><Icon name="thermo" size={22} />Timme för timme</h2>
         {/* Svep mellan timmarna; vald timme visas stort och kortets väderscen animeras till den timmens väder (som Yr). */}
-        <HourStrip hours={w.hours.slice(0, 24)} lat={PLACE.lat} lon={PLACE.lon} />
+        <HourStrip hours={w.hours.slice(0, 24)} lat={PLACE.lat} lon={PLACE.lon} warnings={wx.smhi} />
       </section>
       {w.days && w.days.length > 0 && (
         <section aria-label="Kommande dagar" className={`${card} lg:col-span-5 lg:row-span-2`}>
@@ -80,6 +123,8 @@ export default async function WeatherPage() {
           <ol className="flex flex-col gap-1">
             {w.days.map((d, i) => {
               const info = dayInfo(d.date, now);
+              const from = dayStart(d.date);
+              const warn = warningAt(wx.smhi, from, dayStart(d.date, 1));
               const prev = i > 0 ? dayInfo(w.days![i - 1].date, now) : null;
               return (
                 <Fragment key={d.date}>
@@ -90,7 +135,7 @@ export default async function WeatherPage() {
                 )}
                 <li className={`flex min-h-14 items-center gap-3 text-[1.0625rem] ${info.free ? '-mx-2.5 rounded-[0.875rem] px-2.5' : ''}`} style={info.free ? { background: FREE_BG } : undefined}>
                   <span className="flex w-32 shrink-0 flex-col leading-tight big:w-auto big:min-w-0 big:shrink">
-                    <span className="text-[0.9375rem] font-bold" style={info.free ? { color: FREE_FG } : undefined}>{info.main}</span>
+                    <span className="text-[0.9375rem] flex items-center gap-1.5 font-bold" style={info.free ? { color: FREE_FG } : undefined}>{info.main}{warn && <WarnMark level={warn.level} size={15} label={`${LEVEL_NAME[warn.level]}: ${warn.event.toLowerCase()}`} />}</span>
                     {info.holiday
                       ? <span className="w-fit rounded-full px-2 text-[0.875rem] whitespace-nowrap big:whitespace-normal font-bold" style={{ color: FREE_FG, background: FREE_CHIP }}>{info.holiday}</span>
                       : <span className="text-[0.875rem] text-dim">{info.sub}</span>}
