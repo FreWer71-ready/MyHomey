@@ -1,8 +1,5 @@
 import { loadSettings } from '@/lib/settings-source';
 import type { Metadata, Viewport } from 'next';
-import { Backdrop } from '@/components/Backdrop';
-import { PLACE, loadWeather } from '@/lib/data';
-import { conditionOf, skyState, solarElevation } from '@/lib/sky';
 import { BASE_PATH } from '@/lib/paths';
 import './globals.css';
 
@@ -33,8 +30,6 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   // Färgschema: Inställningar går före HOME_COLORS (neutral = inga plattor).
   const colors = (await loadSettings()).colors;
   const farger = colors ? (colors === 'neutral' ? undefined : colors) : process.env.HOME_COLORS || undefined;
-  const weather = await loadWeather();
-  const sky = skyState(weather?.current);
   return (
     <html lang="sv" data-farger={farger} data-mode={def} data-cols={def === 'stor' ? '2' : '3'} data-big={big} style={{ '--ui-scale': def === 'stor' ? big : 1 } as React.CSSProperties} suppressHydrationWarning>
       <head>
@@ -47,10 +42,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         />
       </head>
       <body className="font-sans antialiased">
-        <Backdrop
-          condition={conditionOf(weather?.current.symbol)} sky={sky}
-          el0={solarElevation(Date.now(), PLACE.lat, PLACE.lon)} lat={PLACE.lat} lon={PLACE.lon}
-        />
+        {/* Lugn bakgrund (V2.26.0): vädereffekterna ligger i väderkorten (SkyScene). Slöjan bär färgschemats egen bakgrund (lugn, neon). */}
+        <div aria-hidden="true" className="fixed inset-0 -z-10 overflow-hidden bg-ground"><div className="backdrop-veil" /></div>
         {children}
       </body>
     </html>

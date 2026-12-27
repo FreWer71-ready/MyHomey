@@ -12,9 +12,9 @@ const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
 const FPS = 30;
 
 /**
- * Rörligt väderlager ovanpå bakgrundsbilden: moln som driver med vinden, regn/snö efter mängd,
+ * Rörligt väderlager ovanpå väderbilden i kortet (storleken följer kortet): moln som driver med vinden, regn/snö efter mängd,
  * stjärnor en klar natt, dimma och blixtar. Lätt för plattan: ~30 bilder/s, pausar när sidan
- * inte syns, ritar en stillbild vid "minska rörelse".
+ * eller kortet inte syns, ritar en stillbild vid "minska rörelse".
  */
 export function SkyCanvas({ sky, el }: { sky: SkyState; el: number }) {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -26,7 +26,7 @@ export function SkyCanvas({ sky, el }: { sky: SkyState; el: number }) {
     const dpr = Math.min(1.5, window.devicePixelRatio || 1);
     let W = 0, H = 0;
     const resize = () => {
-      W = window.innerWidth; H = window.innerHeight;
+      W = canvas.clientWidth || 1; H = canvas.clientHeight || 1;
       canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     };
@@ -44,8 +44,8 @@ export function SkyCanvas({ sky, el }: { sky: SkyState; el: number }) {
 
     // Varje moln ritas en gång till en egen liten bild (billigt att flytta varje bildruta).
     const makeCloud = (x?: number): Cloud => {
-      const w = rand(0.22, 0.5) * W, h = rand(0.07, 0.14) * H;
-      const a = rand(0.08, 0.2) * (night ? 0.75 : 1) * (0.6 + sky.clouds * 0.6);
+      const w = rand(0.3, 0.6) * W, h = rand(0.12, 0.22) * H;
+      const a = rand(0.14, 0.3) * (night ? 0.75 : 1) * (0.6 + sky.clouds * 0.6);
       const img = document.createElement('canvas');
       img.width = Math.ceil(w * 1.6); img.height = Math.ceil(h * 3.2);
       const c = img.getContext('2d')!;
@@ -59,12 +59,14 @@ export function SkyCanvas({ sky, el }: { sky: SkyState; el: number }) {
       }
       return { x: x ?? rand(-0.2, 1) * W, y: rand(0.02, 0.5) * H, w, h, s: rand(0.6, 1.3), img };
     };
+    // Antal efter kortets yta (1 = ett kort på mobilen, cirka 366 × 330 px), så att det blir lika tätt på stor skärm.
+    const area = clamp((W * H) / 120_000, 0.6, 2.5);
     const clouds: Cloud[] = Array.from({ length: Math.round(2 + sky.clouds * 9) }, () => makeCloud());
-    const nRain = wet ? clamp(Math.round(sky.precip * 160), 70, 520) : 0;
-    const drops: Drop[] = Array.from({ length: nRain }, () => ({ x: rand(0, W), y: rand(0, H), l: rand(10, 22), v: rand(650, 950) }));
-    const nSnow = snowy ? clamp(Math.round(sky.precip * 220), 60, 360) : 0;
-    const flakes: Flake[] = Array.from({ length: nSnow }, () => ({ x: rand(0, W), y: rand(0, H), r: rand(1, 3), v: rand(25, 70), p: rand(0, 6.28) }));
-    const nStars = night && sky.clouds < 0.65 ? Math.round(180 * (1 - sky.clouds)) : 0;
+    const nRain = wet ? Math.round(clamp(sky.precip * 160, 90, 420) * area) : 0;
+    const drops: Drop[] = Array.from({ length: nRain }, () => ({ x: rand(0, W), y: rand(0, H), l: rand(10, 20), v: rand(380, 620) }));
+    const nSnow = snowy ? Math.round(clamp(sky.precip * 220, 90, 320) * area) : 0;
+    const flakes: Flake[] = Array.from({ length: nSnow }, () => ({ x: rand(0, W), y: rand(0, H), r: rand(1.2, 3.4), v: rand(22, 60), p: rand(0, 6.28) }));
+    const nStars = night && sky.clouds < 0.65 ? Math.round(120 * (1 - sky.clouds) * area) : 0;
     const stars: Star[] = Array.from({ length: nStars }, () => ({ x: rand(0, W), y: rand(0, H * 0.6), r: rand(0.8, 2.2), f: rand(0.5, 2), p: rand(0, 6.28) }));
     const slant = clamp(vx / 260, -0.4, 0.4);
     let flash = 0, nextFlash = performance.now() + rand(4000, 9000);
@@ -90,14 +92,14 @@ export function SkyCanvas({ sky, el }: { sky: SkyState; el: number }) {
         for (let i = 0; i < 4; i++) {
           const y = H * (0.55 + i * 0.11), x = ((t / 1000) * 6 * (i % 2 ? 1 : -1) + i * 300) % (W * 2) - W * 0.5;
           const g = ctx.createRadialGradient(x, y, 0, x, y, W * 0.7);
-          g.addColorStop(0, 'rgb(220 228 240 / 0.12)'); g.addColorStop(1, 'rgb(220 228 240 / 0)');
+          g.addColorStop(0, 'rgb(220 228 240 / 0.24)'); g.addColorStop(1, 'rgb(220 228 240 / 0)');
           ctx.fillStyle = g; ctx.fillRect(0, y - H * 0.3, W, H * 0.6);
         }
       }
 
       if (drops.length) {
-        ctx.strokeStyle = 'rgb(200 215 240 / 0.38)';
-        ctx.lineWidth = 1.2;
+        ctx.strokeStyle = 'rgb(205 222 248 / 0.6)';
+        ctx.lineWidth = 1.4;
         ctx.beginPath();
         for (const d of drops) {
           d.y += d.v * dt; d.x += d.v * slant * dt;
@@ -108,7 +110,7 @@ export function SkyCanvas({ sky, el }: { sky: SkyState; el: number }) {
       }
 
       if (flakes.length) {
-        ctx.fillStyle = 'rgb(255 255 255 / 0.75)';
+        ctx.fillStyle = 'rgb(255 255 255 / 0.9)';
         for (const f of flakes) {
           f.y += f.v * dt; f.x += (vx * 0.3 + Math.sin(t / 900 + f.p) * 12) * dt;
           if (f.y > H) { f.y = -4; f.x = rand(0, W); }
@@ -128,9 +130,14 @@ export function SkyCanvas({ sky, el }: { sky: SkyState; el: number }) {
     };
 
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (reduced) { draw(0, 0); return; }
+    if (reduced) {
+      draw(0, 0);
+      const ro = new ResizeObserver(() => { resize(); draw(0, 0); });
+      ro.observe(canvas);
+      return () => ro.disconnect();
+    }
 
-    let raf = 0, last = performance.now(), acc = 0;
+    let raf = 0, seen = true, last = performance.now(), acc = 0;
     const loop = (t: number) => {
       raf = requestAnimationFrame(loop);
       acc += t - last; last = t;
@@ -138,14 +145,18 @@ export function SkyCanvas({ sky, el }: { sky: SkyState; el: number }) {
       draw(t, Math.min(acc, 100) / 1000);
       acc = 0;
     };
-    const start = () => { cancelAnimationFrame(raf); last = performance.now(); raf = requestAnimationFrame(loop); };
+    const start = () => { cancelAnimationFrame(raf); if (document.hidden || !seen) return; last = performance.now(); raf = requestAnimationFrame(loop); };
     const onVis = () => (document.hidden ? cancelAnimationFrame(raf) : start());
     start();
-    window.addEventListener('resize', resize);
+    const ro = new ResizeObserver(resize);
+    ro.observe(canvas);
+    const io = new IntersectionObserver(([x]) => { seen = x.isIntersecting; start(); });
+    io.observe(canvas);
     document.addEventListener('visibilitychange', onVis);
     return () => {
       cancelAnimationFrame(raf);
-      window.removeEventListener('resize', resize);
+      ro.disconnect();
+      io.disconnect();
       document.removeEventListener('visibilitychange', onVis);
     };
     // Starta om bara när vädret eller dygnsfasen faktiskt ändras (inte vid varje uppdatering).

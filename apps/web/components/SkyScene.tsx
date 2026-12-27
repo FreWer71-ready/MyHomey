@@ -19,12 +19,12 @@ function devOverride(sky: SkyState): { sky: SkyState; el: number } | null {
 }
 
 /**
- * Helskärmsbakgrund som speglar tid och väder:
+ * Väderscen inne i ett kort (Ute på Hem, Timme för timme på Väder; V2.26.0, tidigare hela appens bakgrund):
  * 1) väderbilder för natt/skymning/dag som tonar mjukt efter solens höjd,
  * 2) färgton för gyllene och blå timme, 3) rörligt väderlager (moln, regn, snö, stjärnor, blixtar),
- * 4) mörk slöja för textens kontrast. Byte av väder tonas in över 3 s.
+ * 4) slöja för textens kontrast. Byte av väder tonas in över 3 s. Kortet måste ha `isolate`.
  */
-export function Backdrop({ condition, sky, el0, lat, lon }: { condition: Condition; sky: SkyState; el0: number; lat: number; lon: number }) {
+export function SkyScene({ condition, sky, el0, lat, lon }: { condition: Condition; sky: SkyState; el0: number; lat: number; lon: number }) {
   const [el, setEl] = useState(el0);
   const [override, setOverride] = useState<{ sky: SkyState; el: number } | null>(null);
   const [layers, setLayers] = useState([{ condition, key: 0 }]);
@@ -76,24 +76,22 @@ export function Backdrop({ condition, sky, el0, lat, lon }: { condition: Conditi
   });
 
   return (
-    <div aria-hidden="true" className="fixed inset-0 -z-10 overflow-hidden bg-ground">
+    <div aria-hidden="true" className="sky-scene absolute inset-0 -z-10 overflow-hidden">
       {layers.map((l, i) => (
         <div key={l.key} className={i > 0 ? 'backdrop-fadein absolute inset-0' : 'absolute inset-0'}>
           {shown.map((s) => (
-            <picture key={s.phase}>
-              <source media="(orientation: portrait)" srcSet={`${BASE_PATH}/bg/${l.condition}-${s.phase}-p.jpg`} />
-              <img
-                src={`${BASE_PATH}/bg/${l.condition}-${s.phase}.jpg`}
-                alt="" decoding="async" className="backdrop-img"
-                style={{ opacity: s.opacity, transition: `opacity ${dur}` }}
-              />
-            </picture>
+            // eslint-disable-next-line @next/next/no-img-element -- lokala bilder, tonas i lager
+            <img key={s.phase}
+              src={`${BASE_PATH}/bg/${l.condition}-${s.phase}.jpg`}
+              alt="" decoding="async" className="backdrop-img"
+              style={{ opacity: s.opacity, transition: `opacity ${dur}` }}
+            />
           ))}
         </div>
       ))}
       <div className="absolute inset-0" style={{ background: skyTint(e), transition: `background ${dur}` }} />
       <SkyCanvas sky={override?.sky ?? sky} el={e} />
-      <div className="backdrop-veil" />
+      <div className="sky-veil" />
     </div>
   );
 }

@@ -45,7 +45,8 @@ import { NextStep } from '@/components/NextStep';
 import { TripMargin } from '@/components/TripMargin';
 import { cookies } from 'next/headers';
 import { loadYearAgo } from '@/lib/year-ago-source';
-import { yearAgoText } from '@/lib/year-ago';
+import { conditionOf, skyState, solarElevation } from '@/lib/sky';
+import { wmoKind, wmoText, yearAgoDiff, yearAgoText } from '@/lib/year-ago';
 import { FOCUS_COOKIE, parseFocus } from '@/lib/focus-trip';
 import { FocusTripCard } from '@/components/FocusTrip';
 import { NearDepartures, nearDepartures } from '@/components/NearDepartures';
@@ -70,6 +71,7 @@ import { seenAgo, startOfDayStockholm } from '@/lib/time';
 import { addDays, dayInfo, dayOf, shortTitle } from '@/lib/calendar-view';
 import { zoned } from '@/lib/calendar';
 import { symbolInfo, weatherKind } from '@/lib/weather';
+import { SkyScene } from '@/components/SkyScene';
 import { WeatherIcon } from '@/components/WeatherIcon';
 import { hhmm, hourly, summarize, VAT, fixedPriceOre } from '@/lib/prices';
 import { fmtTemp } from '@/lib/scale';
@@ -262,6 +264,8 @@ export default async function HomePage() {
   const sky = weather ? symbolInfo(weather.current.symbol) : null;
   // Källan för temperaturen som visas (inte prognosens): Trafikverket direkt, Homey-stationen eller prognosen.
   const outSource = tvs?.air != null ? `Trafikverket · ${tvs.name}` : h.outdoorTemp != null ? h.outdoorSource : weather?.source ?? null;
+  // Kort rubrik (V2.26.0): stationernas namn blev för långa och finns bara för skärmläsare.
+  const outTitle = tvs?.air != null && tvs.name.startsWith('medel ') ? 'Ute · snitt' : smhiTemp != null ? 'Ute · prognos' : 'Ute';
   // Vad vädret betyder för hemmet (en rad, bara när det är relevant).
   const nightMin = weather ? Math.min(...weather.hours.slice(0, 12).map((x) => x.temp).filter(Number.isFinite)) : Infinity;
   // Halka hemma: Trafikverkets stationer nära hemmet (med fukt/daggpunkt), annars Homey-stationens vägtemperatur.
@@ -575,6 +579,9 @@ export default async function HomePage() {
   // Valda på Inställningar går före det automatiska urvalet.
   const quickShown = pickQuick(quickList, st.quick) ?? [...(picked.length >= 2 ? picked : quickList.filter((a) => !a.toggle).slice(0, 4)), ...quickList.filter((a) => a.toggle).slice(0, 1)];
   const yearAgo = await yearAgoP;
+  const sunEl = solarElevation(now, PLACE.lat, PLACE.lon);
+  const agoKind = yearAgo ? wmoKind(yearAgo.hour?.code ?? yearAgo.code, sunEl < 0) : null;
+  const agoDiff = yearAgo ? yearAgoDiff(yearAgo, outTemp) : null;
   const snabbval = quickShown.length > 0 && (
     <section aria-label="Snabbval" data-live="" data-tint="terrakotta" className={`surface fixed inset-x-3 bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] z-10 md:right-4 md:bottom-4 md:left-[5rem] flex min-w-0 flex-row items-center gap-2 !border-white/[0.14] p-2 !shadow-[0_-8px_24px_rgb(0_0_0/0.4),inset_0_1px_0_rgb(255_255_255/0.04)] lg:mt-5 lg:gap-4 lg:p-3 lg:px-5`}>
       <div className="min-w-0 grow"><ActionTiles items={quickShown} layout="bar" /></div>
@@ -1016,10 +1023,11 @@ export default async function HomePage() {
         )}
         <div className={`contents lg:col-span-4 lg:col-start-5 ${wide ? 'lg:row-start-4' : 'lg:row-start-3'} lg:flex lg:min-h-0 lg:flex-col lg:gap-5 2xl:col-span-5 cols2:lg:col-span-1 cols2:2xl:col-span-1 cols2:lg:col-start-2 ${wide ? 'cols2:lg:row-start-4' : 'cols2:lg:row-start-3 cols2:lg:row-span-2'}`}>
           {!wide && travel}
-          <Card tint="hav" title={`Ute${outSource ? ` · ${outSource}` : ''}`} icon="thermo" href="/vader"
-            label={`Ute ${outTemp != null ? fmtTemp(outTemp) : ''}${sky ? `, ${sky.label.toLowerCase()}` : ''}${hint ? `. ${hint.text}` : ''}. Visa väderprognosen.`} className="order-4 lg:order-none lg:shrink-0">
+          <Card tint="hav" title={outTitle} icon="thermo" href="/vader"
+            label={`Ute ${outTemp != null ? fmtTemp(outTemp) : ''}${sky ? `, ${sky.label.toLowerCase()}` : ''}${outSource ? `. Källa: ${outSource}` : ''}${hint ? `. ${hint.text}` : ''}. Visa väderprognosen.`} className="on-sky isolate order-4 lg:order-none lg:shrink-0">
+            {weather && <SkyScene condition={conditionOf(weather.current.symbol)} sky={skyState(weather.current)} el0={sunEl} lat={PLACE.lat} lon={PLACE.lon} />}
             <div className="flex items-center gap-3">
-              {sky && weather && <WeatherIcon kind={weatherKind(weather.current.symbol)} size={60} label={sky.label} />}
+              {sky && weather && <WeatherIcon kind={weatherKind(weather.current.symbol)} size={78} label={sky.label} />}
               <div className="flex min-w-0 grow flex-col">
                 {outTemp != null ? (
                   <span className="text-[3rem] leading-none font-bold tracking-tight tabular-nums">{fmtTemp(outTemp)}<TrendArrow trend={h.outdoorTrend} /></span>
@@ -1027,7 +1035,7 @@ export default async function HomePage() {
                   <span className="text-[1.25rem] font-semibold text-dim">{h.outdoorStale ? 'Stationen tyst' : 'Ej tillgänglig'}</span>
                 )}
                 {sky && weather && (
-                  <span className="truncate text-[1rem] font-semibold">
+                  <span className="leading-snug text-[1rem] font-semibold">
                     {weather.nextPrecip && weather.nextPrecip.time > weather.current.time
                       ? `${sky.label} · ${symbolInfo(weather.nextPrecip.symbol).label.toLowerCase()} ${hhmm(weather.nextPrecip.time)}`
                       : sky.label}
@@ -1035,7 +1043,7 @@ export default async function HomePage() {
                 )}
               </div>
               {station?.wind != null && (
-                <span className="flex shrink-0 flex-col items-end text-[0.9375rem] text-dim">
+                <span className="flex shrink-0 flex-col items-end text-[0.9375rem] text-fg">
                   <span className="flex items-center gap-1"><Icon name="wind" size={16} />{num(station.wind, 0)}{station.gust != null && station.gust > station.wind ? `–${num(station.gust, 0)}` : ''} m/s</span>
                   {station.road != null && <span className={homeSlip ? 'font-semibold' : undefined} style={{ color: slipColor }}>{homeSlip ? '⚠ ' : ''}Väg {fmtTemp(station.road)}</span>}
                 </span>
@@ -1044,8 +1052,20 @@ export default async function HomePage() {
             {weather && (
               <div className="border-t border-line pt-2"><HourStrip hours={weather.hours.slice(1, 13)} lat={PLACE.lat} lon={PLACE.lon} interactive={false} /></div>
             )}
-            {/* Samma dag för ett år sedan: en diskret rad, inte mer. */}
-            {yearAgo && <p className="truncate text-[0.875rem] text-dim">För ett år sedan: {yearAgoText(yearAgo)}</p>}
+            {/* Samma timme för ett år sedan, med skillnaden mot temperaturen nu (V2.26.0). */}
+            {yearAgo && (
+              <div className="flex items-center gap-3 border-t border-line pt-3">
+                {agoKind && <WeatherIcon kind={agoKind} size={44} label={wmoText(yearAgo.hour?.code ?? yearAgo.code) ?? ''} />}
+                <div className="flex min-w-0 grow flex-col">
+                  <span className="text-[0.9375rem] font-semibold text-dim">För ett år sedan{yearAgo.hour ? ` kl ${yearAgo.hour.h}` : ''}</span>
+                  <span className="flex flex-wrap items-baseline gap-x-2.5">
+                    {yearAgo.hour && <span className="text-[1.5rem] leading-tight font-bold tabular-nums">{fmtTemp(yearAgo.hour.temp)}</span>}
+                    {agoDiff && <span className="text-[1.0625rem] font-semibold" style={{ color: agoDiff.dir === 'up' ? '#FFB59A' : agoDiff.dir === 'down' ? '#9CCBFF' : undefined }}>{agoDiff.text}</span>}
+                  </span>
+                  <span className="text-[0.875rem] text-dim">Hela dygnet: {yearAgoText(yearAgo)}</span>
+                </div>
+              </div>
+            )}
             {/* Halka står redan i varningsraden: visa inte tipset dubbelt. */}
             {hint && !(hint.icon === 'road' && alerts.some((x) => x.id.startsWith('halka'))) && (
               <p className="flex items-center gap-2 text-[0.9375rem] font-semibold" style={{ color: C.warn }}>

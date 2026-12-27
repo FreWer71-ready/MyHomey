@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseYearAgo, yearAgoDate, yearAgoText } from './year-ago.ts';
+import { parseYearAgo, wmoKind, yearAgoDate, yearAgoDiff, yearAgoText } from './year-ago.ts';
 
 test('för ett år sedan: datum, tolkning och text', () => {
   assert.equal(yearAgoDate(Date.parse('2026-11-30T08:00:00+01:00')), '2025-11-30');
@@ -11,4 +11,23 @@ test('för ett år sedan: datum, tolkning och text', () => {
   assert.equal(yearAgoText({ ...y, snow: 6.3, code: 73 }), 'snö, 3° / −1°, 6 cm snö');
   assert.equal(parseYearAgo(raw, '2025-12-01'), null);
   assert.equal(parseYearAgo({ daily: { time: ['2025-11-30'], temperature_2m_max: [null], temperature_2m_min: [null] } }, '2025-11-30'), null);
+});
+
+test('för ett år sedan: samma timme och skillnad mot nu', () => {
+  const raw = {
+    daily: { time: ['2025-12-27'], temperature_2m_max: [1], temperature_2m_min: [-4] },
+    hourly: { time: ['2025-12-27T09:00', '2025-12-27T10:00'], temperature_2m: [-4, -3.24], weather_code: [3, 73] },
+  };
+  const y = parseYearAgo(raw, '2025-12-27', 10)!;
+  assert.deepEqual(y.hour, { h: 10, temp: -3.2, code: 73 });
+  assert.deepEqual(yearAgoDiff(y, 2), { text: '5,2° varmare nu', dir: 'up' });
+  assert.deepEqual(yearAgoDiff(y, -6.2), { text: '3° kallare nu', dir: 'down' });
+  assert.equal(yearAgoDiff(y, -3)!.dir, 'same');
+  assert.equal(yearAgoDiff(y, null), null);
+  assert.equal(parseYearAgo(raw, '2025-12-27', 11)!.hour, null);
+  assert.equal(yearAgoDiff(parseYearAgo(raw, '2025-12-27')!, 2), null);
+  assert.equal(wmoKind(0, true), 'moon');
+  assert.equal(wmoKind(61), 'rain');
+  assert.equal(wmoKind(66), 'sleet');
+  assert.equal(wmoKind(86), 'snow');
 });

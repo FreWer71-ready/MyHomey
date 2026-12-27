@@ -9,7 +9,7 @@ const DIRS = ['norr', 'nordost', 'öst', 'sydost', 'syd', 'sydväst', 'väst', '
 const fromDir = (deg: number) => DIRS[Math.round((((deg % 360) + 360) % 360) / 45) % 8];
 const dayTime = (ms: number) => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Stockholm', weekday: 'long', hour: '2-digit', minute: '2-digit' }).format(ms);
 
-/** Säger åt bakgrunden (Backdrop) att visa en viss timmes väder och ljus; null = tillbaka till nu. */
+/** Säger åt väderscenen (SkyScene) att visa en viss timmes väder och ljus; null = tillbaka till nu. */
 function preview(h: WeatherHour | null, lat: number, lon: number) {
   window.dispatchEvent(new CustomEvent('wx-preview', { detail: h ? { sky: skyState(h), el: solarElevation(h.time, lat, lon) } : null }));
 }
