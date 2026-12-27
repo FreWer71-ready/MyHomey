@@ -188,9 +188,9 @@ async function loadWeatherFresh(): Promise<WeatherSummary | null> {
   if (DEMO) {
     const sym = ['partlycloudy_night', 'partlycloudy_night', 'lightrain', 'rain', 'cloudy', 'partlycloudy_day', 'clearsky_day', 'fair_day'];
     const hours = Array.from({ length: 24 }, (_, h) => ({ time: Math.floor(now / 3600_000) * 3600_000 + h * 3600_000, symbol: sym[Math.floor(h / 3) % 8], precip: [2, 3].includes(Math.floor(h / 3) % 8) ? 0.4 + (h % 3) * 0.3 : 0, temp: 2 + 3 * Math.sin(h / 4) }));
-    const days = Array.from({ length: 5 }, (_, i) => ({
+    const days = Array.from({ length: 10 }, (_, i) => ({
       date: new Date(now + (i + 1) * 86400_000).toISOString().slice(0, 10), min: -2 + i, max: 3 + (i % 3),
-      precip: [0, 2.4, 0.3, 0, 5.1][i], symbol: ['partlycloudy_day', 'rain', 'lightrainshowers_day', 'clearsky_day', 'heavyrain'][i],
+      precip: [0, 2.4, 0.3, 0, 5.1][i % 5], symbol: ['partlycloudy_day', 'rain', 'lightrainshowers_day', 'clearsky_day', 'heavyrain'][i % 5], ...(i > 2 ? { rough: true } : {}),
     }));
     return { ...summarizeWeather(hours, now)!, source: 'SMHI', days };
   }

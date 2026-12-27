@@ -188,6 +188,21 @@ test('SMHI dygn: från i morgon, min/max, summerad nederbörd, symbol nära kl 1
   ]);
 });
 
+test('SMHI tio dygn: sex timmars steg, nederbörden på rätt dygn, ungefärligt och halvt sista dygn bort', async () => {
+  const { smhiDays } = await import('./weather.ts');
+  const t0 = Date.parse('2026-12-27T00:00:00Z');
+  const timeSeries = Array.from({ length: 48 }, (_, i) => {
+    const end = t0 + i * 6 * 3600_000;
+    return { time: new Date(end).toISOString(), intervalParametersStartTime: new Date(end - 6 * 3600_000).toISOString(), data: { air_temperature: i % 4, symbol_code: 5, precipitation_amount_mean_deterministic: new Date(end).toISOString().startsWith('2026-12-29T00') ? 3 : 0 } };
+  });
+  const d = smhiDays({ timeSeries }, Date.parse('2026-12-27T09:00:00Z'));
+  assert.equal(d.length, 10);
+  assert.deepEqual([d[0].date, d[9].date], ['2026-12-28', '2027-01-06']);
+  assert.deepEqual([d[0].precip, d[1].precip], [3, 0]); // 28 dec 19 till 29 dec 01 svensk tid
+  assert.ok(d.every((x) => x.rough));
+  assert.equal(smhiDays({ timeSeries: timeSeries.slice(0, 9) }, Date.parse('2026-12-27T09:00:00Z')).length, 1); // 29 dec har bara kl 01
+});
+
 test('närvaro från Smart Presence (capability presence)', () => {
   const ds: Device[] = [...devices, { id: 'pf', name: 'Fredrik ', zone_id: 'root', class: 'sensor', available: true }, { id: 'pm', name: 'Molly', zone_id: 'root', class: 'sensor', available: true }];
   const h = buildHome(zones, ds, [...caps, c('pf', 'presence', true), c('pm', 'presence', false)]);

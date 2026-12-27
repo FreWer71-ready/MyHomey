@@ -4,10 +4,15 @@ import type { WeatherKind } from './weather.ts';
 export type YearAgo = { date: string; max: number | null; min: number | null; rain: number | null; snow: number | null; code: number | null;
   /** Samma timme i fjol (temperatur och väderkod). */ hour?: { h: number; temp: number; code: number | null } | null };
 
-/** Samma datum förra året i Stockholm ("2025-11-30"); 29 februari blir 28 februari. */
-export function yearAgoDate(now: number): string {
+/** Åren som visas på Väder-sidan (arkivet går tillbaka till 1940). */
+export const YEARS_AGO = [1, 10, 20, 30, 40];
+
+/** Samma datum `years` år tidigare i Stockholm ("2025-11-30"); 29 februari blir 28 februari när året inte är skottår. */
+export function yearAgoDate(now: number, years = 1): string {
   const [y, m, d] = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Stockholm', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now).split('-');
-  return `${Number(y) - 1}-${m}-${m === '02' && d === '29' ? '28' : d}`;
+  const year = Number(y) - years;
+  const leap = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
+  return `${year}-${m}-${m === '02' && d === '29' && !leap ? '28' : d}`;
 }
 
 const n = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null);

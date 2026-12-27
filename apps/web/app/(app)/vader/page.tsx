@@ -1,9 +1,12 @@
-import { Fragment } from 'react';
+import { Fragment, Suspense } from 'react';
 import { Icon } from '@/components/Icon';
 import { SkyScene } from '@/components/SkyScene';
 import { conditionOf, skyState, solarElevation } from '@/lib/sky';
 import { WeatherIcon } from '@/components/WeatherIcon';
-import { loadWeather, PLACE } from '@/lib/data';
+import { loadCommute, loadHome, loadWeather, PLACE } from '@/lib/data';
+import { fmtTemp } from '@/lib/scale';
+import { hourSthlm, wmoKind, wmoText, yearAgoDiff, yearAgoText } from '@/lib/year-ago';
+import { loadYearsAgo } from '@/lib/year-ago-source';
 import { HourStrip } from '@/components/HourStrip';
 import { symbolInfo, weatherKind } from '@/lib/weather';
 import { FREE_BG, FREE_CHIP, FREE_FG, dayInfo } from '@/lib/calendar-view';
@@ -14,13 +17,55 @@ const num = (v: number, d = 1) => v.toLocaleString('sv-SE', { maximumFractionDig
 const card = 'flex min-w-0 flex-col gap-3 rounded-[1.25rem] bg-card p-5 lg:p-6';
 const h2 = 'flex items-center gap-2.5 text-[1.125rem] font-semibold text-dim';
 
-/** Prognosen i detalj: 24 timmar och kommande dygn (flyttad från Hem). */
+/**
+ * Samma dag och timme för 1, 10, 20, 30 och 40 år sedan, med skillnaden mot temperaturen nu (samma källa som Ute på Hem).
+ * Strömmas in, så att prognosen inte väntar på arkivet. Utan data visas inget.
+ */
+async function YearsAgo({ forecast }: { forecast: number }) {
+  const now = Date.now();
+  const [list, commute, home] = await Promise.all([loadYearsAgo(PLACE, now), loadCommute().catch(() => null), loadHome().catch(() => null)]);
+  if (!list.length) return null;
+  const temp = commute?.station?.air ?? home?.outdoorTemp ?? (Number.isFinite(forecast) ? Math.round(forecast * 10) / 10 : null);
+  const night = solarElevation(now, PLACE.lat, PLACE.lon) < 0;
+  return (
+    <section aria-label="Samma dag genom åren" className={`${card} lg:col-span-7`}>
+      <h2 className={h2}><Icon name="chart" size={22} />Samma dag genom åren</h2>
+      {temp != null && <p className="text-[1rem]">Nu <span className="font-bold">{fmtTemp(temp)}</span> jämfört med samma dag kl {hourSthlm(now)}. <span className="text-dim">Hela dygnet står under.</span></p>}
+      <ol className="flex flex-col">
+        {list.map(({ years, y }) => {
+          const code = y.hour?.code ?? y.code;
+          const kind = wmoKind(code, night);
+          const diff = yearAgoDiff(y, temp);
+          return (
+            <li key={years} className="flex items-center gap-2.5 border-t border-line py-3 first:border-t-0 first:pt-0 last:pb-0">
+              <span className="flex w-[5rem] shrink-0 flex-col leading-tight whitespace-nowrap">
+                <span className="text-[1.125rem] font-bold tabular-nums">{y.date.slice(0, 4)}</span>
+                <span className="text-[0.875rem] text-dim">{years} år sedan</span>
+              </span>
+              {kind && <WeatherIcon kind={kind} size={38} label={wmoText(code) ?? ''} />}
+              <span className="flex min-w-0 grow flex-col">
+                <span className="flex flex-wrap items-baseline gap-x-2.5">
+                  {y.hour && <span className="text-[1.375rem] leading-tight font-bold tabular-nums">{fmtTemp(y.hour.temp)}</span>}
+                  {diff && <span className="text-[1rem] font-semibold" style={{ color: diff.dir === 'up' ? '#FFB59A' : diff.dir === 'down' ? '#9CCBFF' : undefined }}>{diff.text.replace(/(varmare|kallare) nu$/, '$1')}</span>}
+                </span>
+                <span className="text-[0.875rem] text-dim">{yearAgoText(y)}</span>
+              </span>
+            </li>
+          );
+        })}
+      </ol>
+    </section>
+  );
+}
+
+/** Prognosen i detalj: 24 timmar och kommande tio dygn, och samma dag genom åren. */
 export default async function WeatherPage() {
   const w = await loadWeather();
   const now = Date.now();
   if (!w) return <p className={`${card} text-[1.0625rem] text-dim`}>Ingen väderprognos just nu.</p>;
+  const rough = w.days?.find((d) => d.rough);
   return (
-    <div className="flex flex-col gap-4 lg:grid lg:grid-cols-12 lg:items-start lg:gap-6">
+    <div className="flex flex-col gap-4 lg:grid lg:grid-cols-12 lg:grid-rows-[auto_auto_1fr] lg:items-start lg:gap-6">
       <h1 className="text-[1.75rem] leading-tight font-bold tracking-tight lg:col-span-12">Väder{w.source ? ` · ${w.source}` : ''}</h1>
       <section aria-label="Kommande timmar" className={`${card} on-sky relative isolate overflow-hidden lg:col-span-7`}>
         <SkyScene condition={conditionOf(w.current.symbol)} sky={skyState(w.current)} el0={solarElevation(now, PLACE.lat, PLACE.lon)} lat={PLACE.lat} lon={PLACE.lon} />
@@ -29,7 +74,7 @@ export default async function WeatherPage() {
         <HourStrip hours={w.hours.slice(0, 24)} lat={PLACE.lat} lon={PLACE.lon} />
       </section>
       {w.days && w.days.length > 0 && (
-        <section aria-label="Kommande dagar" className={`${card} lg:col-span-5`}>
+        <section aria-label="Kommande dagar" className={`${card} lg:col-span-5 lg:row-span-2`}>
           <h2 className={h2}><Icon name="calendar" size={22} />Kommande dagar</h2>
           {/* Samma dagformat som kalendern: dag i versaler + datum, helg och röda dagar i varm ton, avdelare vid ny vecka. */}
           <ol className="flex flex-col gap-1">
@@ -43,11 +88,11 @@ export default async function WeatherPage() {
                     <span>v. {info.week}</span><span className="h-px grow bg-line" />
                   </li>
                 )}
-                <li className={`flex h-14 items-center gap-3 text-[1.0625rem] ${info.free ? '-mx-2.5 rounded-[0.875rem] px-2.5' : ''}`} style={info.free ? { background: FREE_BG } : undefined}>
+                <li className={`flex min-h-14 items-center gap-3 text-[1.0625rem] ${info.free ? '-mx-2.5 rounded-[0.875rem] px-2.5' : ''}`} style={info.free ? { background: FREE_BG } : undefined}>
                   <span className="flex w-32 shrink-0 flex-col leading-tight big:w-auto big:min-w-0 big:shrink">
                     <span className="text-[0.9375rem] font-bold" style={info.free ? { color: FREE_FG } : undefined}>{info.main}</span>
                     {info.holiday
-                      ? <span className="w-fit rounded-full px-2 text-[0.875rem] font-bold" style={{ color: FREE_FG, background: FREE_CHIP }}>{info.holiday}</span>
+                      ? <span className="w-fit rounded-full px-2 text-[0.875rem] whitespace-nowrap big:whitespace-normal font-bold" style={{ color: FREE_FG, background: FREE_CHIP }}>{info.holiday}</span>
                       : <span className="text-[0.875rem] text-dim">{info.sub}</span>}
                   </span>
                   <WeatherIcon kind={weatherKind(d.symbol)} size={34} label={symbolInfo(d.symbol).label} />
@@ -59,8 +104,10 @@ export default async function WeatherPage() {
               );
             })}
           </ol>
+          {rough && <p className="text-[0.875rem] text-dim">Från {dayInfo(rough.date, now).sub || dayInfo(rough.date, now).main.toLowerCase()} är högsta och lägsta ungefärliga (prognos var sjätte timme).</p>}
         </section>
       )}
+      <Suspense fallback={null}><YearsAgo forecast={w.current.temp} /></Suspense>
     </div>
   );
 }
