@@ -18,7 +18,7 @@ const card = 'flex min-w-0 flex-col gap-3 rounded-[1.25rem] bg-card p-5 lg:p-6';
 const h2 = 'flex items-center gap-2.5 text-[1.125rem] font-semibold text-dim';
 
 /**
- * Samma dag och timme för 1, 10, 20, 30 och 40 år sedan, med skillnaden mot temperaturen nu (samma källa som Ute på Hem).
+ * Samma dag och timme för 1 år och vart tionde år till 70 år sedan, med skillnaden mot temperaturen nu (samma källa som Ute på Hem).
  * Strömmas in, så att prognosen inte väntar på arkivet. Utan data visas inget.
  */
 async function YearsAgo({ forecast }: { forecast: number }) {
