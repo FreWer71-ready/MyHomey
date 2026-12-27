@@ -125,6 +125,10 @@ Det första som stämmer i listan gäller:
 
 Tåg man inte hinner till från platsen där man är tas bort ur listan.
 
+### Ordning: vädret före trafiken
+
+Ute-kortet ligger före Trafik-korten (helgens och Ulrikas) på mobil och dator. Undantag: i läget resa ligger trafiken först. Korten Resa, Dagens resa och Pendling ligger kvar före vädret.
+
 ### Trafik-kortet hos Ulrika (bil)
 
 - **Vid jobbet före 12:** "På jobbet · Hemresan visas från 12:00".

@@ -705,6 +705,8 @@ export default async function HomePage() {
   sw.mark('klar');
   // Resekorten (Resa, Trafik, Dagens resa, Pendling, Väg): i mittenkolumnen, eller med resa i fokus (wide) i en egen rad
   // över mitten och höger på stor skärm. På mobil är omslagen `contents`, så ordningen styrs av order-klasserna.
+  // Vädret går före Trafik-korten (V2.27.3), på mobil och dator, utom under en resa då trafiken är viktigast.
+  const trafik = fmode === 'resa' ? 'order-3 lg:order-none' : 'order-4 lg:order-1';
   const travel = (
     <>
           {/* Nästa resa (TomTom), om helgkortet inte redan visar den. */}
@@ -726,7 +728,7 @@ export default async function HomePage() {
             </Card>
           )}
           {weekend && (
-            <Card tint="ljung" title={trip ? `Trafik · mot ${trip.place}` : 'Trafik · närområdet'} icon="road" className={`order-3 lg:order-none lg:shrink-0 ${COMMUTE_H}`}>
+            <Card tint="ljung" title={trip ? `Trafik · mot ${trip.place}` : 'Trafik · närområdet'} icon="road" className={`${trafik} lg:shrink-0 ${COMMUTE_H}`}>
               <p className="truncate text-[1rem] text-dim">
                 {trip
                   ? <>{trip.start != null ? <span className="font-semibold text-fg">{dayOf(trip.start) === dayOf(now) ? hhmm(trip.start) : `imorgon ${hhmm(trip.start)}`}</span> : <span className="font-semibold text-fg">Idag</span>} · {trip.title} · {Math.round(trip.km)} km</>
@@ -845,14 +847,14 @@ export default async function HomePage() {
           )}
           {commute && !commute.trains && homeGoal?.atGoal && dir === 'out' && (
             <Card tint="ljung" title={<>Trafik<span className="ml-auto rounded-full bg-white/[0.08] px-3 py-1 text-[1.0625rem] font-bold text-fg">På jobbet</span></>} icon="road" href="/pendling"
-              label="Du är på jobbet. Hemresan visas från klockan 12. Visa trafikläget." className="order-3 lg:order-none lg:shrink-0">
+              label="Du är på jobbet. Hemresan visas från klockan 12. Visa trafikläget." className={`${trafik} lg:shrink-0`}>
               <p className="text-[1rem] text-dim">Hemresan visas från 12:00</p>
             </Card>
           )}
           {commute && !commute.trains && !(homeGoal?.atGoal && dir === 'out') && (
             <Card tint="ljung"
               title={homeGoal ? `${homeGoal.driving ? 'Du kör · ' : ''}${homeGoal.home ? (homeGoal.driving ? 'hem' : 'Hem') : `${homeGoal.driving ? 'till' : 'Till'} ${homeGoal.label.toLowerCase()}`}` : 'Väg 56/E18 · Eskilstuna–Västerås'}
-              icon="road" href="/pendling" className={`${ord('resa', 'order-3')} lg:order-none lg:shrink-0`}
+              icon="road" href="/pendling" className={`${fmode === 'resa' ? 'order-2 i-fokus lg:order-none' : trafik} lg:shrink-0`}
               label={homeGoal
                 ? `${homeGoal.home ? 'Hem' : `Till ${homeGoal.label.toLowerCase()}`}: ${homeGoal.home ? 'hemma' : 'framme'} klockan ${hhmm(homeGoal.eta.arrive)} ${homeGoal.driving ? 'med nuvarande trafik' : 'om du åker nu'}, ${plural(homeGoal.eta.minutes, 'minut', 'minuter')}${homeGoal.eta.trafficMin > 0 ? `, varav ${plural(homeGoal.eta.trafficMin, 'minut', 'minuter')} trafik` : ''}. ${roads.length ? `${plural(roads.length, 'störning', 'störningar')} längs vägen.` : 'Fritt längs vägen.'} Visa trafikläget.`
                 : `Väg 56 och E18: ${roads.length ? plural(roads.length, 'störning', 'störningar') : 'fritt'}. Visa trafikläget.`}
@@ -1024,7 +1026,7 @@ export default async function HomePage() {
         <div className={`contents lg:col-span-4 lg:col-start-5 ${wide ? 'lg:row-start-4' : 'lg:row-start-3'} lg:flex lg:min-h-0 lg:flex-col lg:gap-5 2xl:col-span-5 cols2:lg:col-span-1 cols2:2xl:col-span-1 cols2:lg:col-start-2 ${wide ? 'cols2:lg:row-start-4' : 'cols2:lg:row-start-3 cols2:lg:row-span-2'}`}>
           {!wide && travel}
           <Card tint="hav" title={outTitle} icon="thermo" href="/vader"
-            label={`Ute ${outTemp != null ? fmtTemp(outTemp) : ''}${sky ? `, ${sky.label.toLowerCase()}` : ''}${outSource ? `. Källa: ${outSource}` : ''}${hint ? `. ${hint.text}` : ''}. Visa väderprognosen.`} className="on-sky isolate order-4 lg:order-none lg:shrink-0">
+            label={`Ute ${outTemp != null ? fmtTemp(outTemp) : ''}${sky ? `, ${sky.label.toLowerCase()}` : ''}${outSource ? `. Källa: ${outSource}` : ''}${hint ? `. ${hint.text}` : ''}. Visa väderprognosen.`} className="on-sky isolate order-3 lg:order-none lg:shrink-0">
             {weather && <SkyScene condition={conditionOf(weather.current.symbol)} sky={skyState(weather.current)} el0={sunEl} lat={PLACE.lat} lon={PLACE.lon} />}
             <div className="flex items-center gap-3">
               {sky && weather && <WeatherIcon kind={weatherKind(weather.current.symbol)} size={78} label={sky.label} />}
