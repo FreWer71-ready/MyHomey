@@ -5,7 +5,7 @@ export type YearAgo = { date: string; max: number | null; min: number | null; ra
   /** Samma timme i fjol (temperatur och väderkod). */ hour?: { h: number; temp: number; code: number | null } | null };
 
 /** Åren som visas på Väder-sidan (arkivet går tillbaka till 1940). */
-export const YEARS_AGO = [1, 10, 20, 30, 40];
+export const YEARS_AGO = [1, 10, 20, 30, 40, 50, 60, 70];
 
 /** Samma datum `years` år tidigare i Stockholm ("2025-11-30"); 29 februari blir 28 februari när året inte är skottår. */
 export function yearAgoDate(now: number, years = 1): string {

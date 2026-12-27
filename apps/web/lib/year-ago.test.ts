@@ -1,11 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseYearAgo, wmoKind, yearAgoDate, yearAgoDiff, yearAgoText } from './year-ago.ts';
+import { YEARS_AGO, parseYearAgo, wmoKind, yearAgoDate, yearAgoDiff, yearAgoText } from './year-ago.ts';
 
 test('för ett år sedan: datum, tolkning och text', () => {
   assert.equal(yearAgoDate(Date.parse('2026-11-30T08:00:00+01:00')), '2025-11-30');
   assert.equal(yearAgoDate(Date.parse('2028-02-29T08:00:00+01:00')), '2027-02-28');
   assert.equal(yearAgoDate(Date.parse('2026-12-27T08:00:00+01:00'), 40), '1986-12-27');
+  assert.deepEqual(YEARS_AGO.map((n) => yearAgoDate(Date.parse('2026-12-27T08:00:00+01:00'), n).slice(0, 4)), ['2025', '2016', '2006', '1996', '1986', '1976', '1966', '1956']);
   assert.equal(yearAgoDate(Date.parse('2028-02-29T08:00:00+01:00'), 20), '2008-02-29');
   assert.equal(yearAgoDate(Date.parse('2028-02-29T08:00:00+01:00'), 10), '2018-02-28');
   const raw = { daily: { time: ['2025-11-30'], temperature_2m_max: [3.4], temperature_2m_min: [-1.2], precipitation_sum: [4.2], snowfall_sum: [0], weather_code: [61] } };
