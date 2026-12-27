@@ -100,6 +100,17 @@ body {
      ligger innehållet i kort med egen bakgrund, så där får bilden och dess rörelse synas. */
   background: linear-gradient(180deg, rgb(16 19 24 / 0.84), rgb(16 19 24 / 0.78) 16%, rgb(16 19 24 / 0.6) 34%, rgb(16 19 24 / 0.55) 60%, rgb(16 19 24 / 0.64));
 }
+/* Slöja i väderkortet: tätare till vänster och nedtill där texten står, öppen uppe till höger så att vädret syns. */
+.sky-veil {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(180deg, rgb(12 16 24 / 0.22), rgb(12 16 24 / 0.2) 35%, rgb(12 16 24 / 0.58) 62%, rgb(12 16 24 / 0.7)),
+    linear-gradient(90deg, rgb(12 16 24 / 0.4), rgb(12 16 24 / 0.12) 70%);
+}
+/* Text direkt på väderbilden: svag skugga för läsbarhet. */
+.on-sky { text-shadow: 0 1px 3px rgb(0 0 0 / 0.65); }
+.on-sky h2, .on-sky .text-dim { color: #D3DAE4; }
 @keyframes backdrop-pan {
   from { transform: scale(1) translate3d(0, 0, 0); }
   to { transform: scale(1.18) translate3d(-6%, -4%, 0); }
@@ -109,13 +120,20 @@ body {
   to { opacity: 1; }
 }
 /* Vädersymboler: små, lätta animationer (transform/opacity). */
-.wx-spin { animation: wx-spin 24s linear infinite; transform-origin: 32px 32px; transform-box: view-box; }
+.wx-spin { animation: wx-spin 40s linear infinite; transform-origin: 32px 32px; transform-box: view-box; }
 .wx-drift { animation: wx-drift 6s ease-in-out infinite alternate; }
 .wx-fall { animation: wx-fall 1.4s linear infinite; }
 .wx-flake { animation: wx-flake 3.2s linear infinite; }
 .wx-flash { animation: wx-flash 5s steps(1) infinite; }
 .wx-slide { animation: wx-slide 5s ease-in-out infinite alternate; }
 .wx-twinkle { animation: wx-twinkle 3s ease-in-out infinite; }
+.wx-halo { animation: wx-halo 4.5s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes wx-halo { 0%, 100% { transform: scale(0.88); opacity: 0.55; } 50% { transform: scale(1.08); opacity: 1; } }
+.wx-drift-back { animation: wx-drift 9s ease-in-out infinite alternate-reverse; }
+.wx-streak { animation: wx-streak 0.95s linear infinite; }
+@keyframes wx-streak { from { transform: translate(2px, -6px); opacity: 0; } 25%, 70% { opacity: 1; } to { transform: translate(-3.5px, 10px); opacity: 0; } }
+.wx-crystal { animation: wx-crystal 3.6s linear infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes wx-crystal { from { transform: translate(0, -5px) rotate(0); opacity: 0; } 20%, 75% { opacity: 1; } to { transform: translate(-2px, 11px) rotate(150deg); opacity: 0; } }
 @keyframes wx-spin { to { transform: rotate(360deg); } }
 /* Solen strålar: strålarna växer utåt och tonar, varannan i otakt. */
 .wx-beam { animation: wx-beam 2.8s ease-in-out infinite; transform-box: view-box; }
@@ -174,7 +192,7 @@ body {
 @keyframes wx-twinkle { 0%, 100% { opacity: 0.3; } 50% { opacity: 1; } }
 
 @media (prefers-reduced-motion: reduce) {
-  .sort-wiggle, .backdrop-img, .backdrop-in, .backdrop-fadein, .wx-spin, .wx-beam, .wx-glow, .wx-drift, .wx-fall, .wx-flake, .wx-flash, .wx-slide, .wx-twinkle, .wx-swing, .wx-slosh, .wx-pop, .wx-grow, .wx-glint, .wx-shake, .wx-blink, .wx-rise, .wx-bob, .wx-ripple, .wx-track, .wx-lane, .wx-rock { animation: none; }
+  .sort-wiggle, .backdrop-img, .backdrop-in, .backdrop-fadein, .wx-spin, .wx-halo, .wx-drift-back, .wx-streak, .wx-crystal, .wx-beam, .wx-glow, .wx-drift, .wx-fall, .wx-flake, .wx-flash, .wx-slide, .wx-twinkle, .wx-swing, .wx-slosh, .wx-pop, .wx-grow, .wx-glint, .wx-shake, .wx-blink, .wx-rise, .wx-bob, .wx-ripple, .wx-track, .wx-lane, .wx-rock { animation: none; }
 }
 
 svg.ico {

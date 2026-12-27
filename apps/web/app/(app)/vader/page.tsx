@@ -1,5 +1,7 @@
 import { Fragment } from 'react';
 import { Icon } from '@/components/Icon';
+import { SkyScene } from '@/components/SkyScene';
+import { conditionOf, skyState, solarElevation } from '@/lib/sky';
 import { WeatherIcon } from '@/components/WeatherIcon';
 import { loadWeather, PLACE } from '@/lib/data';
 import { HourStrip } from '@/components/HourStrip';
@@ -20,9 +22,10 @@ export default async function WeatherPage() {
   return (
     <div className="flex flex-col gap-4 lg:grid lg:grid-cols-12 lg:items-start lg:gap-6">
       <h1 className="text-[1.75rem] leading-tight font-bold tracking-tight lg:col-span-12">Väder{w.source ? ` · ${w.source}` : ''}</h1>
-      <section aria-label="Kommande timmar" className={`${card} lg:col-span-7`}>
+      <section aria-label="Kommande timmar" className={`${card} on-sky relative isolate overflow-hidden lg:col-span-7`}>
+        <SkyScene condition={conditionOf(w.current.symbol)} sky={skyState(w.current)} el0={solarElevation(now, PLACE.lat, PLACE.lon)} lat={PLACE.lat} lon={PLACE.lon} />
         <h2 className={h2}><Icon name="thermo" size={22} />Timme för timme</h2>
-        {/* Svep mellan timmarna; vald timme visas stort och bakgrunden animeras till den timmens väder (som Yr). */}
+        {/* Svep mellan timmarna; vald timme visas stort och kortets väderscen animeras till den timmens väder (som Yr). */}
         <HourStrip hours={w.hours.slice(0, 24)} lat={PLACE.lat} lon={PLACE.lon} />
       </section>
       {w.days && w.days.length > 0 && (

@@ -1,6 +1,8 @@
 // Vädret samma dag för ett år sedan (Open-Meteos väderarkiv), som en liten anekdot i Ute-kortet på Hem. Ren logik.
+import type { WeatherKind } from './weather.ts';
 
-export type YearAgo = { date: string; max: number | null; min: number | null; rain: number | null; snow: number | null; code: number | null };
+export type YearAgo = { date: string; max: number | null; min: number | null; rain: number | null; snow: number | null; code: number | null;
+  /** Samma timme i fjol (temperatur och väderkod). */ hour?: { h: number; temp: number; code: number | null } | null };
 
 /** Samma datum förra året i Stockholm ("2025-11-30"); 29 februari blir 28 februari. */
 export function yearAgoDate(now: number): string {
@@ -10,13 +12,20 @@ export function yearAgoDate(now: number): string {
 
 const n = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 
-/** Arkivets dygnsvärden, eller null om dagen saknas. */
-export function parseYearAgo(raw: unknown, date: string): YearAgo | null {
+/** Timmen i Stockholm, 0–23. */
+export const hourSthlm = (now: number) => Number(new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Stockholm', hour: '2-digit', hourCycle: 'h23' }).format(now));
+
+/** Arkivets dygnsvärden (och timmen `h` om den anges), eller null om dagen saknas. */
+export function parseYearAgo(raw: unknown, date: string, h?: number): YearAgo | null {
   const d = (raw as { daily?: Record<string, unknown[]> })?.daily;
   const i = Array.isArray(d?.time) ? d.time.indexOf(date) : -1;
   if (!d || i < 0) return null;
   const at = (k: string) => n((d[k] as unknown[] | undefined)?.[i]);
-  const y = { date, max: at('temperature_2m_max'), min: at('temperature_2m_min'), rain: at('precipitation_sum'), snow: at('snowfall_sum'), code: at('weather_code') };
+  const hourly = (raw as { hourly?: Record<string, unknown[]> })?.hourly;
+  const hi = h != null && Array.isArray(hourly?.time) ? hourly.time.indexOf(`${date}T${String(h).padStart(2, '0')}:00`) : -1;
+  const temp = hi >= 0 ? n(hourly!.temperature_2m?.[hi]) : null;
+  const hour = temp == null ? null : { h: h!, temp: Math.round(temp * 10) / 10, code: n(hourly!.weather_code?.[hi]) };
+  const y = { date, max: at('temperature_2m_max'), min: at('temperature_2m_min'), rain: at('precipitation_sum'), snow: at('snowfall_sum'), code: at('weather_code'), hour };
   return y.max == null && y.min == null ? null : y;
 }
 
@@ -36,9 +45,30 @@ export function wmoText(code: number | null): string | null {
   return null;
 }
 
+/** WMO-väderkod → vädersymbol. */
+export function wmoKind(code: number | null, night = false): WeatherKind | null {
+  if (code == null) return null;
+  if (code === 0) return night ? 'moon' : 'sun';
+  if (code <= 2) return night ? 'partly-night' : 'partly-day';
+  if (code === 3) return 'cloud';
+  if (code === 45 || code === 48) return 'fog';
+  if ([56, 57, 66, 67].includes(code)) return 'sleet';
+  if ((code >= 51 && code <= 65) || (code >= 80 && code <= 82)) return 'rain';
+  if ((code >= 71 && code <= 77) || code === 85 || code === 86) return 'snow';
+  return code >= 95 ? 'thunder' : null;
+}
+
+/** Skillnaden nu mot samma timme i fjol: "5,2° varmare nu", "3° kallare nu" eller "ungefär som nu" (under 0,5°). Null utan timvärde. */
+export function yearAgoDiff(y: YearAgo, nowTemp: number | null): { text: string; dir: 'up' | 'down' | 'same' } | null {
+  if (nowTemp == null || !y.hour) return null;
+  const d = Math.round((nowTemp - y.hour.temp) * 10) / 10;
+  if (Math.abs(d) < 0.5) return { text: 'ungefär som nu', dir: 'same' };
+  return { text: `${Math.abs(d).toLocaleString('sv-SE', { maximumFractionDigits: 1 })}° ${d > 0 ? 'varmare' : 'kallare'} nu`, dir: d > 0 ? 'up' : 'down' };
+}
+
 const deg = (v: number) => `${Math.round(v) === 0 ? 0 : Math.round(v)}°`.replace('-', '−');
 
-/** "halvklart, 3° / −1°, 4 mm regn" (nederbörd från 1 mm, snö från 1 cm). */
+/** Hela dygnet i fjol: "Dygnet: regn, 3° / −1°, 4 mm nederbörd" (nederbörd från 1 mm, snö från 1 cm). */
 export function yearAgoText(y: YearAgo): string {
   const temp = y.max != null && y.min != null ? `${deg(y.max)} / ${deg(y.min)}` : deg((y.max ?? y.min)!);
   const snow = y.snow != null && y.snow >= 1 ? `${Math.round(y.snow)} cm snö` : null;
