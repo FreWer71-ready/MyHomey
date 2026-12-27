@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { phaseWeights, skyTint, solarElevation, type Condition, type Phase, type SkyState } from '@/lib/sky';
 import { SkyCanvas } from './SkyCanvas';
 import { BASE_PATH } from '@/lib/paths';
@@ -29,15 +29,20 @@ export function SkyScene({ condition, sky, el0, lat, lon }: { condition: Conditi
   const [override, setOverride] = useState<{ sky: SkyState; el: number } | null>(null);
   const [layers, setLayers] = useState([{ condition, key: 0 }]);
 
+  const live = useRef(false);
   // Timprognosen (HourStrip) kan visa en annan timmes väder och ljus: 'wx-preview' med { sky, el }, eller null = nu.
   useEffect(() => {
-    const on = (e: Event) => setOverride((e as CustomEvent<{ sky: SkyState; el: number } | null>).detail ?? devOverride(sky));
+    const on = (e: Event) => {
+      const d = (e as CustomEvent<{ sky: SkyState; el: number } | null>).detail;
+      live.current = !!d;
+      setOverride(d ?? devOverride(sky));
+    };
     window.addEventListener('wx-preview', on);
     return () => window.removeEventListener('wx-preview', on);
   }, [sky]);
 
   useEffect(() => {
-    setOverride(devOverride(sky));
+    if (!live.current) setOverride(devOverride(sky)); // en omhämtad sida ska inte avbryta uppspelningen
     const tick = () => setEl(solarElevation(Date.now(), lat, lon));
     tick();
     const id = setInterval(tick, 60_000);

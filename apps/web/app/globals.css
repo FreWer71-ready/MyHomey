@@ -100,6 +100,10 @@ body {
      ligger innehållet i kort med egen bakgrund, så där får bilden och dess rörelse synas. */
   background: linear-gradient(180deg, rgb(16 19 24 / 0.84), rgb(16 19 24 / 0.78) 16%, rgb(16 19 24 / 0.6) 34%, rgb(16 19 24 / 0.55) 60%, rgb(16 19 24 / 0.64));
 }
+/* Övertoning när timmen byts (CrossFade i HourStrip). */
+.tona-in { animation: backdrop-fade 0.9s ease-in-out both; }
+.tona-ut { animation: backdrop-fade 0.9s ease-in-out reverse both; }
+@media (prefers-reduced-motion: reduce) { .tona-in { animation: none; } .tona-ut { display: none; } }
 /* Slöja i väderkortet: tätare till vänster och nedtill där texten står, öppen uppe till höger så att vädret syns. */
 .sky-veil {
   position: absolute;
