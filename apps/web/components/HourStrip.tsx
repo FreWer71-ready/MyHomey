@@ -12,7 +12,7 @@ const dayTime = (ms: number) => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Eu
 /** Säger åt väderscenen (SkyScene) att visa ett visst väder och ljus; null = tillbaka till nu. */
 const preview = (detail: { sky: SkyState; el: number } | null) => window.dispatchEvent(new CustomEvent('wx-preview', { detail }));
 
-const HOUR_MS = 3000; // tid per timme när raden spelas upp
+const HOUR_MS = 1500; // tid per timme när raden spelas upp
 const HOLD_MS = 1200; // paus vid sista timmen
 const BACK_MS = 1800; // glider tillbaka till nu
 const STEP_REM = 4; // en timmes bredd: 3,75 rem + 0,25 rem mellanrum
@@ -32,7 +32,7 @@ function CrossFade({ k, className = '', children }: { k: string; className?: str
   }, [k, children]);
   useEffect(() => {
     if (!old.length) return;
-    const t = setTimeout(() => setOld([]), 950);
+    const t = setTimeout(() => setOld([]), 600);
     return () => clearTimeout(t);
   }, [old]);
   return (
@@ -136,7 +136,7 @@ export function HourStrip({ hours, lat, lon, interactive = true }: { hours: Weat
       const temp = Number.isFinite(a.temp) && Number.isFinite(b.temp) ? Math.round(mix(a.temp, b.temp)) : Math.round(hs[near].temp);
       const label = x < 0.2 ? 'Nu' : dayTime(Math.floor(time / 600_000) * 600_000);
       if (`${label}${temp}` !== shown) { shown = `${label}${temp}`; setMid({ label, temp }); }
-      if (now - sent > 300) {
+      if (now - sent > 200) {
         sent = now;
         const p = skyState(a), q = skyState(b), n = f < 0.5 ? p : q;
         preview({ el: solarElevation(time, lat, lon), sky: { ...n, precip: mix(p.precip, q.precip), wind: mix(p.wind, q.wind), clouds: mix(p.clouds, q.clouds) } });
