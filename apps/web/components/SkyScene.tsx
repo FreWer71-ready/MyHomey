@@ -22,7 +22,7 @@ function devOverride(sky: SkyState): { sky: SkyState; el: number } | null {
  * Väderscen inne i ett kort (Ute på Hem, Timme för timme på Väder; V2.26.0, tidigare hela appens bakgrund):
  * 1) väderbilder för natt/skymning/dag som tonar mjukt efter solens höjd,
  * 2) färgton för gyllene och blå timme, 3) rörligt väderlager (moln, regn, snö, stjärnor, blixtar),
- * 4) slöja för textens kontrast. Byte av väder tonas in över 3 s. Kortet måste ha `isolate`.
+ * 4) slöja för textens kontrast. Byte av väder tonas in över cirka 1 s. Kortet måste ha `isolate`.
  */
 export function SkyScene({ condition, sky, el0, lat, lon }: { condition: Condition; sky: SkyState; el0: number; lat: number; lon: number }) {
   const [el, setEl] = useState(el0);
@@ -58,7 +58,7 @@ export function SkyScene({ condition, sky, el0, lat, lon }: { condition: Conditi
   }, [cond]);
   useEffect(() => {
     if (layers.length < 2) return;
-    const t = setTimeout(() => setLayers((ls) => ls.slice(-1)), 3000);
+    const t = setTimeout(() => setLayers((ls) => ls.slice(-1)), 1300);
     return () => clearTimeout(t);
   }, [layers]);
 

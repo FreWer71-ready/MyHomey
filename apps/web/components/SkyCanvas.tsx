@@ -83,8 +83,8 @@ export function SkyCanvas({ sky, el }: { sky: SkyState; el: number }) {
 
     const draw = (t: number, dt: number, snap = false) => {
       const g = goal();
-      // Nivåerna glider mot målet på ungefär 1,5–2 s.
-      const k = snap ? 1 : 1 - Math.exp(-dt / 0.7);
+      // Nivåerna glider mot målet på ungefär 1 s.
+      const k = snap ? 1 : 1 - Math.exp(-dt / 0.4);
       for (const key of ['rain', 'snow', 'stars', 'fog', 'vx'] as const) lv[key] += (g[key] - lv[key]) * k;
       const vx = lv.vx, slant = clamp(vx / 260, -0.4, 0.4);
 
@@ -115,7 +115,7 @@ export function SkyCanvas({ sky, el }: { sky: SkyState; el: number }) {
       for (let i = 0; i < clouds.length; i++) {
         const c = clouds[i];
         c.x += vx * c.s * dt;
-        c.o = clamp(c.o + (c.out ? -dt : dt) / 2, 0, 1);
+        c.o = clamp(c.o + (c.out ? -dt : dt) / 1.2, 0, 1);
         if (vx > 0 && c.x - c.w > W) Object.assign(c, makeCloud(c.phase, c.o, -c.w));
         if (vx < 0 && c.x + c.w < 0) Object.assign(c, makeCloud(c.phase, c.o, W + c.w));
         ctx.globalAlpha = c.o;
