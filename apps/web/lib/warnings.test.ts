@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { smhiWarnings, storms, vmas } from './warnings.ts';
+import { smhiWarnings, storms, vmas, warningAt, type Level, type SmhiWarning } from './warnings.ts';
 
 const AREA = /Södermanland|Eskilstuna/i;
 
@@ -28,4 +28,14 @@ test('oväder ur prognosen inom 24 h', () => {
   const r = storms([h(1, { gust: 9 }), h(3, { gust: 18 }), h(5, { symbol: 'rainandthunder', precip: 5 }), h(30, { gust: 25 })], now);
   assert.deepEqual(r.map((x) => x.kind), ['gust', 'thunder', 'rain']);
   assert.equal(r[0].label, 'Hårda vindbyar 18 m/s');
+});
+
+test('varning för en timme eller ett dygn: allvarligast, gränser och öppet slut', () => {
+  const w = (id: string, level: Level, start: number | null, end: number | null): SmhiWarning => ({ id, level, event: 'Vind', area: '', start, end, text: null });
+  const list = [w('gul', 'yellow', 100, 200), w('orange', 'orange', 150, 180), w('oppen', 'yellow', 500, null)];
+  assert.equal(warningAt(list, 90, 110)?.id, 'gul');
+  assert.equal(warningAt(list, 160, 170)?.id, 'orange');
+  assert.equal(warningAt(list, 200, 210), null); // slutet räknas inte in
+  assert.equal(warningAt(list, 90, 100), null);
+  assert.equal(warningAt(list, 900, 910)?.id, 'oppen');
 });

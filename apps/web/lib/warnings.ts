@@ -73,3 +73,11 @@ export function storms(hours: (WeatherHour & { gust?: number })[], now = Date.no
   if (rain) out.push({ kind: 'rain', label: `Kraftigt regn ${rain.precip.toLocaleString('sv-SE', { maximumFractionDigits: 1 })} mm/h`, at: rain.time });
   return out.sort((a, b) => a.at - b.at);
 }
+
+/** Allvarligaste SMHI-varningen som gäller någon del av [from, to). Saknad start eller slut = tills vidare. */
+export function warningAt(list: SmhiWarning[], from: number, to: number): SmhiWarning | null {
+  return list.filter((w) => (w.start ?? -Infinity) < to && (w.end ?? Infinity) > from).sort((a, b) => RANK[a.level] - RANK[b.level])[0] ?? null;
+}
+
+export const LEVEL_NAME: Record<Level, string> = { red: 'Röd varning', orange: 'Orange varning', yellow: 'Gul varning' };
+export const LEVEL_COLOR: Record<Level, string> = { red: '#FF5D55', orange: '#FF9040', yellow: '#F5C84B' };
