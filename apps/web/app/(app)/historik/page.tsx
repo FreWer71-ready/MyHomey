@@ -85,8 +85,9 @@ export default async function HistoryPage({
   const period: PeriodKey = isPeriod(p) ? p : '24h';
   // Flikar utan data för hushållet visas inte. Kommer data in dyker fliken upp av sig själv.
   // Flyg: leta nya flyg (kalender, position) vid varje besök, så att fliken dyker upp av sig själv. På Flyg väntar sidan
-  // på det; annars högst 1,5 s (resten fortsätter i bakgrunden, och nästa besök tar vid där genomsökningen slutade).
-  await (m === 'flight' ? settleFlights() : withDeadline(settleFlights(), 1500, undefined));
+  // på det; annars söks de medan övrig data hämtas, högst 0,6 s (V2.29.0; förut väntade hela sidan upp till 1,5 s). Nästa besök tar vid
+  // där genomsökningen slutade.
+  const flightScan = m === 'flight' ? await settleFlights() : withDeadline(settleFlights(), 600, undefined);
   const [wine, avail] = await Promise.all([loadWine(), loadHistoryAvail()]);
   const has = (v: View) => v === 'temp' ? avail.caps.has('measure_temperature') : v === 'hum' ? avail.caps.has('measure_humidity') : v === 'lux' ? avail.caps.has('measure_luminance')
     : v === 'power' ? avail.caps.has('measure_power') || avail.caps.has('measure_power.homey') : v === 'energy' ? avail.caps.has('meter_power')
@@ -120,6 +121,8 @@ export default async function HistoryPage({
     : view === 'lights' || view === 'presence'
       ? [[], await (view === 'presence' ? loadPresenceTimeline(period) : loadLightTimeline(period))]
       : [await loadHistory(metric, period), null];
+
+  await flightScan;
 
   // Valt rum/serie (?s=) filtrerar grafen; samma tryck igen visar alla.
   const shown = sel ? series.filter((x) => x.id === sel) : series;

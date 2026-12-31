@@ -1,5 +1,5 @@
 'use client';
-import Link from 'next/link';
+import Link, { useLinkStatus } from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { FullscreenButton } from './FullscreenButton';
@@ -20,6 +20,12 @@ const ITEMS: { href: string; label: string; icon: IconName; ready: boolean }[] =
   { href: '/halsa', label: 'Hälsa', icon: 'heart', ready: true },
   { href: '/larm', label: 'Larm', icon: 'bell', ready: true },
 ];
+
+/** Fliken man tryckt på markeras direkt, medan sidan hämtas (V2.29.0). */
+function Pressed() {
+  const { pending } = useLinkStatus();
+  return pending ? <span aria-hidden="true" className="nav-pending pointer-events-none absolute inset-0 rounded-[0.875rem] bg-white/[0.14]" /> : null;
+}
 
 const SEEN = 'seenAlarms';
 
@@ -46,6 +52,8 @@ function useNewAlarms(alarms: string[], onLarm: boolean) {
 
 export function Nav({ alarms = [], calendar = false, health = false, hidden }: { alarms?: string[]; calendar?: boolean; health?: boolean; hidden?: string[] }) {
   const path = usePathname();
+  // Sidan börjar hämtas när fingret nuddar fliken eller muspekaren är över den, inte först när trycket släpps.
+  const [intent, setIntent] = useState<string | null>(null);
   const fresh = useNewAlarms(alarms, path.startsWith('/larm'));
   const active = (href: string) => (href === '/' ? path === '/' : path.startsWith(href) || (href === '/favoriter' && path.startsWith('/rum')));
   return (
@@ -73,10 +81,14 @@ export function Nav({ alarms = [], calendar = false, health = false, hidden }: {
             href={it.href}
             aria-current={active(it.href) ? 'page' : undefined}
             title={it.label}
-            className={`flex min-w-0 flex-1 flex-col items-center gap-1 rounded-[0.875rem] py-2.5 text-[0.625rem] min-[420px]:text-[0.75rem] md:flex-none ${
+            prefetch={intent === it.href && !active(it.href) ? true : null}
+            onPointerDown={() => setIntent(it.href)}
+            onPointerEnter={(e) => { if (e.pointerType === 'mouse') setIntent(it.href); }}
+            className={`relative flex min-w-0 flex-1 flex-col items-center gap-1 rounded-[0.875rem] py-2.5 text-[0.625rem] min-[420px]:text-[0.75rem] md:flex-none ${
  active(it.href) ? 'bg-card font-bold text-fg' : 'text-dim'
  }`}
           >
+            <Pressed />
             {it.href === '/larm' && fresh ? (
               <span className="relative">
                 <Icon name="bellAlert" size={24} />

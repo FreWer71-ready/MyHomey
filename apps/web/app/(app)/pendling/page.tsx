@@ -1,3 +1,4 @@
+import { withDeadline } from '@/lib/timing';
 import { guessTrain } from '@/lib/ride';
 import { notFound } from 'next/navigation';
 import { cookies } from 'next/headers';
@@ -174,7 +175,8 @@ export default async function CommutePage() {
   const me = process.env.HOUSEHOLD ?? '', nowMs = Date.now(), d0 = direction();
   const dirTrains = c ? [...c[d0], ...(c.recent?.[d0] ?? [])] : [];
   // Avslutade resor får sin faktiska ankomst (sparas för statistiken under Historik → Tåg).
-  if (c?.trains) await settleTrips(nowMs);
+  // Görs medan resten hämtas (V2.29.0): sidan visar inte resultatet och väntar högst 0,5 s.
+  const settling = c?.trains ? withDeadline(settleTrips(nowMs), 500, undefined) : null;
   // Dagens resa (vald i Sök resa): överst, och ersätter förslagen till jobbet/hem resten av dagen.
   // Den går också före tågläget: pendlingståget söks eller gissas inte (bara ett bekräftat tåg visas).
   const focus = parseFocus((await cookies()).get(FOCUS_COOKIE)?.value, nowMs);
@@ -194,6 +196,7 @@ export default async function CommutePage() {
     dep: run.est ?? run.dep, arr: rArr, minutes: Math.round((rArr - (run.est ?? run.dep)) / 60_000),
     label: `${run.product ?? 'Tåg'} ${run.ident}`, num: run.ident, dir: run.dest, track: null,
   }, ...onward] : [];
+  await settling;
   const arrived = rArr != null && nowMs > rArr;
   const homeRun = !!run && [...(c?.home ?? []), ...(c?.recent?.home ?? [])].some((t) => t.id === run.id);
   // Framme (positionen vid jobbet eller hemma): tillbaka till normalläget.
