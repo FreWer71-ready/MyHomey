@@ -105,6 +105,7 @@ Inställningar → Talrapport: `settings.briefingSections` (delar i `SECTIONS`, 
 - Nästa steg (ej byggt): station för avgångar och adresser till hem/jobb; pendlingen har Eskilstuna C/Stockholm C inbyggt i `trafik`-funktionen och tåghistoriken.
 
 ## Historik
+- **Högst 1 000 rader per fråga (V2.29.2):** databasen kapar tyst, och med stigande tid försvinner de senaste dagarna (grafen blev en rak linje vid 7 och 30 dagar). Allt som kan bli längre (historik, lampor, närvaro, `health_daily`) hämtas med `allRows` (`lib/pages.ts`, testad) och en entydig sortering (tid + enhet/mått).
 - Rutorna under grafen (Temperatur, Fukt, Ljus, Effekt …) visar när givaren senast rapporterade: "senast 10:12", "senast igår 21:58" eller "senast 25 nov 14:03" (`fmtUpdated` i `lib/history.ts`, ur `capability_state.last_updated`, V1.11.1).
 
 ## Väder

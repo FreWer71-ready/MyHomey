@@ -1,5 +1,6 @@
 import 'server-only';
 import { cache } from 'react';
+import { allRows } from './pages';
 import { createClient } from './supabase/server';
 import { DAILY_METRICS, type DailyMetric } from './health-ingest';
 import { clean, dedupeWorkouts, type MedDose, plausible, sanePass, type Pt, type Range, type Workout } from './health';
@@ -101,7 +102,8 @@ export async function loadDaily(days: Range): Promise<Record<DailyMetric, Pt[]>>
   try {
     const sb = await createClient();
     const since = new Date(Date.now() - days * DAY).toISOString().slice(0, 10);
-    const { data } = await sb.from('health_daily').select('day,metric,value,updated_at').gte('day', since).order('day');
+    // Ett år är över 6 000 rader: alla sidor hämtas, annars saknas de senaste dygnen.
+    const { data } = await allRows((a, b) => sb.from('health_daily').select('day,metric,value,updated_at').gte('day', since).order('day').order('metric').range(a, b));
     for (const r of (data ?? []) as { day: string; metric: DailyMetric; value: number; updated_at: string }[]) {
       if (r.metric in empty) empty[r.metric].push({ t: Date.parse(`${r.day}T12:00:00Z`), v: r.value, u: Date.parse(r.updated_at) });
     }

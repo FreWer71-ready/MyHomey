@@ -33,7 +33,7 @@ async function scanPositions(sb: Sb, now: number): Promise<FlightCand[]> {
   if (!devices.length) return [];
   const found: FlightCand[] = [];
   for (let i = 0; i < 4 && since < now; i++) {
-    const pos = await positionHistory(devices, since);
+    const pos = await positionHistory(devices, since, undefined, 1); // 1 000 rader per omgång
     found.push(...detectFlights(pos));
     const last = pos.at(-1)?.ts;
     // Fler än 1 000 positioner: fortsätt från den sista (den tas med igen så att ett hopp över gränsen hittas).
