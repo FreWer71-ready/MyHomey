@@ -18,6 +18,7 @@ import { buildLocate, type Item, type LocCap, type Member } from './locate';
 import { extractHits, toItems, type MuniItem } from './municipal';
 import { usableHit, type GeoHit } from './trip';
 import { slotHours, soundSlots, type SoundRow, type SoundSlot } from './sound';
+import { allRows } from './pages';
 import { buildSeries, METRICS, PERIODS, STALE_CHECKED, type MetricKey, type PeriodKey, type Row, type Series } from './history';
 import type { WineBottle } from './wine';
 
@@ -63,10 +64,10 @@ export async function loadHistory(metric: MetricKey, period: PeriodKey): Promise
   const [zones, devices, rows, latest, est] = await Promise.all([
     sb.from('zones').select('id,name,parent_id'),
     sb.from('devices').select('id,name,zone_id,class,available'),
-    sb.rpc('history', { cap: cfg.cap, since, bucket }),
+    allRows<Row>((a, b) => sb.rpc('history', { cap: cfg.cap, since, bucket }).order('t').order('device_id').range(a, b)),
     sb.from('capability_state').select('device_id,last_updated').eq('capability_id', cfg.cap),
     // Effekt: Homeys uppskattning för enheter utan egen mätare.
-    metric === 'power' ? sb.rpc('history', { cap: 'measure_power.homey', since, bucket }) : Promise.resolve({ data: [], error: null }),
+    metric === 'power' ? allRows<Row>((a, b) => sb.rpc('history', { cap: 'measure_power.homey', since, bucket }).order('t').order('device_id').range(a, b)) : Promise.resolve({ data: [], error: null }),
   ]);
   const error = zones.error ?? devices.error ?? rows.error ?? latest.error;
   if (error) throw new Error(`Kunde inte läsa historik: ${error.message}`);
@@ -133,7 +134,7 @@ export async function loadLightTimeline(period: PeriodKey): Promise<{ rooms: Roo
   const [zones, devices, rows] = await Promise.all([
     sb.from('zones').select('id,name,parent_id'),
     sb.from('devices').select('id,name,zone_id,class,available'),
-    sb.rpc('onoff_timeline', { since: new Date(since).toISOString() }),
+    allRows<OnOffRow>((a, b) => sb.rpc('onoff_timeline', { since: new Date(since).toISOString() }).order('ts').order('device_id').range(a, b)),
   ]);
   const error = zones.error ?? devices.error ?? rows.error;
   if (error) throw new Error(`Kunde inte läsa tidslinje: ${error.message}`);
@@ -309,7 +310,7 @@ export async function loadPresenceTimeline(period: PeriodKey): Promise<{ rooms: 
   const sb = await createClient();
   const [devices, rows] = await Promise.all([
     sb.from('devices').select('id,name,zone_id,class,available'),
-    sb.rpc('bool_timeline', { cap: 'presence', since: new Date(since).toISOString() }),
+    allRows<OnOffRow>((a, b) => sb.rpc('bool_timeline', { cap: 'presence', since: new Date(since).toISOString() }).order('ts').order('device_id').range(a, b)),
   ]);
   if (devices.error || rows.error) throw new Error(`Kunde inte läsa närvaro: ${(devices.error ?? rows.error)!.message}`);
   return { rooms: buildPresence(rows.data as OnOffRow[], devices.data as Device[], since, now), since, now };
