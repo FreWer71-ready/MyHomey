@@ -1,4 +1,5 @@
 import 'server-only';
+import { after } from 'next/server';
 import { createClient } from './supabase/server';
 import { loadCommute, loadLocate, PLACE } from './data';
 import { doorTimes, DOOR_MAX_MIN } from './door.ts';
@@ -162,9 +163,28 @@ export async function settleRides(now = Date.now()): Promise<void> {
 }
 
 export async function loadTrips(): Promise<Trip[]> {
+  await settleAll();
+  return savedTrips();
+}
+
+async function settleAll(): Promise<void> {
   await settleRides();
   await settleTrips();
   await settleDoor();
+}
+
+/**
+ * Samma avstämning som `loadTrips`, men utan att sidan väntar (Hem): den startas nu och får bli klar efter svaret.
+ * Löftet skickas till `after`, inte en funktion: i en funktion får en sida inte läsa inloggningskakan.
+ */
+export function settleLater(): void {
+  const t0 = Date.now();
+  const job = settleAll().then(() => console.log(`Avstämning tåg klar=${Date.now() - t0}`), () => undefined);
+  try { after(job); } catch { /* utanför en förfrågan: jobbet går ändå */ }
+}
+
+/** Sparade resor som de är, utan avstämning, nyast först. */
+export async function savedTrips(): Promise<Trip[]> {
   try {
     const sb = await createClient();
     const { data } = await sb.from('train_trips').select('*').eq('hidden', false).order('dep', { ascending: false }).limit(2000);
