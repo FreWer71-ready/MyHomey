@@ -50,7 +50,7 @@ import { wmoKind, wmoText, yearAgoDiff, yearAgoText } from '@/lib/year-ago';
 import { FOCUS_COOKIE, parseFocus } from '@/lib/focus-trip';
 import { FocusTripCard } from '@/components/FocusTrip';
 import { NearDepartures, nearDepartures } from '@/components/NearDepartures';
-import { loadTrips, saveTrip, ticket } from '@/lib/trips-source';
+import { savedTrips, saveTrip, settleLater, ticket } from '@/lib/trips-source';
 import { claimable, compensation } from '@/lib/trips';
 import { TrainProgress, TrainRoute } from '@/components/TrainProgress';
 import { HomeTrains, RiddenTrain } from '@/components/TrainFocus';
@@ -185,6 +185,8 @@ export default async function HomePage() {
   const settingsP = sw.lap('installningar', loadSettings());
   // Vald avgång (hushållets, samma på alla enheter).
   const pickP = sw.lap('val', loadPick());
+  // Sparade resor läses direkt; avstämningen (förseningar, dörr till dörr) görs efter svaret (settleLater nedan).
+  const tripsP = process.env.COMMUTE === 'road' ? null : sw.lap('resor', savedTrips());
   // Ljudnivån till rutan överst (läget hemma), bara med nyckeltal.
   const soundP = process.env.HOME_KPI === '1' ? loadSoundNow().catch(() => null) : Promise.resolve(null);
   const yearAgoP = sw.lap('ifjol', settingsP.then((st) => (st.yearAgo === false ? null : loadYearAgo(PLACE))).catch(() => null));
@@ -521,7 +523,8 @@ export default async function HomePage() {
   const damp = humidityWarnings(h.rooms);
   // Alla varningar i samma format; nivån (gul/orange/röd) styr bara färgen.
   // Tågresor med försening att begära ersättning för (senaste 60 dagarna, Mälartåg).
-  const openClaims = commute?.trains ? (await loadTrips().catch(() => [])).filter((t) => claimable(t) && t.claim === 'none' && t.dep > now - 60 * 86400_000) : [];
+  if (commute?.trains) settleLater();
+  const openClaims = commute?.trains ? ((await tripsP) ?? []).filter((t) => claimable(t) && t.claim === 'none' && t.dep > now - 60 * 86400_000) : [];
   const claimKr = openClaims.reduce((a, t) => a + (compensation(t, ticket()).kr ?? 0), 0);
   const alerts: Alert[] = [
     ...weatherAlerts(wx),
