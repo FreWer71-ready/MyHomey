@@ -1,4 +1,4 @@
-import { Icon, type IconName } from '@/components/Icon';
+import { AlarmIcon, type AlarmKind } from '@/components/AlarmIcon';
 import { HUMIDITY_LIMIT, humidityWarnings, rainWarning } from '@/lib/alerts';
 import { loadHome, loadMunicipal, loadNet, loadOpeningsToday, loadPolice, loadWarnings, loadWeather, POLICE_AREAS } from '@/lib/data';
 import { areaLabel } from '@/lib/police';
@@ -18,14 +18,12 @@ function since(iso: string | null) {
 }
 
 function Section({ id, icon, title, count, tone, children }: {
-  id: string; icon: IconName; title: string; count: number; tone: 'ok' | 'warn'; children: React.ReactNode;
+  id: string; icon: AlarmKind; title: string; count: number; tone: 'ok' | 'warn'; children: React.ReactNode;
 }) {
   return (
     <section id={id} className="scroll-mt-4 rounded-[1.5rem] glass p-3">
-      <h2 className="mb-2 flex items-center gap-3 text-xl font-extrabold">
-        <span className={`flex size-10 items-center justify-center rounded-2xl ${tone === 'warn' ? 'bg-warn-soft ring-1 ring-warn-strong' : 'bg-glass-hi'}`}>
-          <Icon name={icon} size={24} />
-        </span>
+      <h2 className="mb-3 flex items-center gap-3 text-xl font-extrabold">
+        <AlarmIcon kind={icon} hot={tone === 'warn'} />
         {title}
         <span className={`rounded-full px-3 py-0.5 text-base ${tone === 'warn' ? 'bg-warn-soft text-warn' : 'bg-glass-2 text-dim'}`}>{count}</span>
       </h2>
@@ -57,7 +55,7 @@ export default async function AlarmPage() {
 
       {warning && (
         <div role="alert" className="flex items-center gap-3 rounded-[1.25rem] bg-info-strong px-4 py-3 text-white">
-          <Icon name="rain" size={28} />
+          <AlarmIcon kind="rain" small />
           <span className="text-lg font-extrabold">
             {symbolInfo(weather!.nextPrecip?.symbol ?? weather!.current.symbol).label} väntas kl {hhmm(warning.at)} –{' '}
             {warning.windows.map((w) => `${w.name} (${w.room})`).join(', ')} är öppet
@@ -66,7 +64,7 @@ export default async function AlarmPage() {
       )}
 
       {/* Vädervarningar (SMHI), VMA (Krisinformation) och kommande oväder – visas bara när något finns. */}
-      {wxCount > 0 && <Section id="vader" icon="rain" title="Väder & VMA" count={wxCount} tone="warn">
+      {wxCount > 0 && <Section id="vader" icon="storm" title="Väder & VMA" count={wxCount} tone="warn">
         {(
           <ul className="flex flex-col gap-2">
             {wx.vma.map((v) => (
@@ -94,7 +92,7 @@ export default async function AlarmPage() {
       </Section>}
 
       {/* Polisens händelser i närheten senaste veckan (POLICE_AREAS, hela kommunen). */}
-      <Section id="narhet" icon={police.length ? 'siren' : 'sirenOff'} title={`I närheten · ${areaLabel(POLICE_AREAS)}`} count={police.length} tone={police.some((e) => e.level !== 'yellow') ? 'warn' : 'ok'}>
+      <Section id="narhet" icon="police" title={`I närheten · ${areaLabel(POLICE_AREAS)}`} count={police.length} tone={police.some((e) => e.level !== 'yellow') ? 'warn' : 'ok'}>
         {police.length ? (
           <ul className="flex flex-col gap-2">
             {police.slice(0, 12).map((e) => (
@@ -131,7 +129,7 @@ export default async function AlarmPage() {
           </li>
         );
         return (
-          <Section id="kommunen" icon={mine.length ? 'roadwork' : 'roadworkStill'} title="Kommunen · ditt område" count={mine.length} tone={mine.length ? 'warn' : 'ok'}>
+          <Section id="kommunen" icon="works" title="Kommunen · ditt område" count={mine.length} tone={mine.length ? 'warn' : 'ok'}>
             {mine.length ? <ul className="flex flex-col gap-2">{mine.map(item)}</ul> : <Empty text="Inget pågående i ditt område" />}
             {rest.length > 0 && (
               <details className="group mt-2 rounded-2xl bg-glass-2">
@@ -173,7 +171,7 @@ export default async function AlarmPage() {
 
         {/* Lampor som inte går att nå (otillgängliga i Homey, t.ex. strömbrytaren avslagen). */}
         {h.lightsTotal > 0 && (
-        <Section id="lampor" icon="bulb" title="Lampor som inte nås" count={deadLights.length} tone={deadLights.length ? 'warn' : 'ok'}>
+        <Section id="lampor" icon="lamp" title="Lampor som inte nås" count={deadLights.length} tone={deadLights.length ? 'warn' : 'ok'}>
           {deadLights.length ? (
             <ul className="flex flex-col gap-2">
               {deadLights.map((s) => (
@@ -193,7 +191,7 @@ export default async function AlarmPage() {
         )}
 
         {h.deviceTotal > h.lightsTotal && (
-        <Section id="enheter" icon="wifi" title="Svarar inte" count={otherSilent.length} tone={otherSilent.length ? 'warn' : 'ok'}>
+        <Section id="enheter" icon="sensor" title="Svarar inte" count={otherSilent.length} tone={otherSilent.length ? 'warn' : 'ok'}>
           {otherSilent.length ? (
             <ul className="flex flex-col gap-2">
               {otherSilent.map((s) => (
@@ -213,11 +211,11 @@ export default async function AlarmPage() {
         )}
 
         {h.openings.length > 0 && (
-        <Section id="oppet" icon={open.length ? 'windowOpen' : 'window'} title="Öppna dörrar och fönster" count={open.length} tone={open.length ? 'warn' : 'ok'}>
+        <Section id="oppet" icon="opening" title="Öppna dörrar och fönster" count={open.length} tone={open.length ? 'warn' : 'ok'}>
           {open.length ? <ul className="flex flex-col gap-2">
             {open.map((o) => (
               <li key={o.id} className="flex items-center gap-3 rounded-2xl bg-glass-2 px-3 py-2">
-                <Icon name={o.kind === 'door' ? 'door' : 'window'} size={22} />
+                <AlarmIcon kind={o.kind === 'door' ? 'door' : 'window'} hot small />
                 <span className="min-w-0 grow">
                   <span className="block truncate font-extrabold">{o.name}</span>
                   <span className="block text-sm font-bold text-dim">
@@ -234,7 +232,7 @@ export default async function AlarmPage() {
         )}
 
         {wet.length > 0 && (
-        <Section id="fukt" icon="drop" title="Luftfuktighet i våtrum" count={damp.length} tone={damp.length ? 'warn' : 'ok'}>
+        <Section id="fukt" icon="humidity" title="Luftfuktighet i våtrum" count={damp.length} tone={damp.length ? 'warn' : 'ok'}>
           {wetHigh.length ? (
             <ul className="flex flex-col gap-2">
               {wetHigh.map((r) => (
@@ -257,7 +255,7 @@ export default async function AlarmPage() {
       {net && (
         <Section
           id="natverk"
-          icon="wifi"
+          icon="network"
           title="Internet & nätverk"
           count={net.offline.length + net.updates.length + (net.state === 'down' ? 1 : 0)}
           tone={net.state === 'ok' && !net.offline.length && !net.updates.length ? 'ok' : 'warn'}

@@ -755,3 +755,21 @@ button.h-hud-chip:focus-visible, .h-scale-link:focus-visible { outline: 2px soli
 .ekg-chip .h-num { margin-left: auto; flex: none; min-width: 2.2rem; text-align: right; white-space: nowrap; }
 .ekg-chip { display: inline-flex; min-height: 2.75rem; align-items: center; gap: 0.5rem; padding: 0 0.7rem; border-radius: 999px; border: 1px solid rgb(255 255 255 / 0.12); background: rgb(255 255 255 / 0.04); }
 .ekg-chip[aria-pressed='false'] { opacity: 0.55; }
+/* Ikonerna på Larm (AlarmIcon, V2.30.0): mörk glasbricka med färgad glöd. Lugnt = stilla. Larm = varm glöd som andas och ikonen rör sig.
+   Bara transform/opacity animeras. */
+.la { position: relative; display: inline-flex; flex: none; width: 3.25rem; height: 3.25rem; align-items: center; justify-content: center; border-radius: 1.05rem;
+  background: radial-gradient(120% 90% at 30% 0%, color-mix(in srgb, var(--la) 34%, transparent), transparent 62%), linear-gradient(160deg, #1B2230, #0B0E15);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--la) 45%, transparent), inset 0 1px 0 rgb(255 255 255 / 0.16), 0 4px 14px -4px color-mix(in srgb, var(--la) 55%, transparent); }
+.la svg { width: 2.15rem; height: 2.15rem; overflow: visible; filter: drop-shadow(0 0 5px color-mix(in srgb, var(--la) 65%, transparent)); }
+.la-small { width: 2.5rem; height: 2.5rem; border-radius: 0.85rem; }
+.la-small svg { width: 1.6rem; height: 1.6rem; }
+.la-hot::after { content: ""; position: absolute; inset: -3px; border-radius: 1.25rem; pointer-events: none; box-shadow: 0 0 0 1.5px var(--la), 0 0 18px 2px color-mix(in srgb, var(--la) 70%, transparent); animation: la-ring 2.4s ease-in-out infinite; }
+.la-small.la-hot::after { border-radius: 1rem; }
+@keyframes la-ring { 0%, 100% { opacity: 0.25; } 50% { opacity: 0.9; } }
+.la-pulse { animation: la-pulse 1.6s ease-in-out infinite; }
+@keyframes la-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+.la-l { animation: la-pulse 1.2s ease-in-out infinite; }
+.la-r { animation: la-pulse 1.2s ease-in-out -0.6s infinite; }
+.la-flash { animation: la-flash 3.2s linear infinite; }
+@keyframes la-flash { 0%, 62%, 70%, 78%, 100% { opacity: 1; } 66%, 74% { opacity: 0.15; } }
+@media (prefers-reduced-motion: reduce) { .la-hot::after, .la-pulse, .la-l, .la-r, .la-flash { animation: none; } .la-hot::after { opacity: 0.6; } }
