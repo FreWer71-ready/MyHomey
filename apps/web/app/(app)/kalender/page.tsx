@@ -10,9 +10,9 @@ import {
 
 export const dynamic = 'force-dynamic';
 
-// Kalender: Ulrikas och Fredriks händelser i kolumner bredvid varandra, en rad per datum så att dagarna går att jämföra.
+// Kalender: ägarens (HOUSEHOLD) och den andras händelser i kolumner bredvid varandra, en rad per datum så att dagarna går att jämföra.
 // Innevarande och nästa månad. Helg och röda dagar markeras som i kalenderkortet på Hem. Egen kalender + den speglade (CALENDAR_MIRROR_*).
-// Barnens skolscheman (SKOLSCHEMA, t.ex. Wilmer) kommer som egna kolumner mellan Ulrika (vänster) och Fredrik (höger): en rad "Skola" per skoldag.
+// Barnens skolscheman (SKOLSCHEMA, t.ex. Wilmer) kommer som egna kolumner mellan ägaren (vänster) och den andra (höger): en rad "Skola" per skoldag.
 
 const hm = (ms: number) => new Intl.DateTimeFormat('sv-SE', { timeZone: TZ, hour: '2-digit', minute: '2-digit' }).format(ms);
 const monthName = (date: string) => {
@@ -76,18 +76,17 @@ export default async function CalendarPage() {
   const byDate = (cal: Calendar | null) => new Map((cal?.days ?? []).map((d) => [d.date, d]));
   const people: { name: string; cal: Calendar | null; days: Map<string, CalDay> }[] = ([{ name: ownName, cal: own }, { name: otherName, cal: other }] as { name: string; cal: Calendar | null | undefined }[])
     .filter((c): c is { name: string; cal: Calendar | null } => c.cal !== undefined)
-    .sort((a, b) => Number(a.name !== 'Ulrika') - Number(b.name !== 'Ulrika')) // Ulrika till vänster, Fredrik till höger, i båda dashboards
     .map((c) => ({ ...c, days: byDate(c.cal) }));
   const kids = schools.map((c) => ({ ...c, days: byDate(c.cal) }));
-  // Ulrika längst till vänster, Fredrik längst till höger, barnens scheman däremellan.
-  const cols = [...people.filter((c) => c.name === 'Ulrika'), ...kids, ...people.filter((c) => c.name !== 'Ulrika')];
+  // Dashboardens ägare längst till vänster, den andra längst till höger, barnens scheman däremellan (V2.31.4).
+  const cols = [...people.filter((c) => c.name === ownName), ...kids, ...people.filter((c) => c.name !== ownName)];
 
   if (!cols.length) return <p className="rounded-[1.25rem] bg-card p-5 text-[1.0625rem] text-dim">Ingen kalender är kopplad.</p>;
 
   const today = dayOf(now);
   // Barnens skolkolumner är smalare än Ulrikas och Fredriks (de visar bara tider); fyra kolumner eller fler på mobil ger stapling i Events.
   const narrow = cols.length >= 4;
-  // Stort läge (AA, data-mode="stor"): med tre kolumner eller fler fyller alla utom den sista (Fredrik) bredden, och den sista ligger till
+  // Stort läge (AA, data-mode="stor"): med tre kolumner eller fler fyller alla utom den sista (den andras) bredden, och den sista ligger till
   // höger utanför skärmen (tabellen får en egen scrollruta, rubrikraden följer med). Övriga lägen oförändrade.
   const focus = cols.length >= 3;
   const tplBig = `2.5rem repeat(${cols.length}, minmax(0, 1fr))`; // stort läge: lika breda kolumner, så att alla utom den sista fyller bredden exakt
