@@ -735,6 +735,7 @@ button.h-hud-chip:focus-visible, .h-scale-link:focus-visible { outline: 2px soli
 .ekgm-axis span.first { transform: none; }
 .ekgm-axis span.last { transform: translateX(-100%); }
 @media (max-width: 599px) { .ekgm-axis span:nth-child(2), .ekgm-axis span:nth-child(4) { display: none; } }
+.ekgm-date { color: #fff; font-variant-numeric: tabular-nums; }
 .ekgm-sum { display: flex; min-height: 2.75rem; cursor: pointer; align-items: center; gap: 0.75rem; font-weight: 600; list-style: none; }
 .ekgm-sum::-webkit-details-marker { display: none; }
 .ekgm-sum::before { content: "▸"; color: var(--h-mute); transition: transform 0.15s; }

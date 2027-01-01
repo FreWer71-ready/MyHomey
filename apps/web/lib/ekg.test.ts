@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { EKG_PAD, EKG_W, ekgPath, ekgRange, ekgT, ekgX, valueAt } from './ekg.ts';
+import { headDay, heldAt, EKG_PAD, EKG_W, ekgPath, ekgRange, ekgT, ekgX, valueAt } from './ekg.ts';
 
 const D = 86_400_000;
 const a = [{ t: 0, v: 10 }, { t: 2 * D, v: 20 }, { t: 4 * D, v: 15 }];
@@ -62,4 +62,18 @@ test('beatSec och toggleLane', () => {
   assert.deepEqual(toggleLane(['a', 'b', 'c'], 'd', 3), ['b', 'c', 'd']);
   assert.deepEqual(toggleLane(['a', 'b'], 'a'), ['b']);
   assert.deepEqual(toggleLane(['a'], 'a'), ['a']);
+});
+
+test('headDay och heldAt: värdet följer skrivhuvudet och hålls kvar tills nästa mätning', () => {
+  const day = 86_400_000, r = { t0: 0, t1: 10 * day };
+  const at = (d: number) => ekgX(d * day, r) / EKG_W;
+  assert.equal(headDay(0, r), 0);
+  assert.equal(headDay(at(3), r), 3 * day);
+  assert.equal(headDay(at(3.8), r), 3 * day);
+  assert.equal(headDay(1, r), 10 * day);
+  const pts = [{ t: day, v: 60 }, { t: 2 * day, v: 55 }, { t: 6 * day, v: 70 }];
+  assert.equal(heldAt(pts, 0), null);
+  assert.deepEqual(heldAt(pts, 2 * day), { v: 55, old: false });
+  assert.deepEqual(heldAt(pts, 5 * day), { v: 55, old: true });
+  assert.deepEqual(heldAt(pts, 10 * day), { v: 70, old: true });
 });
