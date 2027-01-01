@@ -111,5 +111,5 @@ export function HistoryChart({ series, unit, decimals, bars, longPeriod, fit = 4
     };
   }, [series, unit, decimals, bars, longPeriod, fit, mark]);
 
-  return <div ref={ref} className="history-chart w-full" />;
+  return <div ref={ref} className="history-chart avlas w-full" />;
 }

@@ -143,5 +143,5 @@ const Lane = memo(function Lane({ pts, color, heart, t0, t1 }: { pts: Pt[]; colo
 });
 
 function Wrap({ bare, children }: { bare: boolean; children: React.ReactNode }) {
-  return bare ? <div className="ekg-wrap" aria-label="Hjärta, andning och rörelse" role="group">{children}</div> : <section className="h-card" aria-label="Hjärta, andning och rörelse">{children}</section>;
+  return bare ? <div className="ekg-wrap avlas" aria-label="Hjärta, andning och rörelse" role="group">{children}</div> : <section className="h-card avlas" aria-label="Hjärta, andning och rörelse">{children}</section>;
 }
