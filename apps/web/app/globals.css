@@ -713,7 +713,7 @@ button.h-hud-chip:focus-visible, .h-scale-link:focus-visible { outline: 2px soli
 .ekgm-lane:last-of-type { border-bottom: 0; }
 .ekgm-lane svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .ekgm-dim, .ekgm-lit { -webkit-mask-size: 200% 100%; mask-size: 200% 100%; -webkit-mask-repeat: repeat-x; mask-repeat: repeat-x; animation: ekgm-sweep var(--sweep) linear infinite; }
-.ekgm-dim { opacity: 0.32; -webkit-mask-image: linear-gradient(90deg, #000 0 50%, transparent 50% 52.5%, #000 54% 100%); mask-image: linear-gradient(90deg, #000 0 50%, transparent 50% 52.5%, #000 54% 100%); }
+.ekgm-dim { opacity: 0.32; -webkit-mask-image: linear-gradient(90deg, #000 0 50%, transparent 50% 59%, #000 62% 100%); mask-image: linear-gradient(90deg, #000 0 50%, transparent 50% 59%, #000 62% 100%); }
 .ekgm-lit { filter: drop-shadow(0 0 4px currentColor); -webkit-mask-image: linear-gradient(90deg, transparent 0 16%, rgb(0 0 0 / 0.5) 36%, #000 49.4%, transparent 50% 100%); mask-image: linear-gradient(90deg, transparent 0 16%, rgb(0 0 0 / 0.5) 36%, #000 49.4%, transparent 50% 100%); }
 .ekgm-head { position: absolute; inset: 0; pointer-events: none; animation: ekgm-head var(--sweep) linear infinite; }
 .ekgm-head::before { content: ""; position: absolute; left: -1px; top: 0; bottom: 0; width: 2px; background: linear-gradient(transparent, rgb(255 255 255 / 0.85) 15%, rgb(255 255 255 / 0.85) 85%, transparent); box-shadow: 0 0 14px 3px rgb(255 255 255 / 0.25); }
