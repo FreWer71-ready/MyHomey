@@ -774,3 +774,5 @@ button.h-hud-chip:focus-visible, .h-scale-link:focus-visible { outline: 2px soli
 .la-flash { animation: la-flash 3.2s linear infinite; }
 @keyframes la-flash { 0%, 62%, 70%, 78%, 100% { opacity: 1; } 66%, 74% { opacity: 0.15; } }
 @media (prefers-reduced-motion: reduce) { .la-hot::after, .la-pulse, .la-l, .la-r, .la-flash { animation: none; } .la-hot::after { opacity: 0.6; } }
+/* Diagram som läses av med fingret: inget långt tryck ska markera text eller visa systemmenyn (V2.31.3). */
+.avlas, .avlas * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }

@@ -38,7 +38,7 @@ export function SoundBars({ slots }: { slots: SoundSlot[] }) {
   const per = hours === 1 ? 'timme' : hours === 6 ? 'sex timmar' : 'dygn';
 
   return (
-    <figure className="flex flex-col gap-2">
+    <figure className="avlas flex flex-col gap-2">
       <p role="status" className="min-h-12 px-1 text-[0.9375rem] tabular-nums">
         {s ? <><b>{slotName(s)}</b> <span className="text-dim">{s.low === null ? 'ingen mätning' : `${s.low}–${s.high} dB, medel ${s.avg}`}</span></>
           : <span className="text-dim">Lägsta till högsta dB per {per}. Tryck på en stapel för värden.</span>}
