@@ -1,12 +1,13 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import { fmtDay, sv, type Pt } from '@/lib/health';
-import { EKG_W, HEART_KEYS, beatSec, ecgPath, ekgRange, ekgT, ekgX, smoothPath, toggleLane, valueAt } from '@/lib/ekg';
+import { EKG_W, HEART_KEYS, beatSec, ecgPath, ekgRange, ekgT, ekgX, headDay, heldAt, smoothPath, toggleLane, valueAt } from '@/lib/ekg';
 
 // EKG i monitorläge (V2.21.0): ett band per mått (högst fyra), stora värden till höger i måttets färg och ett skrivhuvud som sveper
 // från vänster till höger. Bakom huvudet lyser kurvan och bleknar (efterglöd), framför syns förra svepet dämpat med en raderad lucka.
 // Pulsmåtten ritas som EKG-slag (ett per dygn, toppens höjd = värdet). Hjärtat i rubriken slår i takt med senaste vilopulsen.
+// Rutorna till höger visar värdet för dygnet som huvudet just passerat (V2.31.0), datumet står i rubriken.
 // Pekar man pausas svepet, hela kurvan lyser och rutorna visar värdena den dagen. Bara transform och mask animeras.
 export type EkgSeries = { key: string; label: string; pts: Pt[]; unit: string; d: number; color: string };
 
@@ -34,6 +35,23 @@ export default function EkgStrip({ series: raw, period, initial, bare = false }:
   useEffect(() => { const v = localStorage.getItem(SPEED_KEY); if (SPEEDS.some((x) => x.k === v)) setSpeed(v as typeof speed); }, []);
   const pick = (k: typeof speed) => { setSpeed(k); try { localStorage.setItem(SPEED_KEY, k); } catch { /* privat läge */ } };
   const r = ekgRange(series.map((s) => s.pts));
+  // Skrivhuvudets dygn läses ur CSS-animationen (samma klocka som svepet) några gånger i sekunden, bara när monitorn syns.
+  // Utan animation ("minska rörelse") är det null och rutorna visar senaste värdet.
+  const [head, setHead] = useState<number | null>(null);
+  const headEl = useRef<HTMLElement>(null);
+  const t0 = r?.t0, t1 = r?.t1;
+  useEffect(() => {
+    const el = traces.current;
+    if (!el || t0 == null || t1 == null) return;
+    let timer: ReturnType<typeof setInterval> | undefined;
+    const read = () => {
+      const p = headEl.current?.getAnimations()[0]?.effect?.getComputedTiming().progress;
+      setHead(p == null ? null : headDay(p, { t0, t1 }));
+    };
+    const io = new IntersectionObserver(([e]) => { clearInterval(timer); if (e.isIntersecting) timer = setInterval(read, 100); });
+    io.observe(el);
+    return () => { io.disconnect(); clearInterval(timer); };
+  }, [t0, t1]);
   if (!r || series.length === 0) return null;
   const shown = series.filter((s) => on.includes(s.key));
   // Hjärtat i rubriken: senaste vilopuls, annars senaste snittpuls.
@@ -59,33 +77,25 @@ export default function EkgStrip({ series: raw, period, initial, bare = false }:
           Monitor · {period}
         </h3>
         <p className="h-muted shrink-0 text-[0.875rem] font-semibold whitespace-nowrap" aria-live="off">
-          {at ? fmtDay(at.t) : bpm != null ? <>{Math.round(bpm)} slag/min i vila</> : 'senaste värde'}
+          {(at ?? head) != null && <span className="ekgm-date">{fmtDay(at ? at.t : head!)}</span>}
+          {at ? null : bpm != null ? <>{head != null && ' · '}{Math.round(bpm)} i vila</> : head == null ? 'senaste värde' : null}
         </p>
       </div>
       <div className="ekgm" style={{ '--n': shown.length, '--sweep': `${secs}s` } as React.CSSProperties} data-paused={at ? '' : undefined}>
         <div ref={traces} className="ekgm-traces" onPointerMove={point} onPointerDown={point} onPointerLeave={leave} onPointerCancel={leave}
           onPointerUp={(e) => { if (e.pointerType !== 'mouse') leave(); }}>
-          {shown.map((s) => {
-            const heart = HEART_KEYS.includes(s.key);
-            const d = heart ? ecgPath(s.pts, r, H).d : smoothPath(s.pts, r, H, M);
-            const svg = (cls: string) => (
-              <svg viewBox={`0 0 ${EKG_W} ${H}`} preserveAspectRatio="none" className={cls} aria-hidden="true">
-                <path d={d} fill="none" stroke={s.color} strokeOpacity={heart ? 0.14 : 0.22} strokeWidth={heart ? 4 : 7} strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
-                <path d={d} fill="none" stroke={s.color} strokeWidth={heart ? 2 : 2.25} strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
-              </svg>
-            );
-            return <div key={s.key} className="ekgm-lane">{svg('ekgm-dim')}{svg('ekgm-lit')}</div>;
-          })}
-          <i aria-hidden="true" className="ekgm-head" />
+          {shown.map((s) => <Lane key={s.key} pts={s.pts} color={s.color} heart={HEART_KEYS.includes(s.key)} t0={r.t0} t1={r.t1} />)}
+          <i ref={headEl} aria-hidden="true" className="ekgm-head" />
           {at && <i aria-hidden="true" className="ekgm-cursor" style={{ left: at.x }} />}
         </div>
         <ul className="ekgm-vals">
           {shown.map((s) => {
-            const v = at ? valueAt(s.pts, at.t) : last(s.pts);
+            const held = !at && head != null ? heldAt(s.pts, head) : null;
+            const v = at ? valueAt(s.pts, at.t) : head != null ? held?.v ?? null : last(s.pts);
             return (
               <li key={s.key} className="ekgm-val" style={{ color: s.color }}>
                 <span className="ekgm-vlabel" title={s.label}>{s.label}</span>
-                <span className="ekgm-vnum">{v == null ? '–' : num(v, s.d)}{s.unit && v != null ? <span className="ekgm-vunit">{s.unit}</span> : null}</span>
+                <span className="ekgm-vnum" style={held?.old ? { opacity: 0.5 } : undefined}>{v == null ? '–' : num(v, s.d)}{s.unit && v != null ? <span className="ekgm-vunit">{s.unit}</span> : null}</span>
               </li>
             );
           })}
@@ -114,10 +124,23 @@ export default function EkgStrip({ series: raw, period, initial, bare = false }:
         <span className="h-muted text-[0.8125rem] font-semibold">Fart</span>
         {SPEEDS.map((x) => <button key={x.k} type="button" aria-pressed={speed === x.k} onClick={() => pick(x.k)} className="ekg-chip justify-center !px-4" style={speed === x.k ? { borderColor: 'var(--h-accent)', opacity: 1 } : undefined}>{x.label}</button>)}
       </div>
-      <p className="h-muted pt-2 text-[0.75rem]">Varje kanal skalas efter sitt eget lägsta och högsta värde. Pulsen ritas som ett EKG-slag per dygn; toppens höjd är värdet.</p>
+      <p className="h-muted pt-2 text-[0.75rem]">Varje kanal skalas efter sitt eget lägsta och högsta värde. Pulsen ritas som ett EKG-slag per dygn; toppens höjd är värdet. Siffrorna följer linjen; dämpad siffra = senaste mätningen är äldre än ett dygn.</p>
     </Wrap>
   );
 }
+
+/** En kanal. Egen komponent med memo: kurvorna räknas inte om när siffrorna följer svepet. */
+const Lane = memo(function Lane({ pts, color, heart, t0, t1 }: { pts: Pt[]; color: string; heart: boolean; t0: number; t1: number }) {
+  const r = { t0, t1 };
+  const d = heart ? ecgPath(pts, r, H).d : smoothPath(pts, r, H, M);
+  const svg = (cls: string) => (
+    <svg viewBox={`0 0 ${EKG_W} ${H}`} preserveAspectRatio="none" className={cls} aria-hidden="true">
+      <path d={d} fill="none" stroke={color} strokeOpacity={heart ? 0.14 : 0.22} strokeWidth={heart ? 4 : 7} strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+      <path d={d} fill="none" stroke={color} strokeWidth={heart ? 2 : 2.25} strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+    </svg>
+  );
+  return <div className="ekgm-lane">{svg('ekgm-dim')}{svg('ekgm-lit')}</div>;
+});
 
 function Wrap({ bare, children }: { bare: boolean; children: React.ReactNode }) {
   return bare ? <div className="ekg-wrap" aria-label="Hjärta, andning och rörelse" role="group">{children}</div> : <section className="h-card" aria-label="Hjärta, andning och rörelse">{children}</section>;

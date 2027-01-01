@@ -37,6 +37,19 @@ export function valueAt(pts: Pt[], t: number, maxGap = 1.5 * 86_400_000): number
   return best && Math.abs(best.t - t) <= maxGap ? best.v : null;
 }
 
+/** Dygnet som skrivhuvudet senast har passerat vid andelen `p` (0–1) av svepet. */
+export function headDay(p: number, r: { t0: number; t1: number }): number {
+  const day = 86_400_000;
+  return r.t0 + Math.floor((ekgT(p * EKG_W, r) - r.t0) / day + 0.05) * day;
+}
+
+/** Senast uppmätta värdet vid en tidpunkt, som en monitor som håller kvar siffran. `old` = mätt mer än 1,5 dygn tidigare. */
+export function heldAt(pts: Pt[], t: number): { v: number; old: boolean } | null {
+  let best: Pt | null = null;
+  for (const p of pts) if (p.t <= t + 12 * 3_600_000 - 1 && (best === null || p.t > best.t)) best = p;
+  return best ? { v: best.v, old: t - best.t > 1.5 * 86_400_000 } : null;
+}
+
 // ---------- Monitorläget (V2.21.0): kanaler, mjuka kurvor och EKG-slag ----------
 
 /** Skala 0–1 mellan måttets eget lägsta och högsta värde; platt mått ger 0,5. */
