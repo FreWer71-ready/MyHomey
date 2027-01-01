@@ -2,9 +2,9 @@
 
 import { memo, useEffect, useRef, useState } from 'react';
 import { fmtDay, sv, type Pt } from '@/lib/health';
-import { EKG_W, HEART_KEYS, beatSec, ecgPath, ekgRange, ekgT, ekgX, headDay, heldAt, smoothPath, toggleLane, valueAt } from '@/lib/ekg';
+import { EKG_W, MAX_LANES, HEART_KEYS, beatSec, ecgPath, ekgRange, ekgT, ekgX, headDay, heldAt, smoothPath, toggleLane, valueAt } from '@/lib/ekg';
 
-// EKG i monitorläge (V2.21.0): ett band per mått (högst fyra), stora värden till höger i måttets färg och ett skrivhuvud som sveper
+// EKG i monitorläge (V2.21.0): ett band per mått (högst fem), stora värden till höger i måttets färg och ett skrivhuvud som sveper
 // från vänster till höger. Bakom huvudet lyser kurvan och bleknar (efterglöd), framför syns förra svepet dämpat med en raderad lucka.
 // Pulsmåtten ritas som EKG-slag (ett per dygn, toppens höjd = värdet). Hjärtat i rubriken slår i takt med senaste vilopulsen.
 // Rutorna till höger visar värdet för dygnet som huvudet just passerat (V2.31.0), datumet står i rubriken.
@@ -28,7 +28,7 @@ const last = (pts: Pt[]) => pts[pts.length - 1]?.v ?? null;
 
 export default function EkgStrip({ series: raw, period, initial, bare = false }: { series: EkgSeries[]; period: string; initial: string[]; bare?: boolean }) {
   const series = raw.map((s) => ({ ...s, color: COLORS[s.key] ?? s.color }));
-  const [on, setOn] = useState<string[]>(() => initial.slice(0, 4));
+  const [on, setOn] = useState<string[]>(() => initial.slice(0, MAX_LANES));
   const [at, setAt] = useState<{ x: number; t: number } | null>(null);
   const traces = useRef<HTMLDivElement>(null);
   const [speed, setSpeed] = useState<(typeof SPEEDS)[number]['k']>('normal');
@@ -105,8 +105,8 @@ export default function EkgStrip({ series: raw, period, initial, bare = false }:
         </div>
       </div>
       <details className="ekgm-more mt-3">
-        <summary className="ekgm-sum">Kanaler · {shown.length} av {series.length}<span className="h-muted text-[0.8125rem] font-normal">högst fyra åt gången</span></summary>
-        <ul className="ekg-chips mt-2" aria-label="Kanaler (högst fyra)">
+        <summary className="ekgm-sum">Kanaler · {shown.length} av {series.length}<span className="h-muted text-[0.8125rem] font-normal">högst fem åt gången</span></summary>
+        <ul className="ekg-chips mt-2" aria-label="Kanaler (högst fem)">
           {series.map((s) => {
             const isOn = on.includes(s.key);
             return (

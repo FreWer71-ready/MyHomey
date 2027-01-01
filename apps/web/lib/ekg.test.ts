@@ -60,6 +60,7 @@ test('beatSec och toggleLane', () => {
   assert.equal(beatSec(60), 1); assert.equal(beatSec(null), 1); assert.equal(beatSec(300), 60 / 180); assert.equal(beatSec(10), 60 / 35);
   assert.deepEqual(toggleLane(['a', 'b'], 'c', 3), ['a', 'b', 'c']);
   assert.deepEqual(toggleLane(['a', 'b', 'c'], 'd', 3), ['b', 'c', 'd']);
+  assert.deepEqual(toggleLane(['a', 'b', 'c', 'd'], 'e'), ['a', 'b', 'c', 'd', 'e']); // fem får plats
   assert.deepEqual(toggleLane(['a', 'b'], 'a'), ['b']);
   assert.deepEqual(toggleLane(['a'], 'a'), ['a']);
 });
