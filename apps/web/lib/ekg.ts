@@ -105,8 +105,11 @@ export const beatSec = (bpm: number | null | undefined) => 60 / Math.min(180, Ma
 /** Pulsmått som ritas som EKG-slag; övriga mått som mjuka kurvor. */
 export const HEART_KEYS = ['hr_avg', 'resting_hr', 'hr_max', 'walking_hr'];
 
+/** Högsta antalet kanaler samtidigt. */
+export const MAX_LANES = 5;
+
 /** Slår på/av ett mått i kanalerna: högst `max` åt gången (det äldsta valet släpps), minst ett. */
-export function toggleLane(on: string[], key: string, max = 4): string[] {
+export function toggleLane(on: string[], key: string, max = MAX_LANES): string[] {
   if (on.includes(key)) return on.length > 1 ? on.filter((k) => k !== key) : on;
   const next = [...on, key];
   return next.length > max ? next.slice(next.length - max) : next;
